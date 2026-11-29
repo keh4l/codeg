@@ -19,13 +19,13 @@ import {
   hasAddAgentsDialogRequest,
   orderWithAdded,
 } from "@/lib/my-agents"
+import type { ProviderBindingArgs } from "@/lib/api"
 import type { AcpAgentInfo, AgentType } from "@/lib/types"
 
 /** The part of the settings page's per-agent draft the enable flag rides on. */
 interface EnableDraft {
   enabled: boolean
   envText: string
-  modelProviderId: number | null
 }
 
 interface UseMyAgentsOptions<D extends EnableDraft> {
@@ -33,6 +33,7 @@ interface UseMyAgentsOptions<D extends EnableDraft> {
   agents: AcpAgentInfo[]
   drafts: Partial<Record<AgentType, D>>
   draftFor: (agent: AcpAgentInfo) => D
+  bindingOf: (agentType: AgentType, draft: D) => ProviderBindingArgs | null
   setDrafts: Dispatch<SetStateAction<Partial<Record<AgentType, D>>>>
   setAgents: Dispatch<SetStateAction<AcpAgentInfo[]>>
   /** The page's own save of `enabled` + env: the one the enable switch uses. */
@@ -40,7 +41,7 @@ interface UseMyAgentsOptions<D extends EnableDraft> {
     agentType: AgentType,
     enabled: boolean,
     envText: string,
-    modelProviderId?: number | null
+    binding?: ProviderBindingArgs | null
   ) => Promise<unknown>
   persistReorder: (order: AgentType[]) => Promise<void>
   runPreflight: (agentType: AgentType) => Promise<void>
@@ -63,6 +64,7 @@ export function useMyAgents<D extends EnableDraft>({
   agents,
   drafts,
   draftFor,
+  bindingOf,
   setDrafts,
   setAgents,
   persistEnv,
@@ -97,11 +99,11 @@ export function useMyAgents<D extends EnableDraft>({
   // layout effect, so it is current before any passive effect of the same
   // commit reads it.
   const listedTypesRef = useRef<ReadonlySet<AgentType>>(listedTypes)
-  const latest = useRef({ agents, drafts, draftFor })
+  const latest = useRef({ agents, drafts, draftFor, bindingOf })
   useLayoutEffect(() => {
     listedTypesRef.current = listedTypes
     listedRef.current = listedTypes
-    latest.current = { agents, drafts, draftFor }
+    latest.current = { agents, drafts, draftFor, bindingOf }
   })
 
   const openAddDialog = useCallback(() => {
@@ -124,14 +126,24 @@ export function useMyAgents<D extends EnableDraft>({
   const setListed = useCallback(
     async (agentTypes: readonly AgentType[], enabled: boolean) => {
       for (const agentType of agentTypes) {
-        const { agents: all, drafts: current, draftFor: build } = latest.current
+        const {
+          agents: all,
+          drafts: current,
+          draftFor: build,
+          bindingOf: resolveBinding,
+        } = latest.current
         const agent = all.find((entry) => entry.agent_type === agentType)
         if (!agent) continue
         const draft = current[agentType] ?? build(agent)
         if (draft.enabled === enabled) continue
         const next = { ...draft, enabled }
         setDrafts((prev) => ({ ...prev, [agentType]: next }))
-        await persistEnv(agentType, enabled, next.envText, next.modelProviderId)
+        await persistEnv(
+          agentType,
+          enabled,
+          next.envText,
+          resolveBinding(agentType, next)
+        )
       }
     },
     [persistEnv, setDrafts]

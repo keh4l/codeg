@@ -964,7 +964,7 @@ mod tests {
                 env_json: Some(
                     serde_json::json!({ "CLAUDE_CONFIG_DIR": config_dir.path() }).to_string(),
                 ),
-                model_provider_id: None,
+                binding: agent_setting_service::ProviderBindingColumns::none(),
             },
         )
         .await

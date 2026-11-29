@@ -741,7 +741,7 @@ async fn claude_conversation(
         agent_setting_service::AgentSettingsUpdate {
             enabled: true,
             env_json: Some(json!({ "CLAUDE_CONFIG_DIR": config_dir }).to_string()),
-            model_provider_id: None,
+            binding: agent_setting_service::ProviderBindingColumns::none(),
         },
     )
     .await
