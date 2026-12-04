@@ -55,6 +55,7 @@ import { SlideSlot } from "./slide-slot"
 import { ModelLabelProvider } from "./model-label-context"
 import { TranslationProvider, useSentOriginal } from "./translation-context"
 import { KnownInvocationsProvider } from "./known-invocations-context"
+import { RunningBackgroundAgentsProvider } from "./running-background-agents-context"
 import { DelegationStatusIndexProvider } from "./delegation-status-index-context"
 import { useTranscriptKnownInvocations } from "./use-transcript-known-invocations"
 import { ReplyArtifacts } from "./reply-artifacts"
@@ -3212,6 +3213,15 @@ export function MessageListView({
     [delegation, runsConnectionId]
   )
   const backgroundTasks = liveRuns?.backgroundTasks ?? EMPTY_BACKGROUND_TASKS
+  const runningBackgroundAgents = useMemo<ReadonlySet<string>>(
+    () =>
+      new Set(
+        backgroundTasks.flatMap((task) =>
+          task.kind === "agent" && task.tool_use_id ? [task.tool_use_id] : []
+        )
+      ),
+    [backgroundTasks]
+  )
   // A background sub-agent's row takes its title from its launch card. The
   // thread is only searched while there is one, so the list is not rebuilt on
   // every streaming batch for nothing.
@@ -3553,9 +3563,13 @@ export function MessageListView({
             >
               <CompactThreadProvider value={compactThreadValue}>
                 <CitationJumpProvider onJump={handleCitationJump}>
-                  <KnownInvocationsProvider value={knownInvocations}>
-                    {thread}
-                  </KnownInvocationsProvider>
+                  <RunningBackgroundAgentsProvider
+                    value={runningBackgroundAgents}
+                  >
+                    <KnownInvocationsProvider value={knownInvocations}>
+                      {thread}
+                    </KnownInvocationsProvider>
+                  </RunningBackgroundAgentsProvider>
                 </CitationJumpProvider>
               </CompactThreadProvider>
             </MessageChecksProvider>

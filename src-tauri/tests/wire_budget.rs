@@ -317,6 +317,7 @@ fn budget_turn() -> Vec<AcpEvent> {
         size: 200_000,
     });
     events.push(AcpEvent::TurnComplete {
+        origin: Default::default(),
         session_id: "s".into(),
         stop_reason: "end_turn".into(),
         agent_type: "claude_code".into(),

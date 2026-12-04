@@ -24,6 +24,7 @@ import {
   isAsyncLaunchAckText,
   parseBackgroundTaskMarker,
 } from "@/lib/background-agent"
+import { useRunningBackgroundAgents } from "./running-background-agents-context"
 import { useSessionViewerHost } from "./session-viewer-host-context"
 
 /** Convert AgentToolCall[] to tool-call parts: the sub-agent's own steps, as
@@ -149,10 +150,10 @@ function parseGrokSubagentProgress(
 
 /**
  * The child's own session, when the sub-agent ran as a standalone session on
- * disk. THREE agents do this, and for the same reason: the child's full record
+ * disk. Four agents do this, and for the same reason: the child's full record
  * is a session-shaped transcript of its own, which the row can only summarise
- * — and, for grok and codex, none of it is forwarded over ACP, so opening that
- * session is the ONLY way to see the child's work.
+ * — and, for grok, codex and antigravity, none of it is forwarded over ACP, so
+ * opening that session is the ONLY way to see the child's work.
  *
  * Grok, live, arrives as `meta.grokSubagentSession.childSessionId`
  * (`connection.rs::grok_subagent_meta`, re-sent on every progress tick because
@@ -176,6 +177,13 @@ function parseGrokSubagentProgress(
  * `parsers/codex.rs::inject_agent_id_into_input` on reload), alongside the
  * launch marker that identifies the producer.
  *
+ * Google Antigravity is the third: each `invoke_subagent` child is a
+ * conversation of its own beside the parent's trajectory. It names the child
+ * in `meta.antigravitySubagent.childSessionId` on BOTH paths — the history
+ * parser stamps the launch's `ToolUse` (`parsers/antigravity.rs`), the live
+ * path the launch's completion frame (`connection.rs::antigravity_live_stamps`)
+ * — rather than in `agent_stats.child_session_id`, which is read as grok's.
+ *
  * The agent type is pinned per branch rather than read from the conversation:
  * the card has no conversation-level agent type of its own, and a parent's
  * child is a session of the parent's own kind in every case.
@@ -191,6 +199,8 @@ function parseChildSessionId(
     const value = (raw as Record<string, unknown>)[field]
     return typeof value === "string" && value.length > 0 ? value : null
   }
+  const antigravity = stamped("antigravitySubagent", "childSessionId")
+  if (antigravity) return { sessionId: antigravity, agentType: "antigravity" }
   const grokChild = stamped("grokSubagentSession", "childSessionId")
   if (grokChild) return { sessionId: grokChild, agentType: "grok" }
   const claudeChild = stamped("codeg.claudeSubagent", "agentId")
@@ -252,17 +262,18 @@ export function useAgentCallModel(
     () => parseGrokSubagentProgress(part.meta),
     [part.meta]
   )
+  const runningBackgroundAgents = useRunningBackgroundAgents()
   // Running in the background: the launch ack still stands for the card, or
   // the card holds the cold parse's pending marker but its child has ticked
-  // since — first-hand word that it still runs, which the transcript alone
-  // can't give.
+  // since, or its producer still counts it as outstanding — first-hand word
+  // that it still runs, which the transcript alone can't give.
   const isLiveBackgroundLaunch =
     (backgroundLifecycle === null &&
       part.state === "output-available" &&
       isAsyncLaunchAckText(part.output)) ||
     (backgroundLifecycle !== null &&
       backgroundLifecycle.status == null &&
-      grokProgress !== null)
+      (grokProgress !== null || runningBackgroundAgents.has(part.toolCallId)))
   const backgroundSettled = backgroundLifecycle?.status != null
   const backgroundFailed =
     backgroundSettled && backgroundLifecycle?.status !== "completed"

@@ -244,7 +244,11 @@ pub fn start(runtime: Runtime) -> futures_util::future::BoxFuture<'static, ()> {
                 Err(RecvError::Closed) => break,
             };
             match &envelope.payload {
-                AcpEvent::TurnComplete { stop_reason, .. } => {
+                AcpEvent::TurnComplete {
+                    origin,
+                    stop_reason,
+                    ..
+                } if *origin != crate::acp::types::TurnCompletionOrigin::AgentInitiatedSuperseded => {
                     let engine = engine.clone();
                     let connection_id = envelope.connection_id.clone();
                     let stop_reason = stop_reason.clone();
