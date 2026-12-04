@@ -4700,17 +4700,6 @@
     },
     "toasts": {
       "cloneFailed": "克隆仓库失败"
-    },
-    "openSessions": {
-      "title": "已打开的会话",
-      "trigger": "切换已打开的会话（共 {count} 个）",
-      "othersNeedInput": "有其他会话在等你处理",
-      "needsInput": "需要处理",
-      "draft": "未发送",
-      "viewing": "正在看",
-      "allConversations": "全部会话（含历史）",
-      "keep": "保留",
-      "keepHint": "保留这个会话，从列表打开下一个会话时不替换它"
     }
   },
   "ProjectBoot": {

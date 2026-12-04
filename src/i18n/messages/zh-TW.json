@@ -4700,17 +4700,6 @@
     },
     "toasts": {
       "cloneFailed": "複製儲存庫失敗"
-    },
-    "openSessions": {
-      "title": "已開啟的會話",
-      "trigger": "切換已開啟的會話（共 {count} 個）",
-      "othersNeedInput": "有其他會話在等你處理",
-      "needsInput": "需要處理",
-      "draft": "未送出",
-      "viewing": "正在看",
-      "allConversations": "全部會話（含歷史）",
-      "keep": "保留",
-      "keepHint": "保留這個對話，從清單打開下一個對話時不取代它"
     }
   },
   "ProjectBoot": {

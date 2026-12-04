@@ -54,7 +54,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useIsMobile } from "@/hooks/use-mobile"
-import { useMobileConversationTap } from "@/hooks/use-mobile-conversation-tap"
 import { useIsMac } from "@/hooks/use-is-mac"
 import { usePlatform } from "@/hooks/use-platform"
 import { useZoomLevel } from "@/hooks/use-appearance"
@@ -214,10 +213,6 @@ export function Sidebar() {
   const { shortcuts } = useShortcutSettings()
   const isMobile = useIsMobile()
   const listRef = useRef<SidebarConversationListHandle>(null)
-  const handleMobileConversationTap = useMobileConversationTap({
-    isOpen,
-    close: toggle,
-  })
   // On desktop the header's top-left is owned by the fixed window-chrome overlay
   // (sidebar toggle + remote); reserve exactly its width so the view controls
   // and drag region clear it. The reserve scales with the app zoom to track the
@@ -737,24 +732,22 @@ export function Sidebar() {
         )}
       </div>
 
-      {/* On mobile, clicking a conversation card auto-closes the Drawer —
-          keh4l: a moment later, so a double tap can keep it (#12). */}
+      {/* On mobile, clicking a conversation card auto-closes the Drawer */}
       <div
         className="flex flex-col flex-1 min-h-0 overflow-hidden pt-1.5"
         onClick={
           isMobile
             ? (e) => {
                 const target = e.target as HTMLElement
-                // An assistant on its group's row (`data-pa-roster-bot`, its
-                // set-up row too) closes the drawer right away; conversation
-                // rows wait briefly so a double tap can pin them (#12).
+                // A conversation card, or an assistant on its group's row
+                // (`data-pa-roster-bot`, its set-up row too).
                 if (
-                  target.closest("[data-pa-roster-bot], [data-pa-roster-setup]")
+                  target.closest(
+                    "[data-conversation-id], [data-pa-roster-bot], [data-pa-roster-setup]"
+                  )
                 ) {
                   toggle()
-                  return
                 }
-                handleMobileConversationTap(e)
               }
             : undefined
         }

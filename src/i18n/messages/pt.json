@@ -4700,17 +4700,6 @@
     },
     "toasts": {
       "cloneFailed": "Falha ao clonar o repositório"
-    },
-    "openSessions": {
-      "title": "Conversas abertas",
-      "trigger": "Alternar entre conversas abertas ({count} abertas)",
-      "othersNeedInput": "Outra conversa está esperando por você",
-      "needsInput": "Precisa de você",
-      "draft": "Não enviado",
-      "viewing": "Vendo",
-      "allConversations": "Todas as conversas (com histórico)",
-      "keep": "Manter aberta",
-      "keepHint": "Mantenha esta conversa aberta para que a próxima aberta pela lista não a substitua"
     }
   },
   "ProjectBoot": {

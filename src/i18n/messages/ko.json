@@ -4700,17 +4700,6 @@
     },
     "toasts": {
       "cloneFailed": "저장소 클론에 실패했습니다"
-    },
-    "openSessions": {
-      "title": "열린 대화",
-      "trigger": "열린 대화 전환 ({count}개)",
-      "othersNeedInput": "다른 대화가 응답을 기다리고 있습니다",
-      "needsInput": "응답 필요",
-      "draft": "보내지 않음",
-      "viewing": "보는 중",
-      "allConversations": "모든 대화 (기록 포함)",
-      "keep": "남겨 두기",
-      "keepHint": "이 대화를 남겨 두어 목록에서 다음 대화를 열어도 바뀌지 않게 합니다"
     }
   },
   "ProjectBoot": {

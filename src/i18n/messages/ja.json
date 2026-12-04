@@ -4700,17 +4700,6 @@
     },
     "toasts": {
       "cloneFailed": "リポジトリのクローンに失敗しました"
-    },
-    "openSessions": {
-      "title": "開いている会話",
-      "trigger": "開いている会話を切り替え（{count} 件）",
-      "othersNeedInput": "ほかの会話があなたの対応を待っています",
-      "needsInput": "対応待ち",
-      "draft": "未送信",
-      "viewing": "表示中",
-      "allConversations": "すべての会話（履歴を含む）",
-      "keep": "残す",
-      "keepHint": "この会話を残し、一覧から次の会話を開いても置き換えないようにします"
     }
   },
   "ProjectBoot": {

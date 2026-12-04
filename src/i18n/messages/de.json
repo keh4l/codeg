@@ -4700,17 +4700,6 @@
     },
     "toasts": {
       "cloneFailed": "Repository konnte nicht geklont werden"
-    },
-    "openSessions": {
-      "title": "Offene Konversationen",
-      "trigger": "Zwischen offenen Konversationen wechseln ({count} offen)",
-      "othersNeedInput": "Eine andere Konversation wartet auf dich",
-      "needsInput": "Wartet auf dich",
-      "draft": "Nicht gesendet",
-      "viewing": "Angezeigt",
-      "allConversations": "Alle Konversationen (mit Verlauf)",
-      "keep": "Offen halten",
-      "keepHint": "Diese Unterhaltung offen halten, damit die nächste aus der Liste sie nicht ersetzt"
     }
   },
   "ProjectBoot": {
