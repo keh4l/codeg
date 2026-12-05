@@ -35,7 +35,7 @@
   </tr>
   <tr>
     <td width="50%" valign="top">🧩 <strong>Sitzungen von Claude-Code-Subagenten</strong><br/>Subagent-Zeilen bekommen „Konversation anzeigen“, das wie bei Codex die vollständige Unterhaltung öffnet; einem Subagenten lässt sich bei der Arbeit zusehen.</td>
-    <td width="50%" valign="top">📱 <strong>Offene Konversationen auf dem Handy wechseln</strong><br/>Auf dem Handy zeigt ein Tipp auf den Konversationstitel alle offenen Konversationen und wie weit jede ist; ein Tipp auf eine wechselt dorthin. Der Titel meldet sich, wenn eine andere auf dich wartet.</td>
+    <td width="50%" valign="top">📑 <strong>Tab-Menü direkt auf dem Tablet öffnen</strong><br/>Auf Tablets mit breitem Bildschirm fehlt der Rechtsklick: Neben „Neue Konversation“ erscheint in jeder Tableiste ein „⋯“-Button für Kacheln, Teilen, Verschieben und Schließen mit einem Tipp; ein langes Drücken ohne Ziehen öffnet das Menü ebenfalls, während Ziehen wie gewohnt sortiert.</td>
   </tr>
   <tr>
     <td width="50%" valign="top">🎨 <strong>Agenten erzeugen Bilder</strong><br/>Adresse, Schlüssel und Modelle von OpenAI, Grok, Gemini oder einem Relay eintragen, und jeder Agent mit MCP-Unterstützung kann Bilder erzeugen und bearbeiten und dort speichern, wo er es angibt; das Bild erscheint in der Konversation, und der Schlüssel geht nie durch den Agenten.</td>
@@ -63,10 +63,10 @@
   </tr>
   <tr>
     <td width="50%" valign="top">⚡ <strong>Schaltflächen reagieren sofort, Antworten laufen gleichmäßig</strong><br/>Freigeben, Umbenennen, Löschen, Stopp und Einwurf wirken im Moment des Klicks. Eine Anfrage, die nicht ankam, wird wiederholt und nie doppelt ausgeführt; nur ein echter Fehler macht die Änderung rückgängig, mit Hinweis. Bei langsamer Verbindung springt eine Antwort nicht mehr schubweise, sondern erscheint in gleichmäßigem Tempo.</td>
-    <td width="50%" valign="top">🏃 <strong>Läuft sichtbar weiter, wenn der Agent von selbst weitermacht</strong><br/>Ist ein Befehl oder ein Sub-Agent im Hintergrund fertig, macht Claude Code von selbst weiter, und auch Codex kann von sich aus den nächsten Durchgang starten. Die Unterhaltung erscheint dabei jetzt als laufend, lässt sich stoppen und wird erst danach zur Prüfung markiert und gemeldet; was Codex in diesem Durchgang tut, erscheint live, ohne „Hintergrundaktivität laden“ anklicken zu müssen.</td>
+    <td width="50%" valign="top">🏃 <strong>Läuft sichtbar weiter, wenn Claude Code von selbst weitermacht</strong><br/>Ist ein Hintergrundbefehl, Monitor oder Hintergrund-Sub-Agent fertig, macht Claude Code selbst weiter. Dieser Build zeigt diesen Durchgang als laufend mit Stopp-Button an und meldet erst das Ende; auch bei selbst gestarteten Codex- und Grok-Durchgängen wechseln Seitenleiste und Tab auf „In Arbeit“.</td>
   </tr>
   <tr>
-    <td colspan="2" valign="top">🔄 <strong>Nah am Upstream</strong><br/>Upstream wird regelmäßig hineingemergt; was hier nicht steht, funktioniert genau wie in der offiziellen Version. Das eingebaute Kiro CLI, das diese Version als Erstes hinzugefügt hat, ist seit 0.36.0 Teil der offiziellen Version. Die Zusammenfassungen von Claudes Denken nutzen seit 0.41.3-1 den Schalter der offiziellen Version: „Zusammenfassungen von Claudes Denken anzeigen“ unter Einstellungen → Agenten → Claude Code, standardmäßig aus. Seit 0.46.0-1 wird die vorgeschlagene nächste Nachricht wie in der offiziellen Version übernommen: am Computer mit Tab, am Handy mit der Glühbirnen-Schaltfläche neben „Senden“. Seit 0.49.0 läuft das Anlegen und Ändern von Assistenten über die persönlichen Assistenten der offiziellen Version (per natürlicher Sprache mit Bestätigungskarte und Rückgängig).</td>
+    <td colspan="2" valign="top">🔄 <strong>Nah am Upstream</strong><br/>Upstream wird regelmäßig hineingemergt; was hier nicht steht, funktioniert genau wie in der offiziellen Version. Das eingebaute Kiro CLI, das diese Version als Erstes hinzugefügt hat, ist seit 0.36.0 Teil der offiziellen Version. Die Zusammenfassungen von Claudes Denken nutzen seit 0.41.3-1 den Schalter der offiziellen Version: „Zusammenfassungen von Claudes Denken anzeigen“ unter Einstellungen → Agenten → Claude Code, standardmäßig aus. Seit 0.46.0-1 wird die vorgeschlagene nächste Nachricht wie in der offiziellen Version übernommen: am Computer mit Tab, am Handy mit der Glühbirnen-Schaltfläche neben „Senden“. Seit 0.49.0 läuft das Anlegen und Ändern von Assistenten über die persönlichen Assistenten der offiziellen Version (per natürlicher Sprache mit Bestätigungskarte und Rückgängig). Der mobile Tab-Umschalter und das automatische Anheften geöffneter Tabs auf dem Handy sind seit 0.50.2 Teil der offiziellen Version (der Zähler-Button in der Titelleiste wechselt Gespräche und Dateien). Das Live-Streaming selbst gestarteter Codex-Durchgänge kam 0.51.0 in die offizielle Version; dieser Build behält Claude-Code-Eigendurchgänge und den „In Arbeit“-Status in der Seitenleiste.</td>
   </tr>
 </table>
 
@@ -110,16 +110,12 @@
 </details>
 
 <details>
-<summary><strong>Offene Konversationen auf dem Handy wechseln</strong> – Details</summary>
+<summary><strong>Tab-Menü direkt auf dem Tablet öffnen</strong> – Details</summary>
 <br/>
 
-- Unter 768 px Breite (Handy oder sehr schmales Browserfenster) zeigt der offizielle Build keine Tableiste für Konversationen. Eine andere offene Konversation findet man nur im gesamten Verlauf der Seitenleiste, und eine abgeschlossene, die die Seitenleiste standardmäßig ausblendet, ist gar nicht erreichbar.
-- Dieser Build macht den Konversationstitel zu einer Schaltfläche: Hinter dem Titel stehen ⌄ und die Zahl der offenen Konversationen, mit einem orangen Punkt auf der Zahl, solange eine andere Konversation auf deine Freigabe oder Antwort wartet. Ein Tipp öffnet von unten „Offene Konversationen“: alle offenen Konversationen in Tab-Reihenfolge, jede mit ihrem Status (Wartet auf dich, In Bearbeitung, Prüfung, Abgeschlossen, Abgebrochen, Nicht gesendet). Ein Tipp wechselt dorthin, × schließt sie; außerdem lässt sich eine neue Konversation starten oder über „Alle Konversationen (mit Verlauf)“ die Seitenleiste öffnen. Schließen per Tipp daneben, Herunterziehen oder Zurück-Geste.
-- „Wartet auf dich“ ist nur bekannt, solange dieses Gerät mit der Konversation verbunden ist: Es erscheint bei Konversationen, die auf diesem Gerät mindestens einmal geöffnet wurden; die anderen zeigen ihren gespeicherten Status.
-- Mit „Konversationstabs fensterübergreifend synchronisieren“ an (Standard) wird eine auf dem Handy geschlossene Konversation auch am Computer geschlossen, genau wie beim Schließen ihres Tabs dort.
-- Ab 768 px Breite (Computer, Tablets) ändert sich nichts: Die Tableiste bleibt.
-- Eine aus der Seitenleiste geöffnete Unterhaltung ist zunächst eine Vorschau (wie auf dem Desktop), die die nächste geöffnete ersetzt; hier steht ihr Titel kursiv, und das 📌 daneben hält sie offen. Ein Doppeltipp in der Seitenleiste hält sie ebenfalls offen, wie ein Doppelklick auf dem Desktop: Auf dem Handy wartet die Seitenleiste jetzt kurz, bevor sie sich schließt, damit der zweite Tipp dieselbe Zeile trifft.
-- Angefragt in [keh4l/codeg#10](https://github.com/keh4l/codeg/issues/10), [#12](https://github.com/keh4l/codeg/issues/12).
+- Tablets mit breitem Bildschirm (ab 768 px) zeigen die Desktop-Tableiste, in der Kachelansicht, Nach rechts/unten teilen, Teilen und verschieben, In Gruppe verschieben, Andere schließen und Alle schließen im Rechtsklick-Menü liegen. Auf Touchscreens löste langes Drücken bisher immer das Drag-Sortieren aus und blockierte das Menü.
+- Auf Geräten mit grobem Zeiger (Tablets) ergänzt dieser Build neben „Neue Konversation“ einen „⋯“-Button in jeder Tableiste (auch in jeder geteilten Gruppe), der das komplette Menü des aktiven Tabs mit einem Tipp öffnet. Am Desktop mit Maus bleibt der Button unsichtbar.
+- Um einen inaktiven Tab direkt anzusteuern, 0,5 s gedrückt halten und ohne Bewegung loslassen: Sein Kontextmenü öffnet sich direkt dort; bei mehr als 10 px Bewegung bleibt das Sortieren und gruppenübergreifende Ziehen wie gewohnt aktiv.
 
 </details>
 
@@ -320,15 +316,14 @@
 </details>
 
 <details>
-<summary><strong>Läuft sichtbar weiter, wenn der Agent von selbst weitermacht</strong> – Details</summary>
+<summary><strong>Läuft sichtbar weiter, wenn Claude Code von selbst weitermacht</strong> – Details</summary>
 <br/>
 
-- Die offizielle Version zählt nur die Durchgänge als laufend, die codeg sendet. Ein Durchgang, den der Agent selbst beginnt – Claude Code, das weitermacht, wenn ein Hintergrundbefehl (`run_in_background`), ein Monitor oder ein Sub-Agent im Hintergrund fertig ist, oder Codex, das ein unfertiges `/goal` fortsetzt –, lässt die Unterhaltung wie beendet aussehen (Prüfung): Das Eingabefeld zeigt Senden, nichts hält den Durchgang an, und an seinem Ende kommt keine Meldung. Den Durchgang von Codex verwirft sie außerdem; übrig bleibt nur die Schaltfläche „Hintergrundaktivität laden“.
-- Diese Version behandelt solche Durchgänge wie jeden anderen: Zu Beginn wechselt die Unterhaltung auf In Bearbeitung, Tab und Seitenleiste zeigen sie laufend, und das Eingabefeld bietet Stopp; am Ende wird sie wie jeder Durchgang zur Prüfung markiert und gemeldet, und Nachrichten in der Warteschlange gehen hinaus.
-- Claude Code: Der Inhalt des Durchgangs wird wie bisher aus seinem Gesprächsprotokoll gelesen und live angezeigt. Der Stopp in der Zeile „Claude Code arbeitet“ der Hintergrundaufgaben wirkt wie der Stopp im Eingabefeld. Benötigt claude-agent-acp 0.97.0 oder neuer (diese Version bringt 0.113.0 mit).
-- Codex: Der Inhalt des Durchgangs erscheint direkt live. Beginn und Ende ergeben sich aus dem Thread-Status, den Codex meldet; dafür ist codex-acp 2.3.0 oder neuer nötig (diese Version bringt 2.12.1 mit).
-- Schickst du während eines solchen Durchgangs eine Nachricht, wird zuerst dieser Durchgang beendet, dann geht die Nachricht an den Agenten: Claude Code nimmt sie in den laufenden Durchgang auf und beantwortet sie dort, und auch Codex arbeitet sie weiter ab.
-- Den Durchgang, den Grok nach einem Hintergrund-Workflow selbst beginnt, zeigte schon die offizielle Version als laufend; diese Version setzt dafür auch die Unterhaltung auf In Bearbeitung.
+- Seit 0.51.0 streamt die offizielle Version selbst gestartete Codex-Durchgänge (z. B. `/goal`-Fortsetzungen) ebenso wie Grok-Folgedurchgänge, aber ein Durchgang, den Claude Code nach einem Hintergrundbefehl (`run_in_background`), einem Monitor oder einem Hintergrund-Sub-Agent startet, ließ die Unterhaltung weiter als abgeschlossen (Prüfung) erscheinen — ohne Stopp-Button und ohne Abschlussmeldung.
+- Dieser Build behandelt selbst gestartete Claude-Code-Durchgänge wie reguläre Durchgänge: Die Unterhaltung wechselt auf „In Arbeit“, Tab und Seitenleiste zeigen sie als laufend und das Eingabefeld bietet Stopp; am Ende folgen Prüfstatus, Benachrichtigung und das Absenden wartender Nachrichten.
+- Der Inhalt wird wie bisher live aus dem Claude-Code-Transkript gelesen. Der Stopp-Button in der Hintergrundaufgaben-Zeile wirkt wie der im Eingabefeld. Erfordert claude-agent-acp 0.97.0 oder neuer (0.114.0 enthalten).
+- Eine Nachricht während dieses Durchgangs beendet ihn zuerst und übergibt sie an Claude Code, das sie in den laufenden Durchgang übernimmt.
+- Bei selbst gestarteten Codex- und Grok-Durchgängen setzt die offizielle Version nur die Verbindung auf laufend; dieser Build schaltet zusätzlich den Unterhaltungsstatus auf „In Arbeit“, damit Seitenleiste und Tableiste synchron bleiben.
 
 </details>
 

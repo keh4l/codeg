@@ -35,7 +35,7 @@
   </tr>
   <tr>
     <td width="50%" valign="top">🧩 <strong>Sesiones de los subagentes de Claude Code</strong><br/>Las filas de subagente tienen «Ver conversación», que abre su conversación completa como ya pasa con Codex; un subagente se puede ver mientras trabaja.</td>
-    <td width="50%" valign="top">📱 <strong>Cambiar entre conversaciones abiertas en el móvil</strong><br/>En el móvil, toca el título de la conversación para ver todas las conversaciones abiertas y cómo va cada una, y toca una para cambiar a ella; el título avisa cuando otra te está esperando.</td>
+    <td width="50%" valign="top">📑 <strong>Abrir el menú de pestaña en tablet</strong><br/>En tablets de pantalla ancha no hay clic derecho: junto a Nueva conversación aparece un botón «⋯» en cada barra de pestañas para poner en mosaico, dividir, mover o cerrar con un toque; mantener pulsada cualquier pestaña y soltar sin arrastrar también abre su menú, y deslizar sigue reordenando.</td>
   </tr>
   <tr>
     <td width="50%" valign="top">🎨 <strong>Los agentes generan imágenes</strong><br/>Configura la dirección, la clave y los modelos de OpenAI, Grok, Gemini o un intermediario, y cualquier agente compatible con MCP puede crear y editar imágenes y guardarlas donde indique; la imagen aparece en la conversación y la clave nunca pasa por el agente.</td>
@@ -63,10 +63,10 @@
   </tr>
   <tr>
     <td width="50%" valign="top">⚡ <strong>Los botones responden al momento y las respuestas salen a ritmo constante</strong><br/>Aprobar permisos, renombrar, eliminar, detener e intervenir surten efecto en cuanto pulsas. Una petición que no llegó se reintenta sola y nunca se ejecuta dos veces; solo un fallo real deshace el cambio, con un aviso. Con la red lenta, la respuesta ya no salta a ráfagas: el texto sale a ritmo constante.</td>
-    <td width="50%" valign="top">🏃 <strong>Se ve en marcha cuando el agente sigue por su cuenta</strong><br/>Cuando termina un comando o un subagente en segundo plano, Claude Code sigue trabajando por su cuenta, y Codex también puede empezar su siguiente turno solo. Ahora la conversación aparece en marcha mientras tanto, con botón de detener, y solo pasa a revisión y avisa cuando termina; lo que hace Codex en ese turno se muestra en directo, sin tener que pulsar «Cargar actividad en segundo plano».</td>
+    <td width="50%" valign="top">🏃 <strong>Se ve en marcha cuando Claude Code sigue por su cuenta</strong><br/>Cuando termina un comando en segundo plano, un Monitor o un subagente en segundo plano, Claude Code continúa por sí solo. Esta versión muestra ese turno en curso con botón de detener y avisa al acabar; los turnos autónomos de Codex y Grok también pasan la barra lateral y la pestaña a En curso.</td>
   </tr>
   <tr>
-    <td colspan="2" valign="top">🔄 <strong>Al día con el original</strong><br/>Los cambios del proyecto original se incorporan con regularidad; lo que no aparece aquí funciona igual que en la versión oficial. Kiro CLI integrado, lo primero que añadió esta versión, forma parte de la versión oficial desde la 0.36.0. Los resúmenes del razonamiento de Claude Code usan desde la 0.41.3-1 el interruptor de la versión oficial: «Mostrar resúmenes del razonamiento de Claude» en Ajustes → Agentes → Claude Code, desactivado por defecto. Desde la 0.46.0-1, el siguiente mensaje sugerido se rellena como en la versión oficial: con Tab en el ordenador y con el botón de la bombilla junto a Enviar en el móvil. Desde la 0.49.0, la creación y edición de asistentes usa los asistentes personales de la versión oficial (creación y cambios en lenguaje natural con tarjeta de confirmación y deshacer).</td>
+    <td colspan="2" valign="top">🔄 <strong>Al día con el original</strong><br/>Los cambios del proyecto original se incorporan con regularidad; lo que no aparece aquí funciona igual que en la versión oficial. Kiro CLI integrado, lo primero que añadió esta versión, forma parte de la versión oficial desde la 0.36.0. Los resúmenes del razonamiento de Claude Code usan desde la 0.41.3-1 el interruptor de la versión oficial: «Mostrar resúmenes del razonamiento de Claude» en Ajustes → Agentes → Claude Code, desactivado por defecto. Desde la 0.46.0-1, el siguiente mensaje sugerido se rellena como en la versión oficial: con Tab en el ordenador y con el botón de la bombilla junto a Enviar en el móvil. Desde la 0.49.0, la creación y edición de asistentes usa los asistentes personales de la versión oficial (creación y cambios en lenguaje natural con tarjeta de confirmación y deshacer). El selector de pestañas abiertas en móvil y el fijado automático de pestañas en teléfono se integraron en la versión oficial en 0.50.2 (el botón con contador en la barra de título cambia entre conversaciones y archivos). Los turnos autónomos de Codex en vivo llegaron a la versión oficial en 0.51.0; esta versión mantiene los turnos autónomos de Claude Code y la sincronización del estado En curso en la barra lateral.</td>
   </tr>
 </table>
 
@@ -110,16 +110,12 @@
 </details>
 
 <details>
-<summary><strong>Cambiar entre conversaciones abiertas en el móvil</strong>: detalles</summary>
+<summary><strong>Abrir el menú de pestaña en tablet</strong>: detalles</summary>
 <br/>
 
-- Con menos de 768 px de ancho (un móvil o una ventana del navegador muy estrecha), la versión oficial no muestra la barra de pestañas de conversación. Para llegar a otra conversación abierta hay que buscarla en el historial completo de la barra lateral, y una conversación completada, que la barra lateral oculta por defecto, no se puede alcanzar.
-- Esta versión convierte el título de la conversación en un botón: tras el título aparecen ⌄ y el número de conversaciones abiertas, con un punto ámbar sobre el número mientras otra conversación espera tu aprobación o respuesta. Al tocarlo se abre desde abajo «Conversaciones abiertas»: todas las conversaciones abiertas en el orden de las pestañas, cada una con su estado (Te necesita, En progreso, Revisión, Completado, Cancelado, Sin enviar). Toca una para cambiar a ella y × para cerrarla; también puedes empezar una conversación nueva o abrir la barra lateral con «Todas las conversaciones (con historial)». Se cierra tocando fuera, arrastrándola hacia abajo o con el gesto de volver.
-- «Te necesita» solo se sabe mientras este dispositivo está conectado a esa conversación: aparece en las conversaciones abiertas al menos una vez en este dispositivo, y las demás muestran su estado guardado.
-- Con «Sincronizar pestañas de conversación entre ventanas» activado (por defecto), una conversación cerrada en el móvil también se cierra en el ordenador, igual que al cerrar allí su pestaña.
-- Con 768 px o más de ancho (ordenadores, tabletas) no cambia nada: sigue la barra de pestañas.
-- Una conversación abierta desde la barra lateral empieza como vista previa (como en el escritorio) que la siguiente que abras reemplaza; aquí su título va en cursiva y el 📌 junto a ella la mantiene. Tocarla dos veces en la barra lateral también la mantiene, como un doble clic en el escritorio: en el móvil la barra lateral ahora espera un momento antes de cerrarse, para que el segundo toque caiga en la misma fila.
-- Solicitado en [keh4l/codeg#10](https://github.com/keh4l/codeg/issues/10), [#12](https://github.com/keh4l/codeg/issues/12).
+- Las tablets de pantalla ancha (768 px o más) muestran la barra de pestañas de escritorio, donde Vista en mosaico, Dividir a la derecha / abajo, Dividir y mover, Mover al grupo, Cerrar otras y Cerrar todas solo existen en el menú contextual. En pantalla táctil, pulsar y mantener siempre iniciaba el arrastre y bloqueaba el menú.
+- En dispositivos con puntero táctil (tablets), esta versión añade un botón «⋯» junto a Nueva conversación en cada barra de pestañas (incluido cada panel dividido) que abre con un toque el menú completo de la pestaña activa. Con ratón en escritorio no se muestra.
+- Para actuar sobre una pestaña inactiva sin cambiar a ella, mantenla pulsada 0,5 s y suelta sin mover el dedo: su menú se abre allí mismo. Si arrastras más de 10 px, el reordenado y el movimiento entre grupos funcionan igual que antes.
 
 </details>
 
@@ -320,15 +316,14 @@
 </details>
 
 <details>
-<summary><strong>Se ve en marcha cuando el agente sigue por su cuenta</strong>: detalles</summary>
+<summary><strong>Se ve en marcha cuando Claude Code sigue por su cuenta</strong>: detalles</summary>
 <br/>
 
-- La versión oficial solo cuenta como en marcha los turnos que envía codeg. Un turno que empieza el propio agente —Claude Code retomando el trabajo al terminar un comando en segundo plano (`run_in_background`), un Monitor o un subagente en segundo plano, o Codex siguiendo con un `/goal` sin terminar— deja la conversación como si hubiera terminado (Revisión): el cuadro de mensaje muestra Enviar, no hay forma de detener el turno y no llega aviso al acabar. Además, el turno de Codex se descarta y solo queda un botón «Cargar actividad en segundo plano».
-- Esta versión trata esos turnos como cualquier otro: al empezar, la conversación pasa a En progreso, su pestaña y la barra lateral la muestran en marcha y el cuadro de mensaje ofrece Detener; al terminar pasa a Revisión y avisa como cualquier turno, y se envían los mensajes en cola.
-- Claude Code: el contenido del turno se sigue leyendo de su registro de conversación y se muestra en directo, como antes. El botón de detener de la fila «Claude Code está trabajando» en la lista de tareas en segundo plano hace lo mismo que el del cuadro de mensaje. Requiere claude-agent-acp 0.97.0 o posterior (esta versión trae 0.113.0).
-- Codex: el contenido del turno se muestra en directo. El inicio y el final se toman del estado del hilo que informa Codex, lo que requiere codex-acp 2.3.0 o posterior (esta versión trae 2.12.1).
-- Si envías un mensaje mientras corre uno de esos turnos, primero se cierra ese turno y luego el mensaje pasa al agente: Claude Code lo incorpora al turno en curso y lo responde ahí, y Codex también sigue con él.
-- El turno que Grok empieza solo al acabar un flujo de trabajo en segundo plano ya se veía en marcha en la versión oficial; esta versión también pasa la conversación a En progreso.
+- Desde la 0.51.0 la versión oficial transmite en vivo los turnos iniciados por Codex (como continuaciones de `/goal`) junto con los de Grok, pero un turno que Claude Code retoma por sí solo tras un comando en segundo plano (`run_in_background`), un Monitor o un subagente en segundo plano seguía dejando la conversación como terminada (En revisión), sin botón de detener ni aviso al acabar.
+- Esta versión trata ese turno de Claude Code como cualquier otro: la conversación pasa a En curso, la pestaña y la barra lateral lo muestran activo y aparece Detener; al terminar pasa a Revisión, notifica y envía los mensajes en cola.
+- El contenido se sigue leyendo en directo de la transcripción de Claude Code. El botón Detener de la fila de tarea en segundo plano equivale al del cuadro de mensaje. Requiere claude-agent-acp 0.97.0 o posterior (incluye 0.114.0).
+- Un mensaje enviado mientras corre ese turno lo cierra primero y se entrega a Claude Code, que lo integra en el turno activo para responder.
+- En los turnos autónomos de Codex y Grok, la versión oficial solo marca la conexión como activa; esta versión también pone la conversación En curso en la barra lateral y la pestaña.
 
 </details>
 

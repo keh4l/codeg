@@ -35,7 +35,7 @@
   </tr>
   <tr>
     <td width="50%" valign="top">🧩 <strong>Claude Code sub-agent sessions</strong><br/>Sub-agent rows get "Open conversation", which opens the sub-agent's full conversation the way it already does for Codex; a sub-agent can be watched while it runs.</td>
-    <td width="50%" valign="top">📱 <strong>Switch open conversations on a phone</strong><br/>On a phone, tap the conversation title to see every open conversation and how far each has got, then tap one to switch; the title lights up when another one is waiting for you.</td>
+    <td width="50%" valign="top">📑 <strong>Open the tab menu on a tablet</strong><br/>Wide-screen tablets have no right-click, so each tab strip adds a “⋯” button beside New Conversation to tile, split, move or close tabs in one tap; long-pressing any tab and lifting without dragging opens its menu too, while sliding still reorders or splits.</td>
   </tr>
   <tr>
     <td width="50%" valign="top">🎨 <strong>Agents generate images</strong><br/>Set up the address, key and models of OpenAI, Grok, Gemini or a relay, and every agent that supports MCP can make and edit images, saved where it says; the image shows in the conversation, and the key never passes through the agent.</td>
@@ -63,10 +63,10 @@
   </tr>
   <tr>
     <td width="50%" valign="top">⚡ <strong>Buttons react at once, replies flow evenly</strong><br/>Approve, rename, delete, stop and steer take effect the moment you press them. A request that didn't get through is retried and never runs twice; only a real failure undoes the change, with a notice. On a slow link a reply no longer jumps in bursts but appears at a steady pace.</td>
-    <td width="50%" valign="top">🏃 <strong>Shown as running when the agent carries on by itself</strong><br/>When a background command or background sub-agent finishes, Claude Code carries on by itself, and Codex can start its next turn on its own. The conversation now shows as running while it does, with a Stop button, and is marked for review and notified only when it is done; what Codex does in that turn streams live, with no “Load background activity” to click.</td>
+    <td width="50%" valign="top">🏃 <strong>Shown as running when Claude Code carries on by itself</strong><br/>When a background command, Monitor or background sub-agent finishes, Claude Code carries on by itself. This build shows that turn as running with a Stop button and marks it for review only when it ends; Codex and Grok self-started turns also flip the sidebar and tab row back to In Progress.</td>
   </tr>
   <tr>
-    <td colspan="2" valign="top">🔄 <strong>Follows upstream</strong><br/>Upstream is merged in regularly; anything not listed here works exactly as in the official build. The built-in Kiro CLI, the first thing this build added, has been part of the official build since 0.36.0. Claude Code thinking summaries use the official build's switch from 0.41.3-1 on: “Show Claude's thinking summaries” in Settings → Agents → Claude Code, off by default. From 0.46.0-1 the suggested next message is filled in the official way: Tab on a computer, the lightbulb button beside Send on a phone. From 0.49.0 on, creating and editing assistants uses the official build's Personal Assistants (built-in natural-language creation and updates with confirmation cards and undo).</td>
+    <td colspan="2" valign="top">🔄 <strong>Follows upstream</strong><br/>Upstream is merged in regularly; anything not listed here works exactly as in the official build. The built-in Kiro CLI, the first thing this build added, has been part of the official build since 0.36.0. Claude Code thinking summaries use the official build's switch from 0.41.3-1 on: “Show Claude's thinking summaries” in Settings → Agents → Claude Code, off by default. From 0.46.0-1 the suggested next message is filled in the official way: Tab on a computer, the lightbulb button beside Send on a phone. From 0.49.0 on, creating and editing assistants uses the official build's Personal Assistants (built-in natural-language creation and updates with confirmation cards and undo). The mobile open-tabs switcher and automatic mobile tab pinning have been part of the official build since 0.50.2 (the title bar's count button switches open conversations and files). Live streaming for Codex self-started turns joined the official build in 0.51.0; this build keeps Claude Code self-started turns and sidebar In Progress syncing.</td>
   </tr>
 </table>
 
@@ -110,16 +110,12 @@
 </details>
 
 <details>
-<summary><strong>Switch open conversations on a phone</strong>: details</summary>
+<summary><strong>Open the tab menu on a tablet</strong>: details</summary>
 <br/>
 
-- Below 768 px wide (a phone, or a very narrow browser window) the official build shows no conversation tab strip. Reaching another open conversation means finding it in the sidebar's full history, and a completed one, which the sidebar hides by default, can't be reached at all.
-- This build turns the conversation title into a button: after the title come a ⌄ and the number of open conversations, with an amber dot on the number while another conversation waits for your approval or answer. It opens "Open conversations" from the bottom: every open conversation in tab order, each with its status (Needs you, In Progress, Review, Completed, Cancelled, Not sent). Tap one to switch to it, × to close it; you can also start a new conversation, or open the sidebar with "All conversations (incl. history)". Tap outside, drag it down or use the back gesture to close it.
-- "Needs you" is only known while this device is connected to that conversation: it shows for conversations opened at least once on this device, and the others show their saved status.
-- With "Sync open conversation tabs across windows" on (the default), a conversation closed on the phone closes on the computer too, just as closing its tab there would.
-- At 768 px and wider (computers, tablets) nothing changes: the tab strip stays.
-- A conversation opened from the sidebar starts as a preview (as on the desktop) that the next one opened replaces; here its title is in italics, and the 📌 next to it keeps it. Double-tapping it in the sidebar keeps it too, as a double click does on the desktop: on a phone the sidebar now waits a moment before closing, so the second tap lands on the same row.
-- Requested in [keh4l/codeg#10](https://github.com/keh4l/codeg/issues/10), [#12](https://github.com/keh4l/codeg/issues/12).
+- Wide-screen tablets (768 px and up) show the desktop conversation tab strip, where Tile, Split Right / Down, Split and Move, Move to Group, Close Others and Close All live behind right-click. On touch screens, long-pressing a tab always started drag-to-reorder and swallowed the context menu, leaving no way to reach them.
+- On coarse-pointer devices (tablets), this build adds a “⋯” button right beside New Conversation in every tab strip (each split group gets its own) that opens the active tab's full menu in one tap. Desktop mouse users do not see it, so the desktop strip stays identical to the official build.
+- To act on an inactive tab directly, hold it for 0.5 s and release without moving: its context menu opens right there. Hold and slide more than 10 px to reorder or drag into another split group as before.
 
 </details>
 
@@ -320,15 +316,14 @@
 </details>
 
 <details>
-<summary><strong>Shown as running when the agent carries on by itself</strong>: details</summary>
+<summary><strong>Shown as running when Claude Code carries on by itself</strong>: details</summary>
 <br/>
 
-- The official build counts only the turns codeg sends as running. A turn the agent starts itself — Claude Code picking up after a background command (`run_in_background`), a Monitor or a background sub-agent finishes, or Codex going on with an unfinished `/goal` — leaves the conversation looking finished (Review): the composer shows Send, nothing can stop the turn, and no notification comes when it ends. Codex's turn is also dropped, leaving only a “Load background activity” button.
-- This build runs such a turn like any other: the conversation turns In Progress, its tab and sidebar entry show it running, and the composer offers Stop; when it ends it is marked Review and notified like any turn, and queued messages go out.
-- Claude Code: the turn's content is still read from its transcript and shown live, as before. The Stop on the “Claude Code is working” row in the background task list does the same as the composer's Stop. Needs claude-agent-acp 0.97.0 or later (this build ships 0.113.0).
-- Codex: the turn's content streams live. Its start and end come from the thread status Codex reports, which needs codex-acp 2.3.0 or later (this build ships 2.12.1).
-- A message you send while such a turn runs ends that turn first, then goes to the agent: Claude Code folds it into the turn it is running and answers it there, and Codex takes it on the same way.
-- The turn Grok starts by itself after a background workflow already showed as running in the official build; this build also moves the conversation to In Progress for it.
+- From 0.51.0 the official build streams Codex's self-started turns (such as `/goal` continuations) alongside Grok's workflow follow-ups, but a turn Claude Code starts itself after a background command (`run_in_background`), a Monitor or a background sub-agent finishes still leaves the conversation looking finished (Review): the composer shows Send, nothing stops the turn, and no notification comes when it ends.
+- This build runs Claude Code's self-started turn like any other: the conversation turns In Progress, its tab and sidebar entry show it running, and the composer offers Stop; when it ends it is marked Review and notified like any turn, and queued messages go out.
+- The turn's content is still read from Claude Code's transcript and shown live, as before. The Stop on the “Claude Code is working” row in the background task list does the same as the composer's Stop. Needs claude-agent-acp 0.97.0 or later (this build ships 0.114.0).
+- A message you send while such a turn runs ends that turn first, then goes to Claude Code (which folds it into the running turn and answers it there).
+- For Codex's and Grok's self-started turns, the official build switches the connection to running without updating the conversation row; this build also moves the row to In Progress so the sidebar and tab strip reflect it.
 
 </details>
 

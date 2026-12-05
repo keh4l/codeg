@@ -35,7 +35,7 @@
   </tr>
   <tr>
     <td width="50%" valign="top">🧩 <strong>Sessões dos subagentes do Claude Code</strong><br/>As linhas de subagente ganham "Ver conversa", que abre a conversa completa dele como já acontece com o Codex; um subagente pode ser acompanhado enquanto trabalha.</td>
-    <td width="50%" valign="top">📱 <strong>Alternar entre conversas abertas no celular</strong><br/>No celular, toque no título da conversa para ver todas as conversas abertas e o andamento de cada uma, e toque em uma para ir até ela; o título avisa quando outra está esperando por você.</td>
+    <td width="50%" valign="top">📑 <strong>Abrir o menu da aba no tablet</strong><br/>Tablets de tela larga não têm clique direito: ao lado de Nova conversa aparece um botão “⋯” em cada barra de abas para colocar em mosaico, dividir, mover ou fechar em um toque; segurar qualquer aba e soltar sem arrastar também abre o menu, enquanto deslizar continua reordenando.</td>
   </tr>
   <tr>
     <td width="50%" valign="top">🎨 <strong>Os agentes geram imagens</strong><br/>Configure o endereço, a chave e os modelos da OpenAI, do Grok, do Gemini ou de um relay, e qualquer agente compatível com MCP cria e edita imagens e as salva onde indicar; a imagem aparece na conversa, e a chave nunca passa pelo agente.</td>
@@ -63,10 +63,10 @@
   </tr>
   <tr>
     <td width="50%" valign="top">⚡ <strong>Botões reagem na hora, respostas saem em ritmo constante</strong><br/>Aprovar permissões, renomear, excluir, parar e intervir valem no instante do clique. Uma solicitação que não chegou é repetida e nunca é executada duas vezes; só uma falha real desfaz a mudança, com um aviso. Numa conexão lenta, a resposta não pula mais aos trancos: aparece em ritmo constante.</td>
-    <td width="50%" valign="top">🏃 <strong>Aparece em andamento quando o agente continua sozinho</strong><br/>Quando um comando ou subagente em segundo plano termina, o Claude Code continua o trabalho sozinho, e o Codex também pode começar o próximo turno por conta própria. Agora a conversa aparece em andamento durante esse tempo, com botão de parar, e só vai para revisão e avisa quando termina; o que o Codex faz nesse turno aparece ao vivo, sem precisar clicar em “Carregar atividade em segundo plano”.</td>
+    <td width="50%" valign="top">🏃 <strong>Aparece em andamento quando o Claude Code continua sozinho</strong><br/>Quando um comando em segundo plano, Monitor ou subagente em segundo plano termina, o Claude Code continua sozinho. Esta versão mostra esse turno em andamento com botão de parar e só avisa ao terminar; turnos autônomos do Codex e do Grok também atualizam a barra lateral e a aba para Em andamento.</td>
   </tr>
   <tr>
-    <td colspan="2" valign="top">🔄 <strong>Acompanha o original</strong><br/>O projeto original é mesclado regularmente; o que não está listado aqui funciona como na versão oficial. O Kiro CLI integrado, a primeira coisa que esta versão adicionou, faz parte da versão oficial desde a 0.36.0. Os resumos do raciocínio do Claude Code usam, desde a 0.41.3-1, o interruptor da versão oficial: “Mostrar resumos do raciocínio do Claude” em Configurações → Agentes → Claude Code, desativado por padrão. A partir da 0.46.0-1, a próxima mensagem sugerida é preenchida como na versão oficial: Tab no computador e o botão de lâmpada ao lado de Enviar no celular. A partir da 0.49.0, criar e editar assistentes usa os assistentes pessoais da versão oficial (em linguagem natural, com cartão de confirmação e desfazer).</td>
+    <td colspan="2" valign="top">🔄 <strong>Acompanha o original</strong><br/>O projeto original é mesclado regularmente; o que não está listado aqui funciona como na versão oficial. O Kiro CLI integrado, a primeira coisa que esta versão adicionou, faz parte da versão oficial desde a 0.36.0. Os resumos do raciocínio do Claude Code usam, desde a 0.41.3-1, o interruptor da versão oficial: “Mostrar resumos do raciocínio do Claude” em Configurações → Agentes → Claude Code, desativado por padrão. A partir da 0.46.0-1, a próxima mensagem sugerida é preenchida como na versão oficial: Tab no computador e o botão de lâmpada ao lado de Enviar no celular. A partir da 0.49.0, criar e editar assistentes usa os assistentes pessoais da versão oficial (em linguagem natural, com cartão de confirmação e desfazer). O alternador de abas abertas no celular e a fixação automática de abas no modo móvel entraram na versão oficial na 0.50.2 (o botão com contador na barra de título alterna conversas e arquivos). Os turnos autônomos do Codex ao vivo entraram na versão oficial na 0.51.0; esta versão mantém os turnos autônomos do Claude Code e a sincronização do status Em andamento na barra lateral.</td>
   </tr>
 </table>
 
@@ -110,16 +110,12 @@
 </details>
 
 <details>
-<summary><strong>Alternar entre conversas abertas no celular</strong>: detalhes</summary>
+<summary><strong>Abrir o menu da aba no tablet</strong>: detalhes</summary>
 <br/>
 
-- Com menos de 768 px de largura (um celular ou uma janela de navegador bem estreita), a versão oficial não mostra a barra de abas de conversa. Para chegar a outra conversa aberta é preciso procurá-la em todo o histórico da barra lateral, e uma conversa concluída, que a barra lateral oculta por padrão, não tem como ser alcançada.
-- Esta versão transforma o título da conversa em um botão: depois do título vêm ⌄ e o número de conversas abertas, com um ponto laranja sobre o número enquanto outra conversa espera sua aprovação ou resposta. Ao tocar, abre-se de baixo "Conversas abertas": todas as conversas abertas na ordem das abas, cada uma com seu estado (Precisa de você, Em andamento, Revisão, Concluído, Cancelado, Não enviado). Toque em uma para ir até ela e em × para fechá-la; também dá para começar uma conversa nova ou abrir a barra lateral em "Todas as conversas (com histórico)". Fecha tocando fora, arrastando para baixo ou com o gesto de voltar.
-- "Precisa de você" só é conhecido enquanto este dispositivo está conectado à conversa: aparece nas conversas abertas pelo menos uma vez neste dispositivo, e as outras mostram o estado salvo.
-- Com "Sincronizar abas de conversa entre janelas" ativada (padrão), uma conversa fechada no celular também fecha no computador, como fechar a aba dela lá.
-- Com 768 px de largura ou mais (computadores, tablets) nada muda: a barra de abas continua.
-- Uma conversa aberta pela barra lateral começa como prévia (como no desktop), que a próxima aberta substitui; aqui o título dela fica em itálico, e o 📌 ao lado a mantém aberta. Tocar duas vezes nela na barra lateral também a mantém, como um clique duplo no desktop: no celular a barra lateral agora espera um instante antes de fechar, para o segundo toque cair na mesma linha.
-- Solicitado em [keh4l/codeg#10](https://github.com/keh4l/codeg/issues/10), [#12](https://github.com/keh4l/codeg/issues/12).
+- Tablets de tela larga (768 px ou mais) exibem a barra de abas de desktop, onde Exibição em mosaico, Dividir à direita / abaixo, Dividir e mover, Mover para grupo, Fechar outras e Fechar todas ficam apenas no menu de contexto. Em telas sensíveis ao toque, segurar uma aba sempre iniciava o arraste para reordenar e impedia o menu de abrir.
+- Em dispositivos com ponteiro tátil (tablets), esta versão adiciona um botão “⋯” ao lado de Nova conversa em cada barra de abas (inclusive em cada painel dividido) que abre com um toque o menu completo da aba ativa. No desktop com mouse ele não aparece.
+- Para agir direto em uma aba inativa, segure-a por 0,5 s e solte sem mover o dedo: o menu contextual dela abre ali mesmo. Arrastar mais de 10 px continua reordenando e movendo entre grupos como antes.
 
 </details>
 
@@ -320,15 +316,14 @@
 </details>
 
 <details>
-<summary><strong>Aparece em andamento quando o agente continua sozinho</strong>: detalhes</summary>
+<summary><strong>Aparece em andamento quando o Claude Code continua sozinho</strong>: detalhes</summary>
 <br/>
 
-- A versão oficial só conta como em andamento os turnos que o codeg envia. Um turno que o próprio agente começa — o Claude Code retomando quando um comando em segundo plano (`run_in_background`), um Monitor ou um subagente em segundo plano termina, ou o Codex continuando um `/goal` inacabado — deixa a conversa como se tivesse acabado (Revisão): a caixa de mensagem mostra Enviar, nada para o turno e não chega aviso no fim. Além disso, o turno do Codex é descartado, e fica só um botão “Carregar atividade em segundo plano”.
-- Esta versão trata esses turnos como qualquer outro: ao começar, a conversa passa para Em andamento, a aba e a barra lateral mostram que está rodando e a caixa de mensagem oferece Parar; ao terminar, vai para Revisão e avisa como qualquer turno, e as mensagens na fila são enviadas.
-- Claude Code: o conteúdo do turno continua sendo lido do registro da conversa e mostrado ao vivo, como antes. O botão de parar da linha “Claude Code está trabalhando” na lista de tarefas em segundo plano faz o mesmo que o da caixa de mensagem. Requer claude-agent-acp 0.97.0 ou mais recente (esta versão traz 0.113.0).
-- Codex: o conteúdo do turno aparece ao vivo. O início e o fim vêm do estado da thread que o Codex informa, o que requer codex-acp 2.3.0 ou mais recente (esta versão traz 2.12.1).
-- Se você envia uma mensagem enquanto um desses turnos roda, primeiro esse turno é encerrado e depois a mensagem vai para o agente: o Claude Code a incorpora ao turno em andamento e responde nele, e o Codex também segue com ela.
-- O turno que o Grok começa sozinho depois de um workflow em segundo plano já aparecia em andamento na versão oficial; esta versão também passa a conversa para Em andamento.
+- Desde a 0.51.0 a versão oficial transmite ao vivo os turnos iniciados pelo Codex (como continuações de `/goal`) junto com os do Grok, mas um turno que o Claude Code retoma sozinho após um comando em segundo plano (`run_in_background`), um Monitor ou um subagente em segundo plano ainda deixava a conversa como encerrada (Revisão), sem botão de parar nem notificação.
+- Esta versão trata esse turno do Claude Code como qualquer outro: a conversa vai para Em andamento, a aba e a barra lateral mostram que está rodando e o campo oferece Parar; ao terminar marca para revisão, notifica e envia a fila.
+- O conteúdo continua sendo lido ao vivo da transcrição do Claude Code. O botão Parar na linha da tarefa em segundo plano faz o mesmo que o do campo de mensagem. Requer claude-agent-acp 0.97.0 ou mais recente (inclui 0.114.0).
+- Uma mensagem enviada durante esse turno encerra o turno primeiro e segue para o Claude Code, que a incorpora ao turno em execução para responder.
+- Nos turnos autônomos do Codex e do Grok, a versão oficial muda apenas a conexão para ativa; esta versão também muda o status da conversa para Em andamento na barra lateral e na aba.
 
 </details>
 

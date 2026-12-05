@@ -35,7 +35,7 @@
   </tr>
   <tr>
     <td width="50%" valign="top">🧩 <strong>Sessions des sous-agents de Claude Code</strong><br/>Les lignes de sous-agent gagnent « Voir la conversation », qui ouvre sa conversation complète comme c'est déjà le cas pour Codex ; un sous-agent se suit pendant qu'il travaille.</td>
-    <td width="50%" valign="top">📱 <strong>Changer de conversation ouverte sur téléphone</strong><br/>Sur téléphone, touchez le titre de la conversation pour voir toutes les conversations ouvertes et où en est chacune, puis touchez-en une pour y passer ; le titre vous prévient quand une autre vous attend.</td>
+    <td width="50%" valign="top">📑 <strong>Ouvrir le menu d’onglet sur tablette</strong><br/>Sans clic droit sur tablette grand écran, chaque barre d’onglets ajoute un bouton « ⋯ » à côté de Nouvelle conversation pour passer en mosaïque, scinder, déplacer ou fermer en un geste ; un appui long sans glisser sur un onglet ouvre aussi son menu, tandis que glisser continue de réordonner.</td>
   </tr>
   <tr>
     <td width="50%" valign="top">🎨 <strong>Les agents génèrent des images</strong><br/>Renseignez l'adresse, la clé et les modèles d'OpenAI, de Grok, de Gemini ou d'un relais, et tout agent compatible MCP peut créer et modifier des images et les enregistrer là où il l'indique ; l'image s'affiche dans la conversation, et la clé ne passe jamais par l'agent.</td>
@@ -63,10 +63,10 @@
   </tr>
   <tr>
     <td width="50%" valign="top">⚡ <strong>Les boutons réagissent tout de suite, les réponses s'affichent à un rythme régulier</strong><br/>Approuver, renommer, supprimer, arrêter et intervenir prennent effet dès le clic. Une requête qui n'est pas passée est relancée et ne s'exécute jamais deux fois ; seul un vrai échec annule le changement, avec un avertissement. Sur une connexion lente, une réponse n'arrive plus par à-coups mais s'affiche à un rythme régulier.</td>
-    <td width="50%" valign="top">🏃 <strong>Affiché en cours quand l'agent continue de lui-même</strong><br/>Quand une commande ou un sous-agent en arrière-plan se termine, Claude Code reprend le travail de lui-même, et Codex peut aussi lancer seul son tour suivant. La conversation s'affiche désormais en cours pendant ce temps, avec un bouton Arrêter, et ne passe en revue avec une notification qu'une fois le travail fini ; ce que fait Codex pendant ce tour s'affiche en direct, sans avoir à cliquer sur « Charger l'activité en arrière-plan ».</td>
+    <td width="50%" valign="top">🏃 <strong>Affiché en cours quand Claude Code continue de lui-même</strong><br/>Après une commande en arrière-plan, un Monitor ou un sous-agent d’arrière-plan, Claude Code enchaîne de lui-même. Cette version affiche ce tour en cours avec le bouton Arrêter et ne le passe en révision qu’à la fin ; les tours autonomes de Codex et Grok passent aussi la barre latérale et l’onglet en cours.</td>
   </tr>
   <tr>
-    <td colspan="2" valign="top">🔄 <strong>Au plus près de l'original</strong><br/>Le projet d'origine est fusionné régulièrement ; ce qui n'est pas listé ici fonctionne comme dans la version officielle. Kiro CLI intégré, le premier ajout de cette version, fait partie de la version officielle depuis la 0.36.0. Les résumés de réflexion de Claude Code passent dès la 0.41.3-1 par l'interrupteur de la version officielle : « Afficher les résumés de réflexion de Claude » dans Réglages → Agents IA → Claude Code, désactivé par défaut. Depuis la 0.46.0-1, le message suivant suggéré se remplit comme dans la version officielle : Tab sur ordinateur, bouton ampoule à côté d’Envoyer sur téléphone. Depuis la 0.49.0, la création et la modification d'assistants passent par les assistants personnels de la version officielle (en langage naturel avec carte de confirmation et annulation).</td>
+    <td colspan="2" valign="top">🔄 <strong>Au plus près de l'original</strong><br/>Le projet d'origine est fusionné régulièrement ; ce qui n'est pas listé ici fonctionne comme dans la version officielle. Kiro CLI intégré, le premier ajout de cette version, fait partie de la version officielle depuis la 0.36.0. Les résumés de réflexion de Claude Code passent dès la 0.41.3-1 par l'interrupteur de la version officielle : « Afficher les résumés de réflexion de Claude » dans Réglages → Agents IA → Claude Code, désactivé par défaut. Depuis la 0.46.0-1, le message suivant suggéré se remplit comme dans la version officielle : Tab sur ordinateur, bouton ampoule à côté d’Envoyer sur téléphone. Depuis la 0.49.0, la création et la modification d'assistants passent par les assistants personnels de la version officielle (en langage naturel avec carte de confirmation et annulation). Le sélecteur d’onglets ouverts sur mobile et l’épinglage automatique des onglets sur téléphone ont intégré la version officielle en 0.50.2 (le bouton compteur dans la barre de titre bascule conversations et fichiers). Les tours autonomes de Codex en direct ont rejoint la version officielle en 0.51.0 ; cette version conserve les tours autonomes de Claude Code et la synchronisation de l’état en cours dans la barre latérale.</td>
   </tr>
 </table>
 
@@ -110,16 +110,12 @@
 </details>
 
 <details>
-<summary><strong>Changer de conversation ouverte sur téléphone</strong> : détails</summary>
+<summary><strong>Ouvrir le menu d’onglet sur tablette</strong> : détails</summary>
 <br/>
 
-- Sous 768 px de large (un téléphone ou une fenêtre de navigateur très étroite), la version officielle n'affiche pas la barre d'onglets de conversation. Pour atteindre une autre conversation ouverte, il faut la chercher dans tout l'historique de la barre latérale, et une conversation terminée, que la barre latérale masque par défaut, est inaccessible.
-- Cette version fait du titre de la conversation un bouton : après le titre viennent ⌄ et le nombre de conversations ouvertes, avec un point orange sur le nombre tant qu'une autre conversation attend votre accord ou votre réponse. Il ouvre par le bas « Conversations ouvertes » : toutes les conversations ouvertes dans l'ordre des onglets, chacune avec son état (Vous attend, En cours, Revue, Terminé, Annulé, Non envoyé). Touchez-en une pour y passer, × pour la fermer ; vous pouvez aussi démarrer une nouvelle conversation ou ouvrir la barre latérale avec « Toutes les conversations (historique compris) ». On le ferme en touchant à côté, en le tirant vers le bas ou avec le geste retour.
-- « Vous attend » n'est connu que si cet appareil est connecté à la conversation : il s'affiche pour les conversations ouvertes au moins une fois sur cet appareil, les autres montrent leur état enregistré.
-- Avec « Synchroniser les onglets de conversation entre les fenêtres » activé (par défaut), une conversation fermée sur le téléphone se ferme aussi sur l'ordinateur, comme si l'on fermait son onglet là-bas.
-- À partir de 768 px de large (ordinateurs, tablettes), rien ne change : la barre d'onglets reste.
-- Une conversation ouverte depuis la barre latérale est d'abord un aperçu (comme sur le bureau) que la suivante ouverte remplace ; ici son titre est en italique, et le 📌 à côté la garde ouverte. Un double toucher dans la barre latérale la garde aussi, comme un double clic sur le bureau : sur un téléphone, la barre latérale attend maintenant un instant avant de se fermer, pour que le second toucher tombe sur la même ligne.
-- Demandé dans [keh4l/codeg#10](https://github.com/keh4l/codeg/issues/10), [#12](https://github.com/keh4l/codeg/issues/12).
+- Les tablettes à grand écran (768 px et plus) affichent la barre d’onglets de bureau où l’affichage en mosaïque, la scission à droite / en bas, le déplacement vers un autre groupe et la fermeture groupée ne sont accessibles qu’au clic droit. Sur écran tactile, l’appui long lançait toujours le tri par glisser-déposer et empêchait d’ouvrir le menu.
+- Sur les appareils à pointeur tactile (tablettes), cette version ajoute un bouton « ⋯ » juste à côté de Nouvelle conversation dans chaque barre d’onglets (y compris dans chaque panneau scindé) pour ouvrir en un geste le menu complet de l’onglet actif. À la souris sur ordinateur, il n’apparaît pas.
+- Pour agir directement sur un onglet inactif, maintenez-le 0,5 s puis relâchez sans bouger : son menu contextuel s’ouvre sur place. Au-delà de 10 px de déplacement, le tri et le glisser-déposer entre groupes fonctionnent comme avant.
 
 </details>
 
@@ -320,15 +316,14 @@
 </details>
 
 <details>
-<summary><strong>Affiché en cours quand l'agent continue de lui-même</strong> : détails</summary>
+<summary><strong>Affiché en cours quand Claude Code continue de lui-même</strong> : détails</summary>
 <br/>
 
-- La version officielle ne compte comme en cours que les tours envoyés par codeg. Un tour que l'agent lance lui-même — Claude Code qui reprend quand une commande en arrière-plan (`run_in_background`), un Monitor ou un sous-agent en arrière-plan se termine, ou Codex qui poursuit un `/goal` inachevé — laisse la conversation comme terminée (Revue) : la zone de saisie affiche Envoyer, rien ne peut arrêter le tour et aucune notification n'arrive à la fin. Le tour de Codex est en plus abandonné ; il ne reste qu'un bouton « Charger l'activité en arrière-plan ».
-- Cette version traite ces tours comme les autres : au début, la conversation passe En cours, son onglet et la barre latérale l'affichent en cours et la zone de saisie propose Arrêter ; à la fin, elle passe en Revue avec une notification comme pour tout tour, et les messages en file partent.
-- Claude Code : le contenu du tour est toujours lu dans son journal de conversation et affiché en direct, comme avant. Le bouton Arrêter de la ligne « Claude Code travaille » dans la liste des tâches en arrière-plan fait la même chose que celui de la zone de saisie. Nécessite claude-agent-acp 0.97.0 ou plus récent (cette version embarque 0.113.0).
-- Codex : le contenu du tour s'affiche directement en direct. Le début et la fin viennent de l'état du fil que signale Codex, ce qui nécessite codex-acp 2.3.0 ou plus récent (cette version embarque 2.12.1).
-- Un message envoyé pendant un tel tour termine d'abord ce tour, puis part à l'agent : Claude Code l'intègre au tour en cours et y répond, et Codex le traite de même.
-- Le tour que Grok lance de lui-même après un workflow en arrière-plan s'affichait déjà en cours dans la version officielle ; cette version fait aussi passer la conversation En cours.
+- Depuis la 0.51.0, la version officielle diffuse en direct les tours lancés par Codex (comme les suites de `/goal`) ainsi que ceux de Grok, mais un tour que Claude Code reprend seul après une commande en arrière-plan (`run_in_background`), un Monitor ou un sous-agent d’arrière-plan laissait encore la conversation à l’état terminé (À réviser), sans bouton Arrêter ni notification.
+- Cette version traite ces tours de Claude Code comme un tour normal : la conversation passe en cours dans la barre latérale et l’onglet, le champ propose Arrêter, et à la fin le statut, la notification et la file d’attente suivent normalement.
+- Le contenu reste lu en direct depuis la transcription de Claude Code. Le bouton Arrêter de la ligne de tâche en arrière-plan agit comme celui du champ de saisie. Nécessite claude-agent-acp 0.97.0 ou plus récent (0.114.0 inclus).
+- Un message envoyé pendant ce tour y met d’abord fin puis est transmis à Claude Code, qui l’intègre au tour en cours pour répondre.
+- Pour les tours autonomes de Codex et Grok, la version officielle ne met à jour que la connexion ; cette version fait aussi passer l’état de la conversation en cours dans la barre latérale et l’onglet.
 
 </details>
 
