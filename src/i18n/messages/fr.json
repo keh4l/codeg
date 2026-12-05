@@ -2801,7 +2801,8 @@
       "unsplitAll": "Annuler toutes les divisions",
       "closeAll": "Tout fermer",
       "tileDisplay": "Affichage en mosaïque",
-      "untileDisplay": "Quitter la mosaïque"
+      "untileDisplay": "Quitter la mosaïque",
+      "tabActions": "Menu de l'onglet"
     },
     "fileWorkspace": {
       "files": "Fichiers",

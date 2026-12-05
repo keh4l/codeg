@@ -2801,7 +2801,8 @@
       "unsplitAll": "إلغاء كل التقسيمات",
       "closeAll": "إغلاق الكل",
       "tileDisplay": "عرض متجانب",
-      "untileDisplay": "إلغاء التجانب"
+      "untileDisplay": "إلغاء التجانب",
+      "tabActions": "قائمة علامة التبويب"
     },
     "fileWorkspace": {
       "files": "الملفات",

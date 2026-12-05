@@ -2801,7 +2801,8 @@
       "unsplitAll": "모든 분할 해제",
       "closeAll": "모두 닫기",
       "tileDisplay": "타일 표시",
-      "untileDisplay": "타일 해제"
+      "untileDisplay": "타일 해제",
+      "tabActions": "탭 메뉴"
     },
     "fileWorkspace": {
       "files": "파일",

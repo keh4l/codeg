@@ -128,6 +128,8 @@ export const TabItem = memo(function TabItem({
   // 等待原因复用侧栏已翻译好的三种说法，不新增文案。
   const tSidebar = useTranslations("Folder.sidebar")
   const itemRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLDivElement>(null)
+  const menuOpenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   // Read off the same conversation-keyed index as the sidebar, so the tab and
   // its row agree (a delegated sub-agent's prompt marks both). The value is a
   // primitive: a prompt raised elsewhere re-renders only the tab it concerns.
@@ -158,10 +160,39 @@ export const TabItem = memo(function TabItem({
     [onTouchSortingStart, tab.id]
   )
 
+  useEffect(
+    () => () => {
+      if (menuOpenTimerRef.current) clearTimeout(menuOpenTimerRef.current)
+    },
+    []
+  )
+
+  const handleLongPressRelease = useCallback(
+    (point: { x: number; y: number }) => {
+      if (menuOpenTimerRef.current) clearTimeout(menuOpenTimerRef.current)
+      // Wait one tick so `onTouchSortingEnd` commits `disabled={false}` onto
+      // `ContextMenuTrigger` before dispatching the synthetic contextmenu.
+      menuOpenTimerRef.current = setTimeout(() => {
+        menuOpenTimerRef.current = null
+        triggerRef.current?.dispatchEvent(
+          new MouseEvent("contextmenu", {
+            bubbles: true,
+            cancelable: true,
+            button: 2,
+            clientX: point.x,
+            clientY: point.y,
+          })
+        )
+      }, 0)
+    },
+    []
+  )
+
   const { dragControls, gestureHandlers } = useLongPressDrag({
     enabled: isCoarsePointer,
     onStart: handleLongPressStart,
     onEnd: onTouchSortingEnd,
+    onLongPressRelease: handleLongPressRelease,
     onDragSettle: clearResidualStyles,
   })
   // gestureHandlers carries its own onDragStart/onDragEnd (long-press cleanup +
@@ -300,6 +331,7 @@ export const TabItem = memo(function TabItem({
       <ContextMenu>
         <ContextMenuTrigger asChild disabled={isTouchSorting}>
           <div
+            ref={triggerRef}
             role="tab"
             aria-selected={isActive}
             onClick={handleClick}

@@ -2801,7 +2801,8 @@
       "unsplitAll": "すべての分割を解除",
       "closeAll": "すべて閉じる",
       "tileDisplay": "タイル表示",
-      "untileDisplay": "タイル解除"
+      "untileDisplay": "タイル解除",
+      "tabActions": "タブメニュー"
     },
     "fileWorkspace": {
       "files": "ファイル",

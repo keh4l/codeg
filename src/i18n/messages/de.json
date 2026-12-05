@@ -2801,7 +2801,8 @@
       "unsplitAll": "Alle Teilungen aufheben",
       "closeAll": "Alle schließen",
       "tileDisplay": "Kachelansicht",
-      "untileDisplay": "Kachel beenden"
+      "untileDisplay": "Kachel beenden",
+      "tabActions": "Tab-Menü"
     },
     "fileWorkspace": {
       "files": "Dateien",

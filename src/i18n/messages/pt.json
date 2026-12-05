@@ -2801,7 +2801,8 @@
       "unsplitAll": "Desfazer todas as divisões",
       "closeAll": "Fechar tudo",
       "tileDisplay": "Exibição em mosaico",
-      "untileDisplay": "Sair do mosaico"
+      "untileDisplay": "Sair do mosaico",
+      "tabActions": "Menu da aba"
     },
     "fileWorkspace": {
       "files": "Arquivos",

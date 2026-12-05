@@ -2801,7 +2801,8 @@
       "unsplitAll": "Unsplit All",
       "closeAll": "Close All",
       "tileDisplay": "Tile Display",
-      "untileDisplay": "Exit Tile"
+      "untileDisplay": "Exit Tile",
+      "tabActions": "Tab actions"
     },
     "fileWorkspace": {
       "files": "Files",

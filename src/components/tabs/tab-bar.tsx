@@ -33,6 +33,7 @@ import {
 import { useWorkbenchRoute } from "@/contexts/workbench-route-context"
 import { useIsCoarsePointer } from "@/hooks/use-is-coarse-pointer"
 import { STRIP_ICON_BTN } from "./strip-icon-button"
+import { TabActionsMenu } from "./tab-actions-menu"
 import { TabItem, type TabMoveTarget } from "./tab-item"
 
 interface TabBarProps {
@@ -109,6 +110,8 @@ export function TabBar({ groupId, maximizeControl = false }: TabBarProps) {
   )
   const displayActiveId =
     groupId == null ? activeTabId : (groupSelection[groupId] ?? null)
+  const activeTab =
+    groupTabs.find((tab) => tab.id === displayActiveId) ?? groupTabs[0] ?? null
   const isTileMode = !!tileByGroup[stripGroupId]
   const handleToggleTile = useCallback(
     () => toggleGroupTile(stripGroupId),
@@ -444,6 +447,25 @@ export function TabBar({ groupId, maximizeControl = false }: TabBarProps) {
         >
           <SquarePen className="h-3.5 w-3.5" />
         </button>
+        {isCoarsePointer && activeTab && (
+          <TabActionsMenu
+            tab={activeTab}
+            isTileMode={isTileMode}
+            isSplit={isSplit}
+            canSplitMove={canSplitMove && activeTab.conversationId != null}
+            canMoveToGroup={activeTab.conversationId != null}
+            moveTargets={moveTargets}
+            onClose={closeTab}
+            onCloseOthers={closeOtherTabs}
+            onCloseAll={closeAllTabs}
+            onToggleTile={handleToggleTile}
+            onSplit={handleSplit}
+            onMoveToGroup={moveTabToGroup}
+            onToggleSplitOrientation={handleToggleSplitOrientation}
+            onUnsplit={handleUnsplit}
+            onUnsplitAll={unsplitAll}
+          />
+        )}
         {/* Drag spacer, floored at `min-w-10` (40px) instead of `min-w-0`: even
             when many tabs overflow and squeeze this region, a grabbable
             window-drag gap always remains to the RIGHT of the new-conversation

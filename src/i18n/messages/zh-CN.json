@@ -2801,7 +2801,8 @@
       "unsplitAll": "全部取消拆分",
       "closeAll": "关闭所有",
       "tileDisplay": "平铺显示",
-      "untileDisplay": "取消平铺"
+      "untileDisplay": "取消平铺",
+      "tabActions": "标签菜单"
     },
     "fileWorkspace": {
       "files": "文件",

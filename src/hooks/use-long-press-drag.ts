@@ -11,6 +11,10 @@ interface UseLongPressDragOptions {
   enabled: boolean
   onStart: () => void
   onEnd: () => void
+  /** Called when a touch/pen long-press finishes on release without moving
+   *  beyond `scrollThresholdPx` — lets a tab open its context menu on a
+   *  stationary hold while still dragging when the finger slides (keh4l). */
+  onLongPressRelease?: (point: { x: number; y: number }) => void
   longPressMs?: number
   scrollThresholdPx?: number
   dragSettleMs?: number
@@ -21,6 +25,7 @@ export function useLongPressDrag({
   enabled,
   onStart,
   onEnd,
+  onLongPressRelease,
   longPressMs = 500,
   scrollThresholdPx = 10,
   dragSettleMs = 200,
@@ -31,8 +36,13 @@ export function useLongPressDrag({
   const dragSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const touchStartRef = useRef<{ x: number; y: number } | null>(null)
   const longPressActiveRef = useRef(false)
+  const movedAfterLongPressRef = useRef(false)
   const isDraggingRef = useRef(false)
   const removeNativeTouchMoveGuardRef = useRef<(() => void) | null>(null)
+  const onLongPressReleaseRef = useRef(onLongPressRelease)
+  useEffect(() => {
+    onLongPressReleaseRef.current = onLongPressRelease
+  }, [onLongPressRelease])
   // Every pointerdown opens a new interaction; suppressedInteractionRef pins
   // which interaction's synthetic click should be swallowed. Advancing the id
   // on every pointer kind (including mouse on hybrid devices) keeps stale
@@ -58,32 +68,51 @@ export function useLongPressDrag({
     removeNativeTouchMoveGuardRef.current = null
   }, [])
 
-  const releaseGesture = useCallback(() => {
-    clearLongPressTimer()
-    touchStartRef.current = null
-    stopNativeTouchMoveGuard()
-    if (longPressActiveRef.current) {
-      longPressActiveRef.current = false
-      onEnd()
-    }
-  }, [clearLongPressTimer, onEnd, stopNativeTouchMoveGuard])
+  const releaseGesture = useCallback(
+    (cancelled = false) => {
+      clearLongPressTimer()
+      const start = touchStartRef.current
+      touchStartRef.current = null
+      stopNativeTouchMoveGuard()
+      if (longPressActiveRef.current) {
+        longPressActiveRef.current = false
+        const moved = movedAfterLongPressRef.current
+        movedAfterLongPressRef.current = false
+        onEnd()
+        if (!cancelled && !moved && start) {
+          onLongPressReleaseRef.current?.(start)
+        }
+      } else {
+        movedAfterLongPressRef.current = false
+      }
+    },
+    [clearLongPressTimer, onEnd, stopNativeTouchMoveGuard]
+  )
 
   const startNativeTouchMoveGuard = useCallback(() => {
     if (removeNativeTouchMoveGuardRef.current) return
 
+    const noteDisplacement = (clientX: number, clientY: number) => {
+      const start = touchStartRef.current
+      if (!start) return false
+      const movedX = Math.abs(clientX - start.x)
+      const movedY = Math.abs(clientY - start.y)
+      return movedX > scrollThresholdPx || movedY > scrollThresholdPx
+    }
+
     const preventScrollDuringLongPressDrag = (event: TouchEvent) => {
+      const touch = event.touches[0]
       if (longPressActiveRef.current) {
+        if (touch && noteDisplacement(touch.clientX, touch.clientY)) {
+          movedAfterLongPressRef.current = true
+        }
         if (event.cancelable) event.preventDefault()
         return
       }
 
-      const start = touchStartRef.current
-      const touch = event.touches[0]
-      if (!start || !touch || !longPressTimerRef.current) return
+      if (!touchStartRef.current || !touch || !longPressTimerRef.current) return
 
-      const movedX = Math.abs(touch.clientX - start.x)
-      const movedY = Math.abs(touch.clientY - start.y)
-      if (movedX > scrollThresholdPx || movedY > scrollThresholdPx) {
+      if (noteDisplacement(touch.clientX, touch.clientY)) {
         clearLongPressTimer()
         touchStartRef.current = null
         stopNativeTouchMoveGuard()
@@ -92,7 +121,31 @@ export function useLongPressDrag({
 
       if (event.cancelable) event.preventDefault()
     }
-    const releaseOnNativeTouchEnd = () => releaseGesture()
+    const trackWindowPointerMove = (event: PointerEvent) => {
+      if (event.pointerType === "mouse") return
+      if (
+        longPressActiveRef.current &&
+        noteDisplacement(event.clientX, event.clientY)
+      ) {
+        movedAfterLongPressRef.current = true
+      }
+    }
+    const releaseOnNativeTouchEnd = () => releaseGesture(false)
+    const releaseOnNativeTouchCancel = () => releaseGesture(true)
+    const releaseOnWindowPointerUp = (event: PointerEvent) => {
+      if (event.pointerType === "mouse") return
+      if (
+        longPressActiveRef.current &&
+        noteDisplacement(event.clientX, event.clientY)
+      ) {
+        movedAfterLongPressRef.current = true
+      }
+      releaseGesture(false)
+    }
+    const releaseOnWindowPointerCancel = (event: PointerEvent) => {
+      if (event.pointerType === "mouse") return
+      releaseGesture(true)
+    }
 
     window.addEventListener("touchmove", preventScrollDuringLongPressDrag, {
       capture: true,
@@ -101,7 +154,16 @@ export function useLongPressDrag({
     window.addEventListener("touchend", releaseOnNativeTouchEnd, {
       capture: true,
     })
-    window.addEventListener("touchcancel", releaseOnNativeTouchEnd, {
+    window.addEventListener("touchcancel", releaseOnNativeTouchCancel, {
+      capture: true,
+    })
+    window.addEventListener("pointermove", trackWindowPointerMove, {
+      capture: true,
+    })
+    window.addEventListener("pointerup", releaseOnWindowPointerUp, {
+      capture: true,
+    })
+    window.addEventListener("pointercancel", releaseOnWindowPointerCancel, {
       capture: true,
     })
     removeNativeTouchMoveGuardRef.current = () => {
@@ -111,7 +173,18 @@ export function useLongPressDrag({
         true
       )
       window.removeEventListener("touchend", releaseOnNativeTouchEnd, true)
-      window.removeEventListener("touchcancel", releaseOnNativeTouchEnd, true)
+      window.removeEventListener(
+        "touchcancel",
+        releaseOnNativeTouchCancel,
+        true
+      )
+      window.removeEventListener("pointermove", trackWindowPointerMove, true)
+      window.removeEventListener("pointerup", releaseOnWindowPointerUp, true)
+      window.removeEventListener(
+        "pointercancel",
+        releaseOnWindowPointerCancel,
+        true
+      )
     }
   }, [
     clearLongPressTimer,
@@ -136,10 +209,9 @@ export function useLongPressDrag({
       if (event.pointerType === "mouse") return
 
       clearLongPressTimer()
-      if (event.pointerType === "touch") {
-        startNativeTouchMoveGuard()
-      }
+      startNativeTouchMoveGuard()
       longPressActiveRef.current = false
+      movedAfterLongPressRef.current = false
       touchStartRef.current = { x: event.clientX, y: event.clientY }
 
       longPressTimerRef.current = setTimeout(() => {
@@ -164,12 +236,19 @@ export function useLongPressDrag({
     (event: ReactPointerEvent<HTMLElement>) => {
       if (!enabled || event.pointerType === "mouse") return
 
+      const start = touchStartRef.current
       if (longPressActiveRef.current) {
+        if (start) {
+          const movedX = Math.abs(event.clientX - start.x)
+          const movedY = Math.abs(event.clientY - start.y)
+          if (movedX > scrollThresholdPx || movedY > scrollThresholdPx) {
+            movedAfterLongPressRef.current = true
+          }
+        }
         event.preventDefault()
         return
       }
 
-      const start = touchStartRef.current
       if (!start) return
 
       const movedX = Math.abs(event.clientX - start.x)
@@ -182,13 +261,22 @@ export function useLongPressDrag({
     [clearLongPressTimer, enabled, scrollThresholdPx, stopNativeTouchMoveGuard]
   )
 
+  const handlePointerUp = useCallback(
+    () => releaseGesture(false),
+    [releaseGesture]
+  )
+  const handlePointerCancel = useCallback(
+    () => releaseGesture(true),
+    [releaseGesture]
+  )
+
   const onDragStart = useCallback(() => {
     isDraggingRef.current = true
     clearDragSettleTimer()
   }, [clearDragSettleTimer])
 
   const onDragEnd = useCallback(() => {
-    releaseGesture()
+    releaseGesture(false)
     // The synthetic click after a drag fires almost immediately on
     // descendants; the settle delay keeps isDragging true long enough that
     // onClickCapture also swallows the post-drag click (e.g. close button).
@@ -221,16 +309,34 @@ export function useLongPressDrag({
     []
   )
 
+  const suppressContextMenuEvent = useCallback(
+    (event: ReactMouseEvent<HTMLElement>) => {
+      // Allow a synthetic contextmenu dispatched by `onLongPressRelease` once
+      // a stationary hold releases; still block native browser long-press
+      // menus while a sort or drag is underway — without consuming the
+      // interaction's click-suppression token, because mobile browsers often
+      // fire the native contextmenu while the finger is still down before the
+      // post-release synthetic click arrives.
+      if (!event.nativeEvent.isTrusted) return
+      const fromLongPress =
+        suppressedInteractionRef.current === interactionIdRef.current
+      if (!fromLongPress && !isDraggingRef.current) return
+      event.stopPropagation()
+      event.preventDefault()
+    },
+    []
+  )
+
   return {
     dragControls,
     gestureHandlers: {
       onPointerDown,
       onPointerMove,
-      onPointerUp: releaseGesture,
-      onPointerCancel: releaseGesture,
+      onPointerUp: handlePointerUp,
+      onPointerCancel: handlePointerCancel,
       onClickCapture: suppressInteractionEvent,
       onDoubleClickCapture: suppressInteractionEvent,
-      onContextMenuCapture: suppressInteractionEvent,
+      onContextMenuCapture: suppressContextMenuEvent,
       onDragStart,
       onDragEnd,
     },
