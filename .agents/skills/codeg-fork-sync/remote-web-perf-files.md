@@ -84,7 +84,7 @@
 - `src/stores/conversation-runtime-store.ts` — `prefetchedSessions`/`prefetchRuntimeSession`/`adoptPrefetchedSession`，`claimRuntimeSession` 先 adopt，reset 清（3.11）
 - `src/hooks/use-conversation-detail.ts` — 挂载时 `adoptPrefetchedSession`（3.11）
 - 测试：`sidebar-conversation-card.test.tsx` 加 store/api 部分 mock + 3 个用例；`runtime-session-parking.test.ts` 加 4 个（3.11）
-- `src/app/layout.tsx` — `<head>` 第一个子元素 `BOOT_INIT_SCRIPT`；外层 `NextIntlClientProvider messages={null}`，删 `getMessagesForLocale`/`initialMessages`（4.2/4.4）— 上游改根布局时保留：别把 messages 再传回去
+- `src/app/layout.tsx` — `<head>` 第一个子元素 `BOOT_INIT_SCRIPT`（4.4）；0.52.0 起上游自己去掉了外层 `NextIntlClientProvider` 与 `getMessagesForLocale`/`initialMessages`，只保留 `BOOT_INIT_SCRIPT`
 - `src/components/i18n-provider.tsx` — `readCachedLanguageSettings` + 模块加载预取文案；初始设置用缓存/默认；`cacheKnown`、`booted` 锁存（4.3）
 - `src-tauri/src/web/router.rs` — 静态文件路由多包一层 `static_cache::serve`（4.1）；`src-tauri/src/web/mod.rs` 加 `pub mod static_cache;`
 - `src-tauri/tests/api_integration.rs` — `static_files_revalidate_except_fingerprinted_assets`：块期望 immutable、缺失块期望 404 no-store，末尾加 ETag/304/改了内容重发（4.1）— 上游改这个测试时以 fork 期望为准

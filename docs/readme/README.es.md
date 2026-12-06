@@ -319,11 +319,11 @@
 <summary><strong>Se ve en marcha cuando Claude Code sigue por su cuenta</strong>: detalles</summary>
 <br/>
 
-- Desde la 0.51.0 la versión oficial transmite en vivo los turnos iniciados por Codex (como continuaciones de `/goal`) junto con los de Grok, pero un turno que Claude Code retoma por sí solo tras un comando en segundo plano (`run_in_background`), un Monitor o un subagente en segundo plano seguía dejando la conversación como terminada (En revisión), sin botón de detener ni aviso al acabar.
+- La versión oficial transmite en vivo los turnos iniciados por Codex (desde la 0.51.0, como continuaciones de `/goal`), Kimi Code (desde la 0.52.0) y Grok, pero un turno que Claude Code retoma por sí solo tras un comando en segundo plano (`run_in_background`), un Monitor o un subagente en segundo plano seguía dejando la conversación como terminada (En revisión), sin botón de detener ni aviso al acabar.
 - Esta versión trata ese turno de Claude Code como cualquier otro: la conversación pasa a En curso, la pestaña y la barra lateral lo muestran activo y aparece Detener; al terminar pasa a Revisión, notifica y envía los mensajes en cola.
-- El contenido se sigue leyendo en directo de la transcripción de Claude Code. El botón Detener de la fila de tarea en segundo plano equivale al del cuadro de mensaje. Requiere claude-agent-acp 0.97.0 o posterior (incluye 0.114.0).
+- El contenido se sigue leyendo en directo de la transcripción de Claude Code. El botón Detener de la fila de tarea en segundo plano equivale al del cuadro de mensaje. Requiere claude-agent-acp 0.97.0 o posterior (incluye 0.115.0).
 - Un mensaje enviado mientras corre ese turno lo cierra primero y se entrega a Claude Code, que lo integra en el turno activo para responder.
-- En los turnos autónomos de Codex y Grok, la versión oficial solo marca la conexión como activa; esta versión también pone la conversación En curso en la barra lateral y la pestaña.
+- En los turnos autónomos de Codex, Grok y Kimi Code, la versión oficial solo marca la conexión como activa; esta versión también pone la conversación En curso en la barra lateral y la pestaña.
 
 </details>
 

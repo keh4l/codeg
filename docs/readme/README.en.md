@@ -319,11 +319,11 @@
 <summary><strong>Shown as running when Claude Code carries on by itself</strong>: details</summary>
 <br/>
 
-- From 0.51.0 the official build streams Codex's self-started turns (such as `/goal` continuations) alongside Grok's workflow follow-ups, but a turn Claude Code starts itself after a background command (`run_in_background`), a Monitor or a background sub-agent finishes still leaves the conversation looking finished (Review): the composer shows Send, nothing stops the turn, and no notification comes when it ends.
+- The official build streams self-started turns from Codex (since 0.51.0, such as `/goal` continuations), Kimi Code (since 0.52.0) and Grok, but a turn Claude Code starts itself after a background command (`run_in_background`), a Monitor or a background sub-agent finishes still leaves the conversation looking finished (Review): the composer shows Send, nothing stops the turn, and no notification comes when it ends.
 - This build runs Claude Code's self-started turn like any other: the conversation turns In Progress, its tab and sidebar entry show it running, and the composer offers Stop; when it ends it is marked Review and notified like any turn, and queued messages go out.
-- The turn's content is still read from Claude Code's transcript and shown live, as before. The Stop on the “Claude Code is working” row in the background task list does the same as the composer's Stop. Needs claude-agent-acp 0.97.0 or later (this build ships 0.114.0).
+- The turn's content is still read from Claude Code's transcript and shown live, as before. The Stop on the “Claude Code is working” row in the background task list does the same as the composer's Stop. Needs claude-agent-acp 0.97.0 or later (this build ships 0.115.0).
 - A message you send while such a turn runs ends that turn first, then goes to Claude Code (which folds it into the running turn and answers it there).
-- For Codex's and Grok's self-started turns, the official build switches the connection to running without updating the conversation row; this build also moves the row to In Progress so the sidebar and tab strip reflect it.
+- For self-started turns from Codex, Grok and Kimi Code, the official build switches the connection to running without updating the conversation row; this build also moves the row to In Progress so the sidebar and tab strip reflect it.
 
 </details>
 

@@ -319,11 +319,11 @@
 <summary><strong>Aparece em andamento quando o Claude Code continua sozinho</strong>: detalhes</summary>
 <br/>
 
-- Desde a 0.51.0 a versão oficial transmite ao vivo os turnos iniciados pelo Codex (como continuações de `/goal`) junto com os do Grok, mas um turno que o Claude Code retoma sozinho após um comando em segundo plano (`run_in_background`), um Monitor ou um subagente em segundo plano ainda deixava a conversa como encerrada (Revisão), sem botão de parar nem notificação.
+- A versão oficial transmite ao vivo os turnos iniciados pelo Codex (desde a 0.51.0, como continuações de `/goal`), Kimi Code (desde a 0.52.0) e Grok, mas um turno que o Claude Code retoma sozinho após um comando em segundo plano (`run_in_background`), um Monitor ou um subagente em segundo plano ainda deixava a conversa como encerrada (Revisão), sem botão de parar nem notificação.
 - Esta versão trata esse turno do Claude Code como qualquer outro: a conversa vai para Em andamento, a aba e a barra lateral mostram que está rodando e o campo oferece Parar; ao terminar marca para revisão, notifica e envia a fila.
-- O conteúdo continua sendo lido ao vivo da transcrição do Claude Code. O botão Parar na linha da tarefa em segundo plano faz o mesmo que o do campo de mensagem. Requer claude-agent-acp 0.97.0 ou mais recente (inclui 0.114.0).
+- O conteúdo continua sendo lido ao vivo da transcrição do Claude Code. O botão Parar na linha da tarefa em segundo plano faz o mesmo que o do campo de mensagem. Requer claude-agent-acp 0.97.0 ou mais recente (inclui 0.115.0).
 - Uma mensagem enviada durante esse turno encerra o turno primeiro e segue para o Claude Code, que a incorpora ao turno em execução para responder.
-- Nos turnos autônomos do Codex e do Grok, a versão oficial muda apenas a conexão para ativa; esta versão também muda o status da conversa para Em andamento na barra lateral e na aba.
+- Nos turnos autônomos do Codex, Grok e Kimi Code, a versão oficial muda apenas a conexão para ativa; esta versão também muda o status da conversa para Em andamento na barra lateral e na aba.
 
 </details>
 

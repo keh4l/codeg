@@ -319,11 +319,11 @@
 <summary><strong>Affiché en cours quand Claude Code continue de lui-même</strong> : détails</summary>
 <br/>
 
-- Depuis la 0.51.0, la version officielle diffuse en direct les tours lancés par Codex (comme les suites de `/goal`) ainsi que ceux de Grok, mais un tour que Claude Code reprend seul après une commande en arrière-plan (`run_in_background`), un Monitor ou un sous-agent d’arrière-plan laissait encore la conversation à l’état terminé (À réviser), sans bouton Arrêter ni notification.
+- La version officielle diffuse en direct les tours lancés par Codex (depuis la 0.51.0, comme les suites de `/goal`), Kimi Code (depuis la 0.52.0) et Grok, mais un tour que Claude Code reprend seul après une commande en arrière-plan (`run_in_background`), un Monitor ou un sous-agent d’arrière-plan laissait encore la conversation à l’état terminé (À réviser), sans bouton Arrêter ni notification.
 - Cette version traite ces tours de Claude Code comme un tour normal : la conversation passe en cours dans la barre latérale et l’onglet, le champ propose Arrêter, et à la fin le statut, la notification et la file d’attente suivent normalement.
-- Le contenu reste lu en direct depuis la transcription de Claude Code. Le bouton Arrêter de la ligne de tâche en arrière-plan agit comme celui du champ de saisie. Nécessite claude-agent-acp 0.97.0 ou plus récent (0.114.0 inclus).
+- Le contenu reste lu en direct depuis la transcription de Claude Code. Le bouton Arrêter de la ligne de tâche en arrière-plan agit comme celui du champ de saisie. Nécessite claude-agent-acp 0.97.0 ou plus récent (0.115.0 inclus).
 - Un message envoyé pendant ce tour y met d’abord fin puis est transmis à Claude Code, qui l’intègre au tour en cours pour répondre.
-- Pour les tours autonomes de Codex et Grok, la version officielle ne met à jour que la connexion ; cette version fait aussi passer l’état de la conversation en cours dans la barre latérale et l’onglet.
+- Pour les tours autonomes de Codex, Grok et Kimi Code, la version officielle ne met à jour que la connexion ; cette version fait aussi passer l’état de la conversation en cours dans la barre latérale et l’onglet.
 
 </details>
 
