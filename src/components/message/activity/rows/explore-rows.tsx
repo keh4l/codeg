@@ -31,6 +31,7 @@ import {
 } from "../step-visuals"
 import { useAwaitedStep, useLiveToolStep } from "../use-live-step"
 import { ToolBodyScope } from "../tool-body-notice"
+import { ShimmerText } from "@/components/ui/shimmer-text"
 
 type ToolStep = Extract<ActivityStep, { type: "tool" }>
 
@@ -186,14 +187,15 @@ export const ExploreGroupRow = memo(function ExploreGroupRow({
       )}
     >
       <span className="flex min-w-0 items-baseline gap-2">
-        <span
+        <ShimmerText
+          active={live}
           className={cn(
             "shrink-0 font-medium",
-            live ? "activity-shimmer" : "text-activity-secondary"
+            !live && "text-activity-secondary"
           )}
         >
           {live || awaited ? t("row.exploring") : t("row.explored")}
-        </span>
+        </ShimmerText>
         <span className="min-w-0 truncate text-activity-secondary">
           {summary}
         </span>
