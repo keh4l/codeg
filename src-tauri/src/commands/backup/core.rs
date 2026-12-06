@@ -665,6 +665,14 @@ mod tests {
             }
         }
 
+        // The macOS credential vault and its key are deliberately not managed.
+        for name in ["local-credentials", "local-credentials-dev"] {
+            let vault = live.join(name);
+            std::fs::create_dir_all(&vault).unwrap();
+            std::fs::write(vault.join("master.key"), b"not-backed-up").unwrap();
+            std::fs::write(vault.join("credentials.sqlite3"), b"not-backed-up").unwrap();
+        }
+
         let dest = src_dir.path().join("backup.codeg.zip");
         let cancel = CancellationToken::new();
         let manifest = create_backup_core(
@@ -677,6 +685,10 @@ mod tests {
         )
         .await
         .unwrap();
+
+        assert!(!manifest.entries.iter().any(|entry| {
+            entry.path.starts_with("local-credentials") || entry.path.contains("master.key")
+        }));
 
         // Packed: every section contributed its sentinel entry.
         for section in MANAGED_SECTIONS {
@@ -718,8 +730,14 @@ mod tests {
         .await
         .unwrap();
         let restore_live = restore_dir.path().join("live");
+        let local = restore_live.join("local-credentials");
+        std::fs::create_dir_all(&local).unwrap();
+        std::fs::write(local.join("master.key"), b"this-Mac-keeps-its-key").unwrap();
         apply_pending_restore_with_paths(restore_dir.path(), &LiveRoots::rooted_at(&restore_live))
             .unwrap();
+
+        assert_eq!(std::fs::read(local.join("master.key")).unwrap(), b"this-Mac-keeps-its-key");
+        assert!(!local.join("credentials.sqlite3").exists());
 
         for section in MANAGED_SECTIONS {
             let path = match section.kind {

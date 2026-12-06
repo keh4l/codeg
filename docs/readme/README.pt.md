@@ -66,6 +66,9 @@
     <td width="50%" valign="top">🏃 <strong>Aparece em andamento quando o Claude Code continua sozinho</strong><br/>Quando um comando em segundo plano, Monitor ou subagente em segundo plano termina, o Claude Code continua sozinho. Esta versão mostra esse turno em andamento com botão de parar e só avisa ao terminar; turnos autônomos do Codex e do Grok também atualizam a barra lateral e a aba para Em andamento.</td>
   </tr>
   <tr>
+    <td colspan="2" valign="top">🔐 <strong>Atualizações no Mac sem avisos repetidos do chaveiro</strong><br/>O Codeg criptografa nesse Mac os tokens, as chaves e os logins que gerencia. Após a primeira importação, as atualizações já não recorrem ao chaveiro para lê-los.</td>
+  </tr>
+  <tr>
     <td colspan="2" valign="top">🔄 <strong>Acompanha o original</strong><br/>O projeto original é mesclado regularmente; o que não está listado aqui funciona como na versão oficial. O Kiro CLI integrado, a primeira coisa que esta versão adicionou, faz parte da versão oficial desde a 0.36.0. Os resumos do raciocínio do Claude Code usam, desde a 0.41.3-1, o interruptor da versão oficial: “Mostrar resumos do raciocínio do Claude” em Configurações → Agentes → Claude Code, desativado por padrão. A partir da 0.46.0-1, a próxima mensagem sugerida é preenchida como na versão oficial: Tab no computador e o botão de lâmpada ao lado de Enviar no celular. A partir da 0.49.0, criar e editar assistentes usa os assistentes pessoais da versão oficial (em linguagem natural, com cartão de confirmação e desfazer). O alternador de abas abertas no celular e a fixação automática de abas no modo móvel entraram na versão oficial na 0.50.2 (o botão com contador na barra de título alterna conversas e arquivos). Os turnos autônomos do Codex ao vivo entraram na versão oficial na 0.51.0; esta versão mantém os turnos autônomos do Claude Code e a sincronização do status Em andamento na barra lateral.</td>
   </tr>
 </table>
@@ -93,7 +96,7 @@
 - Listas de tarefas: os passos da lista de tarefas do agente (a linha "Atualizou o plano" numa resposta, o plano flutuante sobre a conversa e o plano em Detalhes da sessão) aparecem traduzidos por padrão, a lista inteira numa só requisição (dá para desligar em "Traduzir listas de tarefas automaticamente" em Configurações → Tradução). O botão abaixo da lista, ao expandir essa linha (no plano flutuante, na barra de título), alterna entre original e tradução; com a opção desligada, o mesmo botão traduz manualmente.
 - Mensagens: o botão de tradução da caixa de mensagem, `⌘⇧L` (`Ctrl+Shift+L` no Windows e no Linux) ou o menu de contexto traduzem a caixa no lugar para o idioma de destino (inglês por padrão). Menções, comandos de barra, caminhos e código ficam como estão, e `⌘Z` traz o original de volta de uma vez. Só é traduzida quando você pede, então um rascunho pela metade nunca sai da máquina. "Traduzir ao enviar" faz isso a cada envio. Depois de enviada, o botão de tradução ao lado da mensagem volta ao que você escreveu antes de traduzir, e copiar segue o que é exibido.
 - Ao atingir um limite de solicitações, passa para o `qwen-mt-lite` ou para o outro mecanismo; um glossário fixa como certos termos são traduzidos, e uma entrada sem tradução mantém o termo como está.
-- As chaves de API ficam no chaveiro do sistema (num servidor, em `tokens.json` no diretório de dados), nunca no banco de dados; o botão do olho em Configurações mostra uma chave salva. As solicitações de tradução se conectam diretamente, sem proxy, e só usam o proxy quando a rede não permite outra saída.
+- As chaves de API ficam fora do banco principal. O botão do olho em Configurações mostra uma chave salva. As solicitações de tradução se conectam diretamente, sem proxy, e só usam o proxy quando a rede não permite outra saída.
 - A tradução das respostas serve só para exibição: o histórico da conversa mantém o texto original do agente. O que você escreveu antes de traduzir uma mensagem fica guardado no banco de dados local, e limpar o cache de tradução não o apaga.
 
 </details>
@@ -129,7 +132,7 @@
 - Cada imagem ganha um cartão na conversa: enquanto é gerada, os segundos até agora; depois, a imagem, onde foi salva (clique para abrir), o serviço e o modelo, o tamanho e o tempo que levou. A imagem é lida do arquivo, então depois de recarregar a conversa ela continua visível enquanto o arquivo existir.
 - Por padrão o agente também recebe uma cópia com cerca de 512 pixels de largura, para ver o resultado antes de decidir se muda algo; isso ocupa parte do contexto dele. Desative nas configurações se o modelo do agente não consegue ler imagens.
 - Uma imagem costuma levar de dezenas de segundos a dois minutos. Quando isso passa do que o agente consegue esperar por uma chamada de ferramenta, ele recebe primeiro um id de tarefa e busca a imagem com `image_get_result`; veja a próxima seção.
-- Quem faz a chamada é o próprio Codeg; o agente recebe só o arquivo de imagem. As chaves de API ficam no chaveiro do sistema (na versão de servidor, em `tokens.json` na pasta de dados), não no banco de dados, e não fazem parte da sincronização de configurações.
+- Quem faz a chamada é o próprio Codeg; o agente recebe só o arquivo de imagem. As chaves de API ficam fora do banco principal e não fazem parte da sincronização de configurações.
 
 </details>
 
@@ -261,6 +264,7 @@
 - <strong>Linha ao vivo e recolhimento automático</strong>: enquanto o agente trabalha, “Trabalhando há Xs” é uma linha de tempo com um brilho que a percorre; cada grupo de ferramentas concluído vira uma linha de resumo (“Leu 2 arquivos, buscou uma vez”), o texto intermediário fica no lugar e o passo em andamento tem sua própria linha com brilho — clicar nela abre esse grupo. Ao terminar, a mesma linha vira ali mesmo “Trabalhou por Xs ›” e tudo antes da resposta se recolhe; ao abrir, voltam essas linhas de resumo, e cada grupo mostra seus passos numa caixa curta com rolagem própria e bordas esmaecidas. Abrir ou fechar mantém a linha clicada no lugar. Falhas não recuperadas, aprovações pendentes, perguntas, planos, subagentes ativos e imagens geradas ficam sempre fora do recolhimento; um turno aberto durante a execução continua aberto.
 - <strong>Quatro níveis de ferramentas</strong>: Mostrar tudo, Ocultar bem-sucedidas, Ocultar tudo e Modo zen nas Configurações ou no menu “…” do cabeçalho.
 - <strong>Árvore de arquivos e diff</strong>: diretórios únicos mesclados, expandido até 8 arquivos, virtualizado acima de 250 linhas; clique abre o painel de diff, novos HTML/Markdown/imagens têm pré-visualização inline e linhas de edição também abrem o diff diretamente.
+- <strong>Cartões de arquivo do Antigravity</strong>: Expanda as leituras para ver o conteúdo e os números de linha nas visualizações compacta e de linha do tempo. Arquivos novos mostram seu conteúdo; sobrescritas, acréscimos ao fim e edições mostram as diferenças reais entre antes e depois. As diferenças salvas continuam visíveis ao reabrir a conversa. Registros antigos sem o conteúdo original não exibem uma comparação.
 - <strong>Balões agrupados e rodapé no hover</strong>: mensagens seguidas agrupadas, colagem de imagens dentro do balão, recolhimento só acima de 22rem e ações no hover (hora, copiar e edição inline com reenvio da versão oficial nos agentes compatíveis). O rodapé da resposta aparece no hover (sempre visível na última); tok/s desativado por padrão. Enviar fixa sua mensagem a 24px do topo.
 - <strong>Minimapa, busca completa, citações e tema Carbono</strong>: minimapa no desktop, ⌘/Ctrl+F pesquisa todo o histórico (carregando turnos antigos e abrindo seções recolhidas), citações clicáveis que saltam e destacam por 2s, quebra de linha e colagem sem executar em novo terminal para blocos shell, e tema preto puro “Carbono”.
 
@@ -324,6 +328,15 @@
 - O conteúdo continua sendo lido ao vivo da transcrição do Claude Code. O botão Parar na linha da tarefa em segundo plano faz o mesmo que o do campo de mensagem. Requer claude-agent-acp 0.97.0 ou mais recente (inclui 0.115.0).
 - Uma mensagem enviada durante esse turno encerra o turno primeiro e segue para o Claude Code, que a incorpora ao turno em execução para responder.
 - Nos turnos autônomos do Codex, Grok e Kimi Code, a versão oficial muda apenas a conexão para ativa; esta versão também muda o status da conversa para Em andamento na barra lateral e na aba.
+
+</details>
+
+<details>
+<summary><strong>Atualizações no Mac sem avisos repetidos do chaveiro</strong></summary>
+<br/>
+
+- Na primeira atualização, o macOS pode pedir permissão para copiar credenciais antigas. Os originais ficam intactos. Se um item for negado ou estiver ilegível, insira-o novamente nas configurações de costume ou faça login de novo.
+- O banco criptografado e sua chave separada ficam restritos ao usuário atual do macOS e não entram no backup nem na sincronização do Codeg. Programas que rodam como esse usuário e podem ler os dois arquivos ainda conseguem acessar as credenciais. Outras plataformas, configurações de provedores e logins dos agentes não mudam.
 
 </details>
 

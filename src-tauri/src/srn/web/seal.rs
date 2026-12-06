@@ -11,8 +11,9 @@
 //!   written to a temporary file first and then moved into place (never over
 //!   an existing key). The backup takes files by allowlist
 //!   (`commands::backup::sections`), and this file is not on it.
-//! - **the desktop app's embedded web service**: the keychain's named secret
-//!   [`KEYCHAIN_SECRET_NAME`] (never `tokens.json`).
+//! - **the desktop app's embedded web service**: a named secret
+//!   ([`KEYCHAIN_SECRET_NAME`]) in the OS keychain or macOS local vault,
+//!   never `tokens.json`.
 //!
 //! A database restored where the key is not (another machine, a lost key)
 //! holds values nothing here opens: those rows count as signed out and are
@@ -32,7 +33,7 @@ use rand::RngCore;
 /// The key file of codeg-server, in its data directory.
 pub const KEY_FILE_NAME: &str = "srn-web.key";
 
-/// The keychain entry of the desktop app's embedded web service (a named
+/// The credential-store entry of the desktop app's embedded web service (a named
 /// secret, `keyring_store`).
 pub const KEYCHAIN_SECRET_NAME: &str = "srn-web-key";
 
@@ -66,7 +67,7 @@ impl Purpose {
 pub enum KeySource {
     /// A file (codeg-server: `<data dir>/srn-web.key`).
     File(PathBuf),
-    /// The keychain (the desktop app's embedded web service).
+    /// The desktop credential store (the embedded web service).
     #[cfg(feature = "tauri-runtime")]
     Keychain,
     /// Memory, for tests: the stored text, and whether reading fails.

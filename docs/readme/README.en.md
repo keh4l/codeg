@@ -66,6 +66,9 @@
     <td width="50%" valign="top">🏃 <strong>Shown as running when Claude Code carries on by itself</strong><br/>When a background command, Monitor or background sub-agent finishes, Claude Code carries on by itself. This build shows that turn as running with a Stop button and marks it for review only when it ends; Codex and Grok self-started turns also flip the sidebar and tab row back to In Progress.</td>
   </tr>
   <tr>
+    <td colspan="2" valign="top">🔐 <strong>Mac updates without repeated Keychain prompts</strong><br/>Codeg encrypts the tokens, keys, and sign-ins it manages on this Mac. After the one-time import, updates no longer access the Keychain for them.</td>
+  </tr>
+  <tr>
     <td colspan="2" valign="top">🔄 <strong>Follows upstream</strong><br/>Upstream is merged in regularly; anything not listed here works exactly as in the official build. The built-in Kiro CLI, the first thing this build added, has been part of the official build since 0.36.0. Claude Code thinking summaries use the official build's switch from 0.41.3-1 on: “Show Claude's thinking summaries” in Settings → Agents → Claude Code, off by default. From 0.46.0-1 the suggested next message is filled in the official way: Tab on a computer, the lightbulb button beside Send on a phone. From 0.49.0 on, creating and editing assistants uses the official build's Personal Assistants (built-in natural-language creation and updates with confirmation cards and undo). The mobile open-tabs switcher and automatic mobile tab pinning have been part of the official build since 0.50.2 (the title bar's count button switches open conversations and files). Live streaming for Codex self-started turns joined the official build in 0.51.0; this build keeps Claude Code self-started turns and sidebar In Progress syncing.</td>
   </tr>
 </table>
@@ -93,7 +96,7 @@
 - Todo lists: the steps of an agent's todo list (the "Updated plan" row in a reply, the floating plan over the conversation and the plan in Session Details) show translated by default, the whole list in one request (switch it off with "Translate todo lists automatically" in Settings → Translation). The button under the list once you expand that row (in its title bar, for the floating plan) switches between original and translation; with the switch off, the same button translates by hand.
 - Messages: the composer's translate button, `⌘⇧L` (`Ctrl+Shift+L` on Windows and Linux) or the right-click menu translate the message box in place into the target language (English by default). Mentions, slash commands, paths and code stay as written, and `⌘Z` brings the original back in one step. Nothing is sent for translation until you ask, so a half-written draft never leaves the machine. "Translate when sending" does it on every send. Once sent, the translate button beside the message switches back to what you wrote before translating, and copying follows what is shown.
 - On a rate limit it falls back to `qwen-mt-lite` or the other engine; a glossary pins down how specific terms are translated, and an entry with no translation keeps its term as written.
-- API keys are kept in the OS keychain (on a server, in `tokens.json` in the data directory), never in the database; the eye button in Settings shows a saved key. Translation requests connect directly, bypassing any proxy, and go through the proxy only when the network allows nothing else.
+- API keys are kept in the credential store, outside the main database. The eye button in Settings shows a saved key. Translation requests connect directly, bypassing any proxy, and go through the proxy only when the network allows nothing else.
 - Reply translations are for display only: the conversation history keeps the agent's original text. What you wrote before a message was translated is kept in the local database, and clearing the translation cache leaves it alone.
 
 </details>
@@ -129,7 +132,7 @@
 - Each image gets a card in the conversation: while it is being made, the seconds so far; then the image, where it was saved (click to open), the service and model, the size and the time taken. The image is read from the file, so after reloading the conversation it shows for as long as the file is there.
 - By default the agent also gets a copy about 512 pixels wide, so it can see the result before deciding whether to change it; this uses some of its context. Turn it off in the settings if the agent's model can't read images.
 - An image often takes from tens of seconds to two minutes. When that is longer than the agent can wait for one tool call, it gets a job id first and collects the image with `image_get_result`; see the next section.
-- Codeg makes the call itself; the agent only gets the image file. API keys are kept in the system keychain (on the server build, in `tokens.json` in the data folder), not in the database, and are not part of config sync.
+- Codeg makes the call itself; the agent only gets the image file. API keys stay outside the main database and are not part of config sync.
 
 </details>
 
@@ -261,6 +264,7 @@
 - <strong>Live line &amp; auto-fold</strong>: while the agent works, “Working for Xs” is a timer line with a light running across it; each finished group of tool calls is one summary line (“Read 2 files, searched once”), prose in between stays in place, and the step under way gets a shining line of its own — click it to open that group. When the reply ends, the same line turns into “Worked for Xs ›” and everything above the answer folds under it; opening it shows those summary lines again, and each group opens its steps in a short self-scrolling box that fades at its edges. Opening or closing anything keeps the clicked line where it is. Unrecovered failures, pending approvals, questions, plans, running sub-agents and generated images always stay outside the fold; a round you opened while it was running stays open.
 - <strong>Four tool-call visibility levels</strong>: switch between Show all, Hide successful, Hide all, and Zen mode in Settings or the conversation header “…” menu.
 - <strong>Changed-files tree &amp; diff panel</strong>: replaces reply file cards with a sticky-header directory tree (single-child directory chains merged, auto-expanded up to 8 files, virtualized past 250 rows). Clicking any file opens its diff panel, previewable new files (HTML/Markdown/images) preview inline, and edit rows also offer a hover button to open the diff panel.
+- <strong>Antigravity file cards</strong>: Expand reads for contents and line numbers in both Compact and Timeline views. New files show their contents; overwrites, appends, and edits show actual before/after diffs. Saved diffs are available when you reopen a conversation. Older records without the original contents cannot show a comparison.
 - <strong>Quieter bubbles &amp; hover footer</strong>: consecutive user messages group tightly, images render as an in-bubble collage, long prompts fold only past 22rem, and hover reveals timestamp, copy, and the official inline edit-and-resend (on agents that support rewind). Reply actions (copy, translate, fork, create task, model, tokens, time) appear on hover (always shown on the last reply); live tok/s speed is off by default. Sending pins your message 24px from the top so the reply grows downward.
 - <strong>Minimap, whole-thread find, citations &amp; Carbon theme</strong>: desktop shows a left-edge timeline minimap with hover preview and click-to-jump; ⌘/Ctrl+F (or header “…” menu) searches the entire conversation including unloaded history and auto-expands folded hits; quoting creates composer citation chips whose sent cards jump back and highlight for 2s; code blocks gain a line-wrap toggle and shell blocks add “Run in terminal” (pastes without executing); Appearance adds the pure-black “Carbon” theme preset.
 
@@ -324,6 +328,15 @@
 - The turn's content is still read from Claude Code's transcript and shown live, as before. The Stop on the “Claude Code is working” row in the background task list does the same as the composer's Stop. Needs claude-agent-acp 0.97.0 or later (this build ships 0.115.0).
 - A message you send while such a turn runs ends that turn first, then goes to Claude Code (which folds it into the running turn and answers it there).
 - For self-started turns from Codex, Grok and Kimi Code, the official build switches the connection to running without updating the conversation row; this build also moves the row to In Progress so the sidebar and tab strip reflect it.
+
+</details>
+
+<details>
+<summary><strong>Mac updates without repeated Keychain prompts</strong></summary>
+<br/>
+
+- On the first upgrade, macOS may ask permission to copy old credentials. The originals are left untouched. If an item is denied or unavailable, re-enter it in its usual settings page or sign in again.
+- The encrypted database and its separate key are restricted to the current macOS user and are excluded from Codeg backup and config sync. Programs running as that user that can read both files can still obtain the credentials. Other platforms, model provider settings, and agent sign-ins are unchanged.
 
 </details>
 

@@ -509,7 +509,7 @@ describe("StatusBarSrn — what each state shows", () => {
     )
     await open()
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "The sign-in stored in the keychain could not be read."
+      enMessages.SrnAccount.errors.keychainRead
     )
     expect(noteLinks()).toEqual(["Try again", "Details"])
     // One row of the account's; no sign-out.
@@ -542,7 +542,7 @@ describe("StatusBarSrn — what each state shows", () => {
     expect(calls("srn_sign_out")).toEqual([])
   })
 
-  it("a sign-in left in the keychain: its note, and sign-out is the one row", async () => {
+  it("a sign-in left in local storage: its note, and sign-out is the one row", async () => {
     account({
       status: "signedOut",
       problem: problem("keychainCleanup", "keychain_cleanup_failed"),
@@ -551,7 +551,7 @@ describe("StatusBarSrn — what each state shows", () => {
     await settle()
     await open()
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "A sign-in that has ended is still in the keychain. Sign out to remove it."
+      enMessages.SrnAccount.errors.keychainCleanup
     )
     expect(noteLinks()).toEqual([])
     expect(layout()).toEqual(["head", "—", "QUICK-ACTIONS", "—", "Sign out"])

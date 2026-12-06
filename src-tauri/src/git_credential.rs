@@ -205,7 +205,8 @@ fn read_host_from_stdin() -> String {
 
 /// Look up a (username, token) pair for the given host using the codeg
 /// database in `app_data_dir` plus whichever token store is active for this
-/// build (OS keyring on desktop, `tokens.json` on server).
+/// build (local vault on macOS desktop, OS keyring on other desktops,
+/// `tokens.json` on server).
 ///
 /// Returns:
 ///   - `Ok(Some((u, p)))` when a matching account + token are found.
@@ -253,10 +254,11 @@ pub(crate) async fn lookup_credential(
         None => return Ok(None),
     };
 
-    match crate::keyring_store::get_token(&account.id) {
-        Some(token) => Ok(Some((account.username.clone(), token))),
-        None => Ok(None),
-    }
+    #[cfg(all(feature = "tauri-runtime", target_os = "macos"))]
+    let token = crate::keyring_store::macos::git_token_at(app_data_dir, &account.id)?;
+    #[cfg(not(all(feature = "tauri-runtime", target_os = "macos")))]
+    let token = crate::keyring_store::get_token(&account.id);
+    Ok(token.map(|token| (account.username.clone(), token)))
 }
 
 /// Extract `--data-dir <path>` (or `--data-dir=<path>`) from the given args,
@@ -469,11 +471,19 @@ pub fn find_matching_account<'a>(
 
 /// Load GitHub accounts from the database.
 pub async fn load_github_accounts(conn: &DatabaseConnection) -> Option<GitHubAccountsSettings> {
+    read_github_accounts(conn).await.ok().flatten()
+}
+
+/// The migration must not mistake an unreadable account list for an empty one.
+pub(crate) async fn read_github_accounts(
+    conn: &DatabaseConnection,
+) -> Result<Option<GitHubAccountsSettings>, String> {
     let raw = app_metadata_service::get_value(conn, GITHUB_ACCOUNTS_KEY)
         .await
-        .ok()??;
-
-    serde_json::from_str::<GitHubAccountsSettings>(&raw).ok()
+        .map_err(|error| error.to_string())?;
+    raw.map(|value| serde_json::from_str(&value))
+        .transpose()
+        .map_err(|_| "could not read the configured Git accounts".to_string())
 }
 
 /// Resolve the commit author (name + email) from the matching account for a repo.
@@ -581,7 +591,7 @@ pub async fn try_inject_for_repo_remote(
     let token = match crate::keyring_store::get_token(&account.id) {
         Some(t) => t,
         None => {
-            tracing::info!("[GIT_CRED] no token in keyring for account {}", account.id);
+            tracing::info!("[GIT_CRED] no stored token for account {}", account.id);
             return false;
         }
     };
@@ -619,7 +629,7 @@ pub async fn try_inject_for_url(
     let token = match crate::keyring_store::get_token(&account.id) {
         Some(t) => t,
         None => {
-            tracing::info!("[GIT_CRED] no token in keyring for account {}", account.id);
+            tracing::info!("[GIT_CRED] no stored token for account {}", account.id);
             return false;
         }
     };

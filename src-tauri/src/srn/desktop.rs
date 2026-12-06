@@ -16,7 +16,7 @@ use crate::models::system::AppLocale;
 
 /// The app's account. Made on first use — from a command, the startup task
 /// or a window's focus, whichever comes first — with this build's
-/// environment and the OS keychain.
+/// environment and the desktop credential store.
 pub(crate) fn service(app: &AppHandle) -> Arc<AccountService> {
     static SERVICE: OnceLock<Arc<AccountService>> = OnceLock::new();
     SERVICE
@@ -35,7 +35,7 @@ pub(crate) fn service(app: &AppHandle) -> Arc<AccountService> {
         .clone()
 }
 
-/// At startup: reads the keychain, then checks online. In the background.
+/// At startup: reads the saved sign-in, then checks online. In the background.
 pub(crate) fn start(app: &AppHandle) {
     let account = service(app);
     tauri::async_runtime::spawn(async move { account.startup().await });

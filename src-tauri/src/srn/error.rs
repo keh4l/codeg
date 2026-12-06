@@ -200,20 +200,20 @@ impl Problem {
             Self::Expired => "The sign-in expired before the browser came back".into(),
             Self::AccountChanged => "The SRN account changed".into(),
             Self::KeychainRead { .. } => {
-                "The sign-in stored in the keychain could not be read".into()
+                "The saved sign-in could not be read".into()
             }
             Self::KeychainWrite { .. } => {
-                "The keychain did not keep the sign-in, so it did not complete".into()
+                "The sign-in could not be saved, so it did not complete".into()
             }
             Self::KeychainDelete { .. } => {
-                "The keychain did not remove the sign-in, so nothing was signed out".into()
+                "The saved sign-in could not be removed, so nothing was signed out".into()
             }
             Self::KeychainCleanup { .. } => {
-                "A sign-in that did not complete is still in the keychain; sign out to remove it"
+                "A sign-in that did not complete is still saved on this device; sign out to remove it"
                     .into()
             }
             Self::CredentialInvalid => {
-                "The sign-in stored in the keychain is not readable by this Codeg".into()
+                "The saved sign-in is not readable by this Codeg".into()
             }
             Self::Revoked => "SRN ended this sign-in".into(),
             Self::SignedOutLocally { url, .. } => format!(

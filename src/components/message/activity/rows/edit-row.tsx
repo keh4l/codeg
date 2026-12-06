@@ -18,6 +18,7 @@ import { useSyncedScroll } from "@/components/diff/use-synced-scroll"
 import { FilePathLink } from "@/components/ai-elements/link-safety"
 import { ShimmerText } from "@/components/ui/shimmer-text"
 import { editDiffText } from "@/lib/activity/edit"
+import { str, tryParseJson } from "@/lib/activity/json"
 import { splitPathForDisplay } from "@/lib/activity/format"
 import { useDiffViewMode } from "@/lib/diff-view-mode-prefs"
 import { cn } from "@/lib/utils"
@@ -100,7 +101,14 @@ export const EditRow = memo(function EditRow({ step }: { step: ToolStep }) {
     [tool.toolName, part.input, part.output]
   )
   const errorText = failed ? (part.errorText ?? part.output ?? null) : null
-  const expandable = !!diff || !!errorText?.trim()
+  // Legacy Antigravity edits saved just the new body. Show it as text, not
+  // as a creation or a diff with an invented before side.
+  const legacyInput =
+    !diff && !failed && part.toolName === "client_edit_file" && part.input
+      ? tryParseJson(part.input)
+      : null
+  const afterOnly = legacyInput ? str(legacyInput, "content") : undefined
+  const expandable = !!diff || !!afterOnly || !!errorText?.trim()
 
   const verb = live
     ? t("row.editing")
@@ -149,6 +157,11 @@ export const EditRow = memo(function EditRow({ step }: { step: ToolStep }) {
           {errorText ? (
             <DetailBox tone="danger" anchor="end">
               <ResultBody text={errorText} tone="danger" />
+            </DetailBox>
+          ) : null}
+          {afterOnly ? (
+            <DetailBox>
+              <ResultBody text={afterOnly} />
             </DetailBox>
           ) : null}
           {diff ? (

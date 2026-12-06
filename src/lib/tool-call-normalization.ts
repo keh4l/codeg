@@ -62,6 +62,12 @@ const EXACT_TOOL_NAME_ALIASES: Record<string, string> = {
   read_text_file: "read",
   readfile: "read",
   "read file": "read",
+  // Older Antigravity trajectories use these names for file tools. The
+  // parser normalizes their arguments without inventing missing before text.
+  view_file: "read",
+  client_view_file: "read",
+  client_create_file: "write",
+  client_edit_file: "edit",
   // Codex's image viewer. codex-acp streams it as `kind: "read"` with the path
   // as its input, so the live card is already a Read; the rollout keeps the raw
   // function name, which made the reloaded card a generic tool instead.

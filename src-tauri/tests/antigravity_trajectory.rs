@@ -86,9 +86,11 @@ fn decodes_a_trajectory_encoded_by_googles_own_descriptors() {
         } => {
             assert_eq!(tool_use_id.as_deref(), Some("tc-001"));
             assert_eq!(tool_name, "view_file");
+            // `canonical_file_tool_input` maps Antigravity's `AbsolutePath` to
+            // `file_path` so the Read card shows the file path and range.
             assert_eq!(
                 input_preview.as_deref(),
-                Some(r#"{"AbsolutePath":"/work/proj/src/main.rs"}"#)
+                Some(r#"{"file_path":"/work/proj/src/main.rs"}"#)
             );
         }
         other => panic!("expected the announced view_file call, got {other:?}"),

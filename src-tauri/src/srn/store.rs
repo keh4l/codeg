@@ -1,13 +1,13 @@
-//! The sign-in, as the keychain keeps it.
+//! The sign-in, as the device credential store keeps it.
 //!
 //! One named secret (`keyring_store`'s, which on the desktop is the OS
-//! keychain; its name is the environment's, `environment.rs`) holding a small
+//! keychain or the macOS local vault; named by `environment.rs`) holding a small
 //! JSON record: the token, the identity it was last confirmed for — so that
 //! Codeg started offline still knows who is signed in, only not that
 //! SpaceRing agrees — and the origin and client it was issued to. Every
 //! development build shares one entry whatever it talks to, so a record
 //! written for another origin or client is not this build's sign-in
-//! ([`kept_for`]): its token is never sent anywhere else. The keychain is not
+//! ([`kept_for`]): its token is never sent anywhere else. The desktop credential store is not
 //! part of Codeg's backup, and this is the only place the token is written.
 //!
 //! The store is a trait so that tests use one in memory: nothing here, or in
@@ -30,7 +30,7 @@ pub(crate) trait SecretStore: Send + Sync + 'static {
     fn delete(&self, name: &str) -> Result<(), String>;
 }
 
-/// The OS keychain, through `keyring_store`'s named secrets.
+/// The desktop credential store, through `keyring_store`'s named secrets.
 pub(crate) struct Keychain;
 
 impl SecretStore for Keychain {

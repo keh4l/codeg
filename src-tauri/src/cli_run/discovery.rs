@@ -322,7 +322,7 @@ mod platform {
 
 /// macOS access lists, through the system's own `acl_*` calls.
 #[cfg(target_os = "macos")]
-mod macos_acl {
+pub(crate) mod macos_acl {
     #[allow(non_camel_case_types)]
     type acl_t = *mut libc::c_void;
     const ACL_TYPE_EXTENDED: libc::c_int = 0x0000_0100;

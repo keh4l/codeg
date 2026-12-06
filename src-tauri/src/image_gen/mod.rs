@@ -14,8 +14,8 @@
 //! to the end whether or not anyone is still waiting.
 //!
 //! - [`settings`]: what is configured, persisted in one `app_metadata` row.
-//! - [`credentials`]: the API keys, in the OS keyring (`tokens.json` on a
-//!   server), never in the database.
+//! - [`credentials`]: the API keys, in the desktop credential store
+//!   (`tokens.json` on a server), never in the database.
 //! - [`client`] / [`providers`]: the HTTP calls.
 //! - [`files`]: where the image is written, format conversion, previews.
 //! - [`jobs`]: the running and finished jobs.

@@ -763,6 +763,7 @@ mod tests {
                 }),
                 generic_tool: Some(GenericTool {
                     result: Some(GenericResult {
+                        structured_result: None,
                         text: "Created the following subagent:\n{}".into(),
                         render: Some(GenericRender {
                             subject: Some(GenericRenderSubject {

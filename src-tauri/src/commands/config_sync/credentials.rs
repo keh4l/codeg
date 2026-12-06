@@ -5,7 +5,8 @@
 //! the SQLite file, and therefore inside every backup archive that file is
 //! packed into. Neither is portable and neither belongs to a snapshot, so they
 //! go where this codebase already puts device-local credentials: the OS keyring
-//! on desktop, the `0600` token store on a server ([`crate::keyring_store`]).
+//! on Windows/Linux desktop, the encrypted local vault on macOS, and the
+//! `0600` token store on a server ([`crate::keyring_store`]).
 //!
 //! Failures are surfaced, never swallowed. A password that silently failed to
 //! save would present as "the server rejected your credentials" at the next

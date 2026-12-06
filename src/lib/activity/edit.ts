@@ -16,6 +16,7 @@ import {
   extractCommandFromUnknownInput,
 } from "./command"
 import { aliasToolInputKeys } from "@/lib/tool-call-normalization"
+import { isAddedFileDiff } from "@/lib/file-path-display"
 import { generateUnifiedDiff } from "@/lib/unified-diff-generator"
 import { countLines } from "./format"
 import {
@@ -553,6 +554,13 @@ export function describeEditFiles(
     if (filePath) {
       const outputDiff = output && /^@@ /m.test(output) ? output : null
       if (toolName === "write") {
+        // A completed Write may have changed an existing file, not created one.
+        if (outputDiff && NUMBERED_HUNK_RE.test(outputDiff)) {
+          const change = changeFromUnifiedDiff(filePath, outputDiff)
+          return change.op === "add"
+            ? [{ ...change, op: "write", deletions: null, lineRange: null }]
+            : [change]
+        }
         const content = str(parsed, "content") ?? str(parsed, "new_source")
         return [
           {
@@ -697,6 +705,9 @@ export function editDiffText(
   output: string | null
 ): EditDiff | null {
   const name = toolName.toLowerCase()
+  // Antigravity can confirm a write to an existing file with no text change.
+  if (output?.endsWith("\n@@ -0,0 +0,0 @@")) return null
+
   const raw = input ?? ""
   const parsed = aliasToolInputKeys(raw ? tryParseJson(raw) : null)
 
@@ -709,6 +720,9 @@ export function editDiffText(
   }
 
   if (name === "write" || name === "notebookedit") {
+    if (name === "write" && output && NUMBERED_HUNK_RE.test(output)) {
+      return { text: output, numbered: true, noBefore: isAddedFileDiff(output) }
+    }
     // OpenCode 2's write takes the file as `path`
     // (packages/core/src/tool/plugin/write.ts, 2.2.0).
     const path =

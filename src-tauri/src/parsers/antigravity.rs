@@ -52,6 +52,9 @@
 
 pub(crate) mod background;
 mod failure;
+mod file_tools;
+
+pub(crate) use file_tools::{diff_live_edit, file_tool_kind, strip_numbered_read, FileTool};
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -76,6 +79,8 @@ use crate::parsers::{
 /// up a conversation payload. Mirrors the Cursor and Grok parsers' caps.
 const TOOL_OUTPUT_CAP: usize = 16_000;
 const TOOL_INPUT_CAP: usize = 8_000;
+/// Keep useful file bodies without cutting their JSON envelope mid-string.
+const FILE_TOOL_INPUT_CAP: usize = 64_000;
 /// Bound assistant/user text too — a `view_file` step can inline a whole file.
 const TEXT_CAP: usize = 200_000;
 
@@ -814,6 +819,9 @@ struct GenericResult {
     text: String,
     #[prost(message, optional, tag = "3")]
     render: Option<GenericRender>,
+    /// Typed results written by `agy` (FileEdit, ReadFile, …).
+    #[prost(message, optional, tag = "6")]
+    structured_result: Option<ProtoAny>,
 }
 
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -1215,6 +1223,7 @@ pub(crate) fn write_test_subagent_launch(dir: &Path, session_id: &str, call_id: 
         }),
         generic_tool: Some(GenericTool {
             result: Some(GenericResult {
+                structured_result: None,
                 text: String::from("Created the following subagent"),
                 render: Some(GenericRender {
                     subject: Some(GenericRenderSubject {
@@ -2336,7 +2345,13 @@ fn project_steps_in(steps: &[Step], parent: Option<&str>) -> SessionParse {
         else {
             continue;
         };
-        if step_outcome(step).is_some() {
+        // A nonempty GenericResult text always settles the call. Avoid
+        // rendering a potentially large file patch twice just to check that.
+        if step
+            .generic_result()
+            .is_some_and(|result| !result.text.is_empty())
+            || step_outcome(step).is_some()
+        {
             resolved.insert(id);
         } else if step.status == STEP_STATUS_ERROR {
             failed_unresolved.insert(id);
@@ -2877,8 +2892,8 @@ pub(crate) fn canonical_subagent_input(
 /// StartLine, EndLine}`, `write_file {Path, Content}`, `edit_file {Path,
 /// Target, Replacement}` — on the wire and in the trajectory alike, so neither
 /// path showed the file, the written content or the diff. Keys this does not
-/// know are kept as they are. `None` for every other tool (and for an input
-/// without a `Path`), which is left untouched.
+/// know are kept as they are. The legacy reader uses `AbsolutePath` and the
+/// legacy writer `target_file`. Other tools are left untouched.
 ///
 /// 1.5.22 added a multi-site form, `edit_file {Path, Edits: [{Target,
 /// Replacement}, …]}`. Its replacements become one `old_string` /
@@ -2889,51 +2904,75 @@ pub(crate) fn canonical_file_tool_input(
     name: &str,
     input: &serde_json::Value,
 ) -> Option<serde_json::Value> {
-    let renames: &[(&str, &str)] = match name {
-        "read_file" => &[("Path", "file_path")],
-        "write_file" => &[("Path", "file_path"), ("Content", "content")],
-        "edit_file" => &[
+    let kind = file_tool_kind(name)?;
+    let renames: &[(&str, &str)] = match kind {
+        FileTool::Read => &[
+            ("Path", "file_path"),
+            ("AbsolutePath", "file_path"),
+            ("absolute_path", "file_path"),
+        ],
+        FileTool::Write => &[
+            ("Path", "file_path"),
+            ("TargetFile", "file_path"),
+            ("target_file", "file_path"),
+            ("Content", "content"),
+            ("CodeContent", "content"),
+            ("code_content", "content"),
+        ],
+        FileTool::Edit => &[
             ("Path", "file_path"),
             ("Target", "old_string"),
             ("Replacement", "new_string"),
             ("ReplaceAll", "replace_all"),
         ],
-        _ => return None,
     };
     let object = input.as_object()?;
-    object.get("Path")?.as_str()?;
     let mut canonical = serde_json::Map::new();
     for (key, value) in object {
-        let key = renames
+        let mapped = renames
             .iter()
             .find(|(from, _)| from == key)
             .map_or(key.as_str(), |(_, to)| to);
-        canonical.insert(key.to_string(), value.clone());
+        // Never overwrite an already-canonical key with an alias.
+        if mapped != key.as_str() && object.contains_key(mapped) {
+            continue;
+        }
+        canonical.insert(mapped.to_string(), value.clone());
     }
+    canonical.get("file_path")?.as_str()?;
     // A ranged read in the Read card's terms: `offset` is the first line
     // (1-based, as `StartLine` is), `limit` how many lines from it.
-    if name == "read_file" {
-        let line = |key: &str| object.get(key).and_then(serde_json::Value::as_u64);
-        if let Some(start) = line("StartLine") {
-            canonical.insert("offset".into(), start.into());
-            if let Some(end) = line("EndLine").filter(|end| *end >= start) {
-                canonical.insert("limit".into(), (end - start + 1).into());
+    if kind == FileTool::Read {
+        let line = |keys: &[&str]| {
+            keys.iter()
+                .find_map(|key| object.get(*key).and_then(serde_json::Value::as_u64))
+        };
+        let start = line(&["StartLine", "start_line"]).filter(|start| *start > 0);
+        let end = line(&["EndLine", "end_line"]);
+        if let Some(start) = start {
+            canonical.entry("offset").or_insert_with(|| start.into());
+            if let Some(end) = end.filter(|end| *end >= start) {
+                canonical
+                    .entry("limit")
+                    .or_insert_with(|| (end - start + 1).into());
             }
+        } else if let Some(end) = end.filter(|end| *end >= 1) {
+            canonical.entry("offset").or_insert_with(|| 1u64.into());
+            canonical.entry("limit").or_insert_with(|| end.into());
         }
     }
-    if name == "edit_file" && !canonical.contains_key("old_string") {
+    if kind == FileTool::Edit && !canonical.contains_key("old_string") {
         if let Some((old, new)) = object.get("Edits").and_then(joined_edit_hunks) {
             canonical.remove("Edits");
             canonical.insert("old_string".into(), old.into());
-            canonical.insert("new_string".into(), new.into());
+            canonical.entry("new_string").or_insert_with(|| new.into());
         }
     }
     Some(serde_json::Value::Object(canonical))
 }
 
-/// `edit_file`'s `Edits` as one old/new pair (see
-/// [`canonical_file_tool_input`]). `None` unless it is a non-empty list whose
-/// every entry has a string `Target` and `Replacement`.
+/// `edit_file`'s `Edits` as one old/new pair for pending cards. The completed
+/// call uses the numbered patch produced from its result instead.
 fn joined_edit_hunks(edits: &serde_json::Value) -> Option<(String, String)> {
     let hunks = edits.as_array().filter(|hunks| !hunks.is_empty())?;
     let (mut old, mut new) = (String::new(), String::new());
@@ -2953,6 +2992,30 @@ fn joined_edit_hunks(edits: &serde_json::Value) -> Option<(String, String)> {
         new.push_str(replacement);
     }
     Some((old, new))
+}
+
+fn cap_tool_input_preview(name: &str, text: String) -> String {
+    if !file_tool_kind(name).is_some_and(|kind| kind.is_mutation()) {
+        return truncate_str(&text, TOOL_INPUT_CAP);
+    }
+    if text.len() <= FILE_TOOL_INPUT_CAP {
+        return text;
+    }
+    if let Ok(value) = serde_json::from_str(&text) {
+        if let Some(capped) = crate::parsers::grok::cap_json_to_budget(&value, FILE_TOOL_INPUT_CAP)
+        {
+            if capped.len() <= FILE_TOOL_INPUT_CAP {
+                return capped;
+            }
+        }
+        // An oversized, mostly non-string payload cannot be shortened by
+        // capping string leaves. Keep enough for the card to name the file.
+        if let Some(path) = value.get("file_path").and_then(serde_json::Value::as_str) {
+            return serde_json::json!({"file_path": truncate_str(path, TOOL_INPUT_CAP)})
+                .to_string();
+        }
+    }
+    truncate_str(&text, FILE_TOOL_INPUT_CAP)
 }
 
 /// Name the child on the launch's `ToolUse`, wherever in `blocks` it is.
@@ -3006,14 +3069,16 @@ fn tool_use_block(call: &ChatToolCall) -> ContentBlock {
                 .or_else(raw_input),
         )
     };
+    let tool_name = if name.is_empty() {
+        String::from("tool")
+    } else {
+        name
+    };
+    let input_preview = input.map(|text| cap_tool_input_preview(&tool_name, text));
     ContentBlock::ToolUse {
         tool_use_id: (!call.id.is_empty()).then(|| call.id.clone()),
-        tool_name: if name.is_empty() {
-            String::from("tool")
-        } else {
-            name
-        },
-        input_preview: input.map(|text| truncate_str(&text, TOOL_INPUT_CAP)),
+        tool_name,
+        input_preview,
         status: None,
         meta: None,
     }
@@ -3053,6 +3118,21 @@ fn step_outcome(step: &Step) -> Option<StepOutcome> {
 
     if let Some(result) = step.generic_result() {
         let command = step.command_result();
+        let is_error = status_error
+            || matches!(step.status, 4..=6 | 12)
+            || step.exit_code().is_some_and(|code| code != 0);
+        if !is_error && command.is_none() {
+            if let Some(diff) = result
+                .structured_result
+                .as_ref()
+                .and_then(file_tools::diff_from_trajectory)
+            {
+                return Some(StepOutcome {
+                    output: Some(diff),
+                    is_error: false,
+                });
+            }
+        }
         // A command's own output is the structured body, kept verbatim; only
         // the model-facing result text carries the harness's clock lines.
         let text = command
@@ -3060,11 +3140,16 @@ fn step_outcome(step: &Step) -> Option<StepOutcome> {
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| strip_tool_timing_header(&result.text));
         if !result.text.is_empty() || !text.is_empty() || command.is_some() {
+            let is_read = correlating_call(step).and_then(|call| file_tool_kind(&call.name))
+                == Some(FileTool::Read);
+            let read = if is_read && !is_error {
+                strip_numbered_read(text)
+            } else {
+                None
+            };
             return Some(StepOutcome {
-                output: non_empty_capped(text.to_owned()),
-                is_error: status_error
-                    || matches!(step.status, 4..=6 | 12)
-                    || step.exit_code().is_some_and(|code| code != 0),
+                output: read.or_else(|| non_empty_capped(text.to_owned())),
+                is_error,
             });
         }
     }
@@ -5410,6 +5495,7 @@ mod tests {
                 result: Some(GenericResult {
                     text: text.into(),
                     render,
+                    structured_result: None,
                 }),
             }),
             ..Default::default()
@@ -5842,5 +5928,196 @@ mod tests {
             vec![("call_invoke".to_string(), CHILD.to_string())]
         );
         assert!(subagent_launches(dir.path(), "../escape").is_empty());
+    }
+
+    #[test]
+    fn read_file_output_structurizes_numbered_lines_and_range() {
+        let call = ChatToolCall {
+            id: "call_read".into(),
+            name: "read_file".into(),
+            arguments_json: r#"{"Path":"/w/sample.ts","StartLine":2,"EndLine":4}"#.into(),
+        };
+        let parsed = project_steps(&[
+            planner(1, "", vec![call.clone()]),
+            generic_step(
+                2,
+                &call,
+                "Created At: 2026-12-06T14:52:34+08:00\nCompleted At: 2026-12-06T14:52:34+08:00\nShowing lines 2-4 of 5\n2: const b = 2\n3: const c = 3\n4: const d = 4",
+                None,
+            ),
+        ]);
+        let output = parsed.turns[0]
+            .blocks
+            .iter()
+            .find_map(|b| match b {
+                ContentBlock::ToolResult { output_preview, .. } => output_preview.clone(),
+                _ => None,
+            })
+            .expect("read_file output");
+        let structured: serde_json::Value = serde_json::from_str(&output).expect("valid JSON");
+        assert_eq!(
+            structured,
+            serde_json::json!({
+                "start_line": 2,
+                "content": "const b = 2\nconst c = 3\nconst d = 4",
+            })
+        );
+
+        // Single-line ranged read also structurizes cleanly.
+        let single =
+            strip_numbered_read("Showing lines 5-5 of 10\n5: only line").expect("single-line read");
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&single).unwrap(),
+            serde_json::json!({"start_line": 5, "content": "only line"})
+        );
+        // Empty-file notice stays plain text.
+        assert_eq!(
+            strip_numbered_read("File /w/empty.txt is empty (0 bytes)"),
+            None
+        );
+    }
+
+    #[test]
+    fn reopened_native_file_tools_use_the_stored_results() {
+        use base64::Engine as _;
+
+        // Scrubbed agy 1.5.25 Step payloads, including the original DiffBlocks.
+        // The parser opens SQLite, with no access to the workspace's files.
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/antigravity/native_file_steps.json"
+        ))
+        .unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let conn = Connection::open(dir.path().join("native-tool-test.db")).unwrap();
+        conn.execute(
+            "CREATE TABLE steps (idx INTEGER PRIMARY KEY, step_payload BLOB)",
+            [],
+        )
+        .unwrap();
+        for row in fixture["steps"].as_array().unwrap() {
+            let payload = base64::engine::general_purpose::STANDARD
+                .decode(row["step_payload_base64"].as_str().unwrap())
+                .unwrap();
+            conn.execute("INSERT INTO steps (step_payload) VALUES (?1)", [payload])
+                .unwrap();
+        }
+        drop(conn);
+        let detail = AntigravityParser::with_base_dir(dir.path().to_path_buf())
+            .get_conversation("native-tool-test")
+            .unwrap();
+        let result_of = |id: &str| {
+            detail
+                .turns
+                .iter()
+                .flat_map(|turn| &turn.blocks)
+                .find_map(|block| match block {
+                    ContentBlock::ToolResult {
+                        tool_use_id: Some(call_id),
+                        output_preview,
+                        is_error: false,
+                        ..
+                    } if call_id == id => output_preview.as_deref(),
+                    _ => None,
+                })
+                .expect(id)
+        };
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(result_of("call_read_range")).unwrap(),
+            serde_json::json!({"start_line": 2, "content": "const b = 2\nconst c = 3\nconst d = 4"}),
+        );
+        assert_eq!(result_of("call_write_create"), "Created file.");
+        let overwrite = result_of("call_write_overwrite");
+        assert!(
+            overwrite.contains("@@ -1,2 +1,3 @@\n-export const x = 1\n+export const x = 10"),
+            "{overwrite}"
+        );
+        let append = result_of("call_write_append");
+        assert!(append.contains("@@ -1,3 +1,4 @@"), "{append}");
+        assert!(append.ends_with("\n+export const w = 4"), "{append}");
+        let edit = result_of("call_edit_multi");
+        assert!(edit.contains("-const a = 1\n+const a = 10"), "{edit}");
+        assert!(edit.contains("-const e = 5\n+const e = 50"), "{edit}");
+    }
+
+    #[test]
+    fn large_write_and_edit_inputs_stay_valid_json_with_intact_file_path() {
+        let medium = "x".repeat(12_000);
+        let huge = "y".repeat(FILE_TOOL_INPUT_CAP + 20_000);
+        let parsed = project_steps(&[planner(
+            1,
+            "",
+            vec![
+                ChatToolCall {
+                    id: "w_med".into(),
+                    name: "write_file".into(),
+                    arguments_json: serde_json::json!({
+                        "Path": "/w/medium.ts",
+                        "Content": medium,
+                    })
+                    .to_string(),
+                },
+                ChatToolCall {
+                    id: "w_huge".into(),
+                    name: "write_file".into(),
+                    arguments_json: serde_json::json!({
+                        "Path": "/w/huge.ts",
+                        "Content": huge,
+                    })
+                    .to_string(),
+                },
+            ],
+        )]);
+
+        let inputs: Vec<serde_json::Value> = parsed.turns[0]
+            .blocks
+            .iter()
+            .filter_map(|b| match b {
+                ContentBlock::ToolUse { input_preview, .. } => Some(
+                    serde_json::from_str(input_preview.as_deref().unwrap()).expect("valid JSON"),
+                ),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(inputs[0]["file_path"], "/w/medium.ts");
+        assert_eq!(inputs[0]["content"].as_str().unwrap().len(), 12_000);
+        assert_eq!(inputs[1]["file_path"], "/w/huge.ts");
+        assert!(inputs[1]["content"].as_str().unwrap().len() < huge.len());
+    }
+
+    #[test]
+    fn legacy_antigravity_file_tools_canonicalize() {
+        assert_eq!(
+            canonical_file_tool_input(
+                "view_file",
+                &serde_json::json!({"AbsolutePath": "/w/a.rs", "StartLine": 10, "end_line": 20})
+            ),
+            Some(serde_json::json!({
+                "file_path": "/w/a.rs",
+                "StartLine": 10,
+                "end_line": 20,
+                "offset": 10,
+                "limit": 11
+            }))
+        );
+        assert_eq!(
+            canonical_file_tool_input(
+                "client_view_file",
+                &serde_json::json!({"absolute_path": "/w/b.rs", "start_line": 3, "end_line": 5})
+            ),
+            Some(serde_json::json!({
+                "file_path": "/w/b.rs",
+                "start_line": 3,
+                "end_line": 5,
+                "offset": 3,
+                "limit": 3
+            }))
+        );
+        assert_eq!(
+            canonical_file_tool_input(
+                "client_edit_file",
+                &serde_json::json!({"target_file": "/w/c.md", "code_content": "# hi"})
+            ),
+            Some(serde_json::json!({"file_path": "/w/c.md", "content": "# hi"}))
+        );
     }
 }

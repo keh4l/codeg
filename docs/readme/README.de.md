@@ -66,6 +66,9 @@
     <td width="50%" valign="top">🏃 <strong>Läuft sichtbar weiter, wenn Claude Code von selbst weitermacht</strong><br/>Ist ein Hintergrundbefehl, Monitor oder Hintergrund-Sub-Agent fertig, macht Claude Code selbst weiter. Dieser Build zeigt diesen Durchgang als laufend mit Stopp-Button an und meldet erst das Ende; auch bei selbst gestarteten Codex- und Grok-Durchgängen wechseln Seitenleiste und Tab auf „In Arbeit“.</td>
   </tr>
   <tr>
+    <td colspan="2" valign="top">🔐 <strong>Mac-Updates ohne wiederholte Schlüsselbundabfragen</strong><br/>Codeg speichert die von ihm verwalteten Tokens, Schlüssel und Anmeldungen verschlüsselt auf diesem Mac. Nach dem einmaligen Import greift ein Update dafür nicht mehr auf den Schlüsselbund zu.</td>
+  </tr>
+  <tr>
     <td colspan="2" valign="top">🔄 <strong>Nah am Upstream</strong><br/>Upstream wird regelmäßig hineingemergt; was hier nicht steht, funktioniert genau wie in der offiziellen Version. Das eingebaute Kiro CLI, das diese Version als Erstes hinzugefügt hat, ist seit 0.36.0 Teil der offiziellen Version. Die Zusammenfassungen von Claudes Denken nutzen seit 0.41.3-1 den Schalter der offiziellen Version: „Zusammenfassungen von Claudes Denken anzeigen“ unter Einstellungen → Agenten → Claude Code, standardmäßig aus. Seit 0.46.0-1 wird die vorgeschlagene nächste Nachricht wie in der offiziellen Version übernommen: am Computer mit Tab, am Handy mit der Glühbirnen-Schaltfläche neben „Senden“. Seit 0.49.0 läuft das Anlegen und Ändern von Assistenten über die persönlichen Assistenten der offiziellen Version (per natürlicher Sprache mit Bestätigungskarte und Rückgängig). Der mobile Tab-Umschalter und das automatische Anheften geöffneter Tabs auf dem Handy sind seit 0.50.2 Teil der offiziellen Version (der Zähler-Button in der Titelleiste wechselt Gespräche und Dateien). Das Live-Streaming selbst gestarteter Codex-Durchgänge kam 0.51.0 in die offizielle Version; dieser Build behält Claude-Code-Eigendurchgänge und den „In Arbeit“-Status in der Seitenleiste.</td>
   </tr>
 </table>
@@ -93,7 +96,7 @@
 - Aufgabenlisten: Die Schritte der Aufgabenliste eines Agenten (die Zeile „Plan aktualisiert“ in einer Antwort, der schwebende Plan über der Unterhaltung und der Plan in den Sitzungsdetails) erscheinen standardmäßig übersetzt, die ganze Liste in einer Anfrage (abschaltbar mit „Aufgabenlisten automatisch übersetzen“ unter Einstellungen → Übersetzung). Die Schaltfläche unter der Liste, wenn diese Zeile aufgeklappt ist (beim schwebenden Plan in seiner Titelleiste), wechselt zwischen Original und Übersetzung; ist der Schalter aus, übersetzt dieselbe Schaltfläche von Hand.
 - Nachrichten: Die Übersetzen-Schaltfläche des Eingabefelds, `⌘⇧L` (`Strg+Umschalt+L` unter Windows und Linux) oder das Kontextmenü übersetzen das Eingabefeld direkt in die Zielsprache (standardmäßig Englisch). Erwähnungen, Slash-Befehle, Pfade und Code bleiben unverändert, und `⌘Z` holt das Original in einem Schritt zurück. Übersetzt wird erst, wenn du es auslöst – ein halb geschriebener Entwurf verlässt den Rechner nie. „Beim Senden übersetzen“ erledigt das bei jedem Senden. Nach dem Senden wechselt die Übersetzen-Schaltfläche neben der Nachricht zurück zu dem, was du vor dem Übersetzen geschrieben hast, und Kopieren folgt der Anzeige.
 - Bei einem Anfragelimit wird auf `qwen-mt-lite` oder die andere Engine ausgewichen; ein Glossar legt fest, wie bestimmte Begriffe übersetzt werden, und ein Eintrag ohne Übersetzung lässt seinen Begriff unverändert.
-- API-Schlüssel liegen im Schlüsselbund des Systems (auf einem Server in `tokens.json` im Datenverzeichnis), nie in der Datenbank; das Augen-Symbol in den Einstellungen zeigt einen gespeicherten Schlüssel an. Übersetzungsanfragen verbinden sich direkt, ohne Proxy, und nehmen den Proxy nur, wenn das Netz keinen anderen Weg nach draußen lässt.
+- API-Schlüssel liegen außerhalb der Hauptdatenbank. Das Augen-Symbol in den Einstellungen zeigt einen gespeicherten Schlüssel an. Übersetzungsanfragen verbinden sich direkt, ohne Proxy, und nehmen den Proxy nur, wenn das Netz keinen anderen Weg nach draußen lässt.
 - Übersetzte Antworten dienen nur der Anzeige: Der Verlauf der Unterhaltung behält den Originaltext des Agenten. Was du vor dem Übersetzen einer Nachricht geschrieben hast, wird in der lokalen Datenbank gespeichert; das Leeren des Übersetzungs-Caches löscht es nicht.
 
 </details>
@@ -129,7 +132,7 @@
 - Jedes Bild bekommt eine Karte in der Konversation: während der Erzeugung die bisherigen Sekunden, danach das Bild, wo es gespeichert wurde (Klick öffnet es), Dienst und Modell, Größe und Dauer. Das Bild wird aus der Datei gelesen, nach dem Neuladen der Konversation ist es also zu sehen, solange die Datei da ist.
 - Standardmäßig bekommt der Agent zusätzlich eine etwa 512 Pixel breite Kopie, damit er das Ergebnis sieht, bevor er entscheidet, ob er es ändert; das belegt etwas von seinem Kontext. In den Einstellungen ausschalten, wenn das Modell des Agenten keine Bilder lesen kann.
 - Ein Bild dauert oft zwischen einigen zehn Sekunden und zwei Minuten. Ist das länger, als der Agent auf einen Tool-Aufruf warten kann, bekommt er zuerst eine Job-ID und holt das Bild mit `image_get_result` ab; siehe nächster Abschnitt.
-- Den Aufruf macht Codeg selbst; der Agent bekommt nur die Bilddatei. API-Schlüssel liegen im Schlüsselbund des Systems (im Server-Build in `tokens.json` im Datenordner), nicht in der Datenbank, und gehören nicht zur Konfigurationssynchronisierung.
+- Den Aufruf macht Codeg selbst; der Agent bekommt nur die Bilddatei. API-Schlüssel liegen außerhalb der Hauptdatenbank und gehören nicht zur Konfigurationssynchronisierung.
 
 </details>
 
@@ -261,6 +264,7 @@
 - <strong>Live-Zeile &amp; Auto-Einklappen</strong>: Während der Agent arbeitet, ist „Arbeitet seit Xs“ eine Zeitzeile mit durchlaufendem Lichtschimmer; jede fertige Gruppe von Tool-Aufrufen wird zu einer Zusammenfassungszeile („2 Dateien gelesen, einmal gesucht“), Text dazwischen bleibt an seinem Platz, und der laufende Schritt bekommt eine eigene schimmernde Zeile – ein Klick öffnet diese Gruppe. Am Ende wird dieselbe Zeile an Ort und Stelle zu „Xs gearbeitet ›“ und alles vor der Antwort klappt darunter ein; aufgeklappt erscheinen wieder die Zusammenfassungszeilen, und jede Gruppe zeigt ihre Schritte in einer kurzen, eigenständig scrollenden Box mit weichen Rändern. Beim Auf- und Zuklappen bleibt die angeklickte Zeile, wo sie ist. Unbehobene Fehler, ausstehende Freigaben, Rückfragen, Pläne, laufende Sub-Agents und erzeugte Bilder bleiben immer außerhalb; eine Runde, die du während des Laufs geöffnet hast, bleibt offen.
 - <strong>Vier Tool-Sichtbarkeitsstufen</strong>: Alle anzeigen, Erfolgreiche ausblenden, Alle ausblenden und Zen-Modus — in den Einstellungen oder im „…“-Menü der Kopfzeile.
 - <strong>Änderungsbaum &amp; Diff-Panel</strong>: Zusammengefasste Ordnerketten, bis 8 Dateien standardmäßig geöffnet, ab 250 Zeilen virtualisiert; Klick öffnet das Diff-Panel, neue HTML-/Markdown-/Bilddateien lassen sich inline voranzeigen, und Bearbeitungszeilen öffnen ebenfalls direkt den Diff.
+- <strong>Dateikarten für Antigravity</strong>: In der kompakten Ansicht und in der Zeitleiste lassen sich Lesevorgänge mit Inhalt und Zeilennummern aufklappen. Neue Dateien zeigen ihren Inhalt, Überschreiben, Anhängen und Bearbeiten den tatsächlichen Vorher-nachher-Vergleich. Gespeicherte Diffs bleiben beim erneuten Öffnen verfügbar. Ältere Verläufe ohne ursprünglichen Inhalt zeigen keinen Vergleich.
 - <strong>Ruhigere Blasen &amp; Hover-Fußzeile</strong>: Aufeinanderfolgende Nutzernachrichten gruppieren sich dicht, Bilder sitzen als Collage in der Blase, Klappgrenze 22rem, Hover zeigt Zeit, Kopieren sowie das offizielle direkte Bearbeiten und Neu-Senden (bei Agenten mit Rewind). Die Antwort-Fußzeile erscheint erst bei Hover (letzte Antwort dauerhaft); tok/s ist standardmäßig aus. Neue Nachrichten werden 24px unter dem oberen Rand verankert.
 - <strong>Minimap, Volltextsuche, Zitate &amp; Karbon-Theme</strong>: Desktop-Minimap am Rand mit Hover-Vorschau, ⌘/Ctrl+F durchsucht den gesamten Verlauf inkl. ungeladener Runden und klappt Treffer automatisch auf, Zitate werden als anklickbare Rücksprung-Karten gerendert (2s Highlight), Codeblöcke erhalten Umbruch-Schalter und „Im Terminal ausführen“ (fügt nur ein, führt nicht aus), plus das tiefschwarze Theme „Karbon“.
 
@@ -324,6 +328,15 @@
 - Der Inhalt wird wie bisher live aus dem Claude-Code-Transkript gelesen. Der Stopp-Button in der Hintergrundaufgaben-Zeile wirkt wie der im Eingabefeld. Erfordert claude-agent-acp 0.97.0 oder neuer (0.115.0 enthalten).
 - Eine Nachricht während dieses Durchgangs beendet ihn zuerst und übergibt sie an Claude Code, das sie in den laufenden Durchgang übernimmt.
 - Bei selbst gestarteten Codex-, Grok- und Kimi-Code-Durchgängen setzt die offizielle Version nur die Verbindung auf laufend; dieser Build schaltet zusätzlich den Unterhaltungsstatus auf „In Arbeit“, damit Seitenleiste und Tableiste synchron bleiben.
+
+</details>
+
+<details>
+<summary><strong>Mac-Updates ohne wiederholte Schlüsselbundabfragen</strong></summary>
+<br/>
+
+- Beim ersten Update kann macOS um Erlaubnis bitten, alte Zugangsdaten zu kopieren. Die Originale bleiben unverändert. Gib abgelehnte oder nicht lesbare Einträge in den gewohnten Einstellungen erneut ein oder melde dich erneut an.
+- Die verschlüsselte Datenbank und ihr separater Schlüssel sind auf den aktuellen macOS-Benutzer beschränkt und weder Teil der Codeg-Sicherung noch der Konfigurationssynchronisierung. Programme, die unter demselben Benutzer laufen und beide Dateien lesen können, können auf die Zugangsdaten zugreifen. Andere Plattformen, Modellanbieter-Einstellungen und Agentenanmeldungen bleiben unverändert.
 
 </details>
 

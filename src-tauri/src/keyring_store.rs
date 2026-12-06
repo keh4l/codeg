@@ -1,5 +1,11 @@
-#[cfg(feature = "tauri-runtime")]
-const SERVICE_NAME: &str = "codeg";
+//! Codeg-owned credentials. macOS desktop uses the local encrypted vault;
+//! other desktop targets use the OS keyring, and the server uses its existing
+//! token file. This does not store or migrate an agent CLI's credentials.
+
+#[cfg(any(all(feature = "tauri-runtime", target_os = "macos"), all(test, unix)))]
+mod local;
+#[cfg(any(all(feature = "tauri-runtime", target_os = "macos"), all(test, unix)))]
+pub(crate) mod macos;
 
 fn token_key(account_id: &str) -> String {
     format!("github-token:{}", account_id)
@@ -16,32 +22,58 @@ fn secret_key(name: &str) -> String {
     format!("secret:{}", name)
 }
 
-// ── Tauri mode: OS keyring ──
+// ── Desktop routing ──
+
+#[cfg(all(feature = "tauri-runtime", target_os = "macos"))]
+use macos as desktop;
+#[cfg(all(feature = "tauri-runtime", not(target_os = "macos")))]
+use native as desktop;
+
+/// On macOS only `get` is compiled: the legacy Keychain is a read-only source
+/// for the one-time importer, never a fallback for normal operations.
+#[cfg(feature = "tauri-runtime")]
+mod native {
+    const SERVICE_NAME: &str = "codeg";
+
+    fn entry(name: &str) -> Result<keyring::Entry, String> {
+        keyring::Entry::new(SERVICE_NAME, name).map_err(|e| format!("keyring init error: {e}"))
+    }
+
+    pub(super) fn get(name: &str) -> Result<Option<String>, String> {
+        match entry(name)?.get_password() {
+            Ok(value) => Ok(Some(value)),
+            Err(keyring::Error::NoEntry) => Ok(None),
+            Err(e) => Err(format!("keyring get error: {e}")),
+        }
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    pub(super) fn set(name: &str, value: &str) -> Result<(), String> {
+        entry(name)?.set_password(value).map_err(|e| format!("keyring set error: {e}"))
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    pub(super) fn delete(name: &str) -> Result<(), String> {
+        match entry(name)?.delete_credential() {
+            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+            Err(e) => Err(format!("keyring delete error: {e}")),
+        }
+    }
+}
 
 #[cfg(feature = "tauri-runtime")]
 pub fn set_token(account_id: &str, token: &str) -> Result<(), String> {
-    let entry = keyring::Entry::new(SERVICE_NAME, &token_key(account_id))
-        .map_err(|e| format!("keyring init error: {e}"))?;
-    entry
-        .set_password(token)
-        .map_err(|e| format!("keyring set error: {e}"))
+    desktop::set(&token_key(account_id), token)
 }
 
 #[cfg(feature = "tauri-runtime")]
 pub fn get_token(account_id: &str) -> Option<String> {
-    let entry = keyring::Entry::new(SERVICE_NAME, &token_key(account_id)).ok()?;
-    entry.get_password().ok()
+    desktop::get(&token_key(account_id)).ok().flatten()
 }
 
 #[cfg(feature = "tauri-runtime")]
 pub fn delete_token(account_id: &str) -> Result<(), String> {
-    let entry = keyring::Entry::new(SERVICE_NAME, &token_key(account_id))
-        .map_err(|e| format!("keyring init error: {e}"))?;
-    match entry.delete_credential() {
-        Ok(()) => Ok(()),
-        Err(keyring::Error::NoEntry) => Ok(()),
-        Err(e) => Err(format!("keyring delete error: {e}")),
-    }
+    desktop::delete(&token_key(account_id))
 }
 
 // ── Server mode: file-based token store ──
@@ -204,32 +236,21 @@ pub fn delete_token(account_id: &str) -> Result<(), String> {
 }
 
 // ── Chat channel token helpers ──
-// Reuse the same storage mechanism (keyring or file) with a different key prefix.
+// Same store as account tokens, with a different namespace.
 
 #[cfg(feature = "tauri-runtime")]
 pub fn set_channel_token(channel_id: i32, token: &str) -> Result<(), String> {
-    let entry = keyring::Entry::new(SERVICE_NAME, &channel_token_key(channel_id))
-        .map_err(|e| format!("keyring init error: {e}"))?;
-    entry
-        .set_password(token)
-        .map_err(|e| format!("keyring set error: {e}"))
+    desktop::set(&channel_token_key(channel_id), token)
 }
 
 #[cfg(feature = "tauri-runtime")]
 pub fn get_channel_token(channel_id: i32) -> Option<String> {
-    let entry = keyring::Entry::new(SERVICE_NAME, &channel_token_key(channel_id)).ok()?;
-    entry.get_password().ok()
+    desktop::get(&channel_token_key(channel_id)).ok().flatten()
 }
 
 #[cfg(feature = "tauri-runtime")]
 pub fn delete_channel_token(channel_id: i32) -> Result<(), String> {
-    let entry = keyring::Entry::new(SERVICE_NAME, &channel_token_key(channel_id))
-        .map_err(|e| format!("keyring init error: {e}"))?;
-    match entry.delete_credential() {
-        Ok(()) => Ok(()),
-        Err(keyring::Error::NoEntry) => Ok(()),
-        Err(e) => Err(format!("keyring delete error: {e}")),
-    }
+    desktop::delete(&channel_token_key(channel_id))
 }
 
 #[cfg(not(feature = "tauri-runtime"))]
@@ -252,44 +273,23 @@ pub fn delete_channel_token(channel_id: i32) -> Result<(), String> {
 }
 
 // ── Named secrets ──
-// Same storage as the tokens above (OS keyring on desktop, the 0600
-// `tokens.json` on a server), for credentials that belong to a feature rather
-// than to an account: the config-sync WebDAV password and snapshot passphrase.
+// Credentials that belong to a feature rather than to an account.
 
 #[cfg(feature = "tauri-runtime")]
 pub fn set_secret(name: &str, value: &str) -> Result<(), String> {
-    let entry = keyring::Entry::new(SERVICE_NAME, &secret_key(name))
-        .map_err(|e| format!("keyring init error: {e}"))?;
-    entry
-        .set_password(value)
-        .map_err(|e| format!("keyring set error: {e}"))
+    desktop::set(&secret_key(name), value)
 }
 
-/// `Ok(None)` is "nothing stored under that name"; `Err` is "the store would not
-/// open". Unlike [`get_token`], which collapses both into `None`, a secret's
-/// reader has to keep them apart: an empty value means "delete this entry" when
-/// it travels back through [`set_secret`]/[`delete_secret`], so a denied
-/// keychain prompt read as "absent" would erase the secret at the next save.
+/// `Ok(None)` is "nothing stored"; `Err` is "the store would not open".
+/// A failed read is not permission to erase a secret on the next save.
 #[cfg(feature = "tauri-runtime")]
 pub fn get_secret(name: &str) -> Result<Option<String>, String> {
-    let entry = keyring::Entry::new(SERVICE_NAME, &secret_key(name))
-        .map_err(|e| format!("keyring init error: {e}"))?;
-    match entry.get_password() {
-        Ok(value) => Ok(Some(value)),
-        Err(keyring::Error::NoEntry) => Ok(None),
-        Err(e) => Err(format!("keyring get error: {e}")),
-    }
+    desktop::get(&secret_key(name))
 }
 
 #[cfg(feature = "tauri-runtime")]
 pub fn delete_secret(name: &str) -> Result<(), String> {
-    let entry = keyring::Entry::new(SERVICE_NAME, &secret_key(name))
-        .map_err(|e| format!("keyring init error: {e}"))?;
-    match entry.delete_credential() {
-        Ok(()) => Ok(()),
-        Err(keyring::Error::NoEntry) => Ok(()),
-        Err(e) => Err(format!("keyring delete error: {e}")),
-    }
+    desktop::delete(&secret_key(name))
 }
 
 #[cfg(not(feature = "tauri-runtime"))]

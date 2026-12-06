@@ -66,6 +66,9 @@
     <td width="50%" valign="top">🏃 <strong>Affiché en cours quand Claude Code continue de lui-même</strong><br/>Après une commande en arrière-plan, un Monitor ou un sous-agent d’arrière-plan, Claude Code enchaîne de lui-même. Cette version affiche ce tour en cours avec le bouton Arrêter et ne le passe en révision qu’à la fin ; les tours autonomes de Codex et Grok passent aussi la barre latérale et l’onglet en cours.</td>
   </tr>
   <tr>
+    <td colspan="2" valign="top">🔐 <strong>Mises à jour Mac sans demandes répétées du trousseau</strong><br/>Codeg chiffre sur ce Mac les jetons, les clés et les identifiants qu’il gère. Après le premier import, les mises à jour ne consultent plus le trousseau pour les lire.</td>
+  </tr>
+  <tr>
     <td colspan="2" valign="top">🔄 <strong>Au plus près de l'original</strong><br/>Le projet d'origine est fusionné régulièrement ; ce qui n'est pas listé ici fonctionne comme dans la version officielle. Kiro CLI intégré, le premier ajout de cette version, fait partie de la version officielle depuis la 0.36.0. Les résumés de réflexion de Claude Code passent dès la 0.41.3-1 par l'interrupteur de la version officielle : « Afficher les résumés de réflexion de Claude » dans Réglages → Agents IA → Claude Code, désactivé par défaut. Depuis la 0.46.0-1, le message suivant suggéré se remplit comme dans la version officielle : Tab sur ordinateur, bouton ampoule à côté d’Envoyer sur téléphone. Depuis la 0.49.0, la création et la modification d'assistants passent par les assistants personnels de la version officielle (en langage naturel avec carte de confirmation et annulation). Le sélecteur d’onglets ouverts sur mobile et l’épinglage automatique des onglets sur téléphone ont intégré la version officielle en 0.50.2 (le bouton compteur dans la barre de titre bascule conversations et fichiers). Les tours autonomes de Codex en direct ont rejoint la version officielle en 0.51.0 ; cette version conserve les tours autonomes de Claude Code et la synchronisation de l’état en cours dans la barre latérale.</td>
   </tr>
 </table>
@@ -93,7 +96,7 @@
 - Listes de tâches : les étapes de la liste de tâches d'un agent (la ligne « Plan mis à jour » dans une réponse, le plan flottant au-dessus de la conversation et le plan dans les Détails de la session) s'affichent traduites par défaut, toute la liste en une seule requête (désactivable avec « Traduire les listes de tâches automatiquement » dans Réglages → Traduction). Le bouton sous la liste, une fois cette ligne dépliée (dans sa barre de titre pour le plan flottant), bascule entre original et traduction ; interrupteur coupé, le même bouton traduit à la demande.
 - Messages : le bouton de traduction de la zone de saisie, `⌘⇧L` (`Ctrl+Maj+L` sous Windows et Linux) ou le menu contextuel traduisent la zone sur place dans la langue cible (l'anglais par défaut). Mentions, commandes slash, chemins et code restent tels quels, et `⌘Z` rétablit l'original en une fois. Rien n'est envoyé à la traduction avant que vous la demandiez : un brouillon inachevé ne quitte jamais la machine. « Traduire à l'envoi » le fait à chaque envoi. Une fois envoyé, le bouton de traduction à côté du message réaffiche ce que vous avez écrit avant de traduire, et la copie suit ce qui est affiché.
 - En cas de limite de requêtes, il bascule sur `qwen-mt-lite` ou sur l'autre moteur ; un glossaire fixe la traduction de certains termes, et une entrée sans traduction garde son terme tel quel.
-- Les clés d'API sont conservées dans le trousseau du système (sur un serveur, dans `tokens.json` du répertoire de données), jamais dans la base de données ; le bouton en forme d'œil dans les réglages affiche une clé enregistrée. Les requêtes de traduction se connectent directement, sans proxy, et ne passent par le proxy que si le réseau n'autorise rien d'autre.
+- Les clés d’API sont conservées hors de la base principale. Le bouton en forme d’œil dans les réglages affiche une clé enregistrée. Les requêtes de traduction se connectent directement, sans proxy, et ne passent par le proxy que si le réseau n'autorise rien d'autre.
 - La traduction des réponses ne sert qu'à l'affichage : l'historique de la conversation garde le texte original de l'agent. Ce que vous avez écrit avant de traduire un message est gardé dans la base de données locale, et vider le cache de traduction ne l'efface pas.
 
 </details>
@@ -129,7 +132,7 @@
 - Chaque image a sa carte dans la conversation : pendant la génération, les secondes écoulées ; ensuite l'image, l'endroit où elle a été enregistrée (clic pour l'ouvrir), le service et le modèle, la taille et la durée. L'image est lue depuis le fichier : après un rechargement de la conversation, elle reste visible tant que le fichier existe.
 - Par défaut l'agent reçoit aussi une copie d'environ 512 pixels de large, pour voir le résultat avant de décider s'il le modifie ; cela consomme un peu de son contexte. Désactivez-le dans les paramètres si le modèle de l'agent ne sait pas lire les images.
 - Une image prend souvent de quelques dizaines de secondes à deux minutes. Quand c'est plus long que ce que l'agent peut attendre pour un appel d'outil, il reçoit d'abord un identifiant de tâche et récupère l'image avec `image_get_result` ; voir la section suivante.
-- C'est Codeg qui fait l'appel ; l'agent ne reçoit que le fichier image. Les clés d'API sont conservées dans le trousseau du système (dans la version serveur, dans `tokens.json` du dossier de données), pas dans la base de données, et ne font pas partie de la synchronisation de la configuration.
+- C’est Codeg qui fait l’appel ; l’agent ne reçoit que le fichier image. Les clés d’API sont conservées hors de la base principale et ne font pas partie de la synchronisation de la configuration.
 
 </details>
 
@@ -261,6 +264,7 @@
 - <strong>Ligne en direct et pliage auto</strong> : pendant que l’agent travaille, « Au travail depuis Xs » est une ligne de minuterie traversée par un reflet ; chaque groupe d’outils terminé tient en une ligne de résumé (« A lu 2 fichiers, a cherché une fois »), le texte intermédiaire reste en place et l’étape en cours a sa propre ligne scintillante — un clic ouvre ce groupe. À la fin, la même ligne devient sur place « A travaillé Xs › » et tout ce qui précède la réponse se replie dessous ; à l’ouverture, on retrouve ces lignes de résumé, et chaque groupe montre ses étapes dans une petite zone qui défile seule, estompée aux bords. Ouvrir ou fermer laisse la ligne cliquée à sa place. Les échecs non résolus, autorisations en attente, questions, plans, sous-agents actifs et images générées restent toujours hors du pli ; un tour ouvert pendant l’exécution reste ouvert.
 - <strong>Quatre niveaux d’appels d’outils</strong> : Tout afficher, Masquer les réussis, Tout masquer et Mode zen dans les Paramètres ou le menu « … » de l’en-tête.
 - <strong>Arborescence des fichiers &amp; diff</strong> : dossiers uniques fusionnés, déplié jusqu’à 8 fichiers, virtualisé au-delà de 250 lignes ; un clic ouvre le panneau de diff, les nouveaux HTML/Markdown/images s’affichent en aperçu intégré, et chaque ligne d’édition propose aussi l’ouverture du diff.
+- <strong>Cartes de fichiers Antigravity</strong> : Dépliez les lectures pour voir leur contenu et les numéros de ligne dans les vues compacte et chronologique. Les nouveaux fichiers affichent leur contenu ; les écrasements, ajouts en fin de fichier et modifications montrent les différences réelles. Les différences enregistrées restent visibles à la réouverture de la conversation. Les anciens historiques sans contenu d’origine n’affichent pas de comparaison.
 - <strong>Bulles groupées et pied au survol</strong> : messages consécutifs regroupés, collage d’images intégré à la bulle, pliage au-delà de 22rem, heure, copie et édition en ligne avec renvoi de la version officielle au survol (sur les agents prenant en charge le retour arrière). Le pied de réponse apparaît au survol (toujours visible sur la dernière réponse) ; vitesse tok/s masquée par défaut. L’envoi ancre votre message à 24px du haut.
 - <strong>Minicarte, recherche complète, citations &amp; Carbone</strong> : minicarte sur ordinateur, ⌘/Ctrl+F sur tout l’historique (y compris les tours non chargés, avec dépliage automatique), citations cliquables avec surbrillance 2s sur l’original, retour à la ligne et collage sans exécution dans un nouveau terminal pour les blocs shell, et thème noir pur « Carbone ».
 
@@ -324,6 +328,15 @@
 - Le contenu reste lu en direct depuis la transcription de Claude Code. Le bouton Arrêter de la ligne de tâche en arrière-plan agit comme celui du champ de saisie. Nécessite claude-agent-acp 0.97.0 ou plus récent (0.115.0 inclus).
 - Un message envoyé pendant ce tour y met d’abord fin puis est transmis à Claude Code, qui l’intègre au tour en cours pour répondre.
 - Pour les tours autonomes de Codex, Grok et Kimi Code, la version officielle ne met à jour que la connexion ; cette version fait aussi passer l’état de la conversation en cours dans la barre latérale et l’onglet.
+
+</details>
+
+<details>
+<summary><strong>Mises à jour Mac sans demandes répétées du trousseau</strong></summary>
+<br/>
+
+- Lors de la première mise à jour, macOS peut demander l’autorisation de copier les anciens identifiants. Les originaux ne sont pas modifiés. Si un élément est refusé ou illisible, saisissez-le de nouveau dans les réglages habituels ou reconnectez-vous.
+- La base chiffrée et sa clé séparée sont réservées à l’utilisateur macOS actuel. Elles ne sont incluses ni dans les sauvegardes de Codeg ni dans la synchronisation de la configuration. Un programme exécuté par le même utilisateur et pouvant lire les deux fichiers peut accéder aux identifiants. Les autres plateformes, les réglages des fournisseurs et les connexions des agents restent inchangés.
 
 </details>
 

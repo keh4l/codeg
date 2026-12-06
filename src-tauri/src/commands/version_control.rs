@@ -217,7 +217,7 @@ pub async fn update_github_accounts(
 #[cfg_attr(feature = "tauri-runtime", tauri::command)]
 pub async fn save_account_token(account_id: String, token: String) -> Result<(), AppCommandError> {
     crate::keyring_store::set_token(&account_id, &token)
-        .map_err(|e| AppCommandError::io_error("Failed to save token to keyring").with_detail(e))
+        .map_err(|e| AppCommandError::io_error("Failed to save account token").with_detail(e))
 }
 
 #[cfg_attr(feature = "tauri-runtime", tauri::command)]
@@ -228,7 +228,7 @@ pub async fn get_account_token(account_id: String) -> Result<Option<String>, App
 #[cfg_attr(feature = "tauri-runtime", tauri::command)]
 pub async fn delete_account_token(account_id: String) -> Result<(), AppCommandError> {
     crate::keyring_store::delete_token(&account_id).map_err(|e| {
-        AppCommandError::io_error("Failed to delete token from keyring").with_detail(e)
+        AppCommandError::io_error("Failed to delete account token").with_detail(e)
     })
 }
 

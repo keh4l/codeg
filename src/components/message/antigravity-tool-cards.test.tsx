@@ -311,3 +311,155 @@ describe("Antigravity MCP calls reach their dedicated rows", () => {
     expect(container.textContent).not.toContain("wait_ms")
   })
 })
+
+describe("Antigravity file tools render details and diffs like other agents", () => {
+  it("renders read_file with single accurate line numbers and range", () => {
+    const { container } = renderParts([
+      {
+        type: "tool-call",
+        toolCallId: "call_read_range",
+        toolName: "read_file",
+        input: JSON.stringify({
+          file_path: "/repo/src/sample.ts",
+          offset: 2,
+          limit: 3,
+        }),
+        state: "output-available",
+        output: JSON.stringify({
+          start_line: 2,
+          content: "const b = 2\nconst c = 3\nconst d = 4",
+        }),
+      },
+    ])
+
+    expect(container.textContent).toContain("sample.ts")
+    expect(container.textContent).toContain("L2–4")
+    expect(container.textContent).toContain("3 lines")
+    expect(container.textContent).toContain("const b = 2")
+    expect(container.textContent).not.toContain("Showing lines")
+    expect(container.textContent).not.toContain("2: const b")
+  })
+
+  it("renders write_file Overwrite as an Edited diff with before/after comparison", () => {
+    const diff = [
+      "--- a//repo/src/created.ts",
+      "+++ b//repo/src/created.ts",
+      "@@ -1,2 +1,3 @@",
+      "-export const x = 1",
+      "+export const x = 10",
+      " export const y = 2",
+      "+export const z = 3",
+    ].join("\n")
+
+    const { container } = renderParts([
+      {
+        type: "tool-call",
+        toolCallId: "call_write_overwrite",
+        toolName: "write_file",
+        input: JSON.stringify({
+          file_path: "/repo/src/created.ts",
+          content:
+            "export const x = 10\nexport const y = 2\nexport const z = 3\n",
+          Overwrite: true,
+        }),
+        state: "output-available",
+        output: diff,
+      },
+    ])
+
+    expect(container.textContent).toContain("Edited")
+    expect(container.textContent).toContain("created.ts")
+    expect(container.textContent).toContain("+2")
+    expect(container.textContent).toContain("1")
+    expect(container.textContent).toContain("export const x = 10")
+    const toggle = screen.getByRole("button", { name: /side-by-side/i })
+    fireEvent.click(toggle)
+    expect(container.textContent).toContain("export const x = 1")
+    expect(container.textContent).toContain("export const x = 10")
+    fireEvent.click(screen.getByRole("button", { name: /inline/i }))
+  })
+
+  it("renders multi-hunk edit_file from unified diff output with real line numbers", () => {
+    const diff = [
+      "--- a//repo/src/sample.ts",
+      "+++ b//repo/src/sample.ts",
+      "@@ -1,4 +1,4 @@",
+      "-const a = 1",
+      "+const a = 10",
+      " const b = 2",
+      " const c = 3",
+      " const d = 4",
+      "@@ -7,4 +7,4 @@",
+      " const g = 7",
+      " const h = 8",
+      " const i = 9",
+      "-const j = 10",
+      "+const j = 100",
+    ].join("\n")
+
+    const { container } = renderParts([
+      {
+        type: "tool-call",
+        toolCallId: "call_edit_multi",
+        toolName: "edit_file",
+        input: JSON.stringify({
+          file_path: "/repo/src/sample.ts",
+          old_string: "const a = 1\n⋯\nconst j = 10",
+          new_string: "const a = 10\n⋯\nconst j = 100",
+        }),
+        state: "output-available",
+        output: diff,
+      },
+    ])
+
+    expect(container.textContent).toContain("Edited")
+    expect(container.textContent).toContain("sample.ts")
+    expect(container.textContent).toContain("L1–10")
+    expect(container.textContent).toContain("const a = 10")
+    expect(container.textContent).toContain("const j = 100")
+    expect(container.textContent).not.toContain("⋯")
+  })
+
+  it("shows the saved body of a legacy edit without claiming a creation", () => {
+    expect(normalizeToolName("view_file")).toBe("read")
+    expect(normalizeToolName("client_view_file")).toBe("read")
+    expect(normalizeToolName("client_create_file")).toBe("write")
+    expect(normalizeToolName("client_edit_file")).toBe("edit")
+
+    const { container } = renderParts([
+      {
+        type: "tool-call",
+        toolCallId: "call_legacy_edit",
+        toolName: "client_edit_file",
+        input: JSON.stringify({
+          file_path: "/repo/notes.md",
+          content: "# Notes\nupdated\n",
+        }),
+        state: "output-available",
+        output: "",
+      },
+    ])
+
+    expect(container.textContent).toContain("notes.md")
+    expect(container.textContent).toContain("# Notes")
+    expect(container.textContent).toContain("Edited")
+    expect(container.textContent).not.toContain("Created")
+    expect(screen.queryByRole("button", { name: /side-by-side/i })).toBeNull()
+  })
+
+  it("keeps legacy edits with truncated input renderable", () => {
+    const { container } = renderParts([
+      {
+        type: "tool-call",
+        toolCallId: "call_truncated_edit",
+        toolName: "client_edit_file",
+        input: '{"file_path":"/repo/notes.md","content":"unfinished',
+        state: "output-available",
+        output: "",
+      },
+    ])
+
+    expect(container.textContent).toContain("Edited")
+    expect(screen.queryByRole("button", { name: /side-by-side/i })).toBeNull()
+  })
+})

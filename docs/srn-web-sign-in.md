@@ -90,7 +90,7 @@ sign-in that a signed-in page of the same browser started.
 | --- | --- |
 | `codeg.db`, tables `srn_web_logins` and `srn_web_sessions` | Sign-ins under way (ten minutes) and signed-in browsers. Cookies and states only as SHA-256; tokens and PKCE verifiers encrypted (AES-256-GCM); the SRN number, display name and avatar path in clear. Included in Codeg's backup. |
 | `<data dir>/srn-web.key` (`codeg-server`) | The encryption key, mode 0600, created on first use. **Not** in Codeg's backup. |
-| Keychain entry `srn-web-key` (desktop app) | The same key for the built-in web service. Not in the backup. |
+| Desktop credential entry `srn-web-key` | The same key for the built-in web service: OS keychain on Windows/Linux, encrypted local vault on the macOS fork. Not in the backup. |
 
 A backup restored on another machine has no key for its sessions: those
 browsers are signed out and sign in again. A snapshot of the whole data volume

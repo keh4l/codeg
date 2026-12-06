@@ -1,6 +1,9 @@
 import type { ContentBlock, MessageTurn } from "./types"
 import { normalizeToolName } from "./tool-call-normalization"
-import { estimateChangedLineStats } from "./line-change-stats"
+import {
+  countUnifiedDiffLineChanges,
+  estimateChangedLineStats,
+} from "./line-change-stats"
 import { generateUnifiedDiff } from "./unified-diff-generator"
 
 export type FileOperation = "read" | "edit" | "write" | "apply_patch"
@@ -625,7 +628,8 @@ function isEditShapedInput(parsed: Record<string, unknown> | null): boolean {
 function computeLineDiff(
   op: string,
   inputPreview: string | null,
-  filePath?: string
+  filePath?: string,
+  toolOutput?: string | null
 ): DiffStat | null {
   if (!inputPreview) return null
 
@@ -664,6 +668,10 @@ function computeLineDiff(
       }
     }
 
+    if (toolOutput && /^@@ /m.test(toolOutput)) {
+      return countUnifiedDiffLineChanges(toolOutput)
+    }
+
     if (!parsed) return null
 
     const oldStr =
@@ -677,6 +685,9 @@ function computeLineDiff(
   }
 
   if (op === "write") {
+    if (toolOutput && /^@@ -\d+/m.test(toolOutput)) {
+      return countUnifiedDiffLineChanges(toolOutput)
+    }
     if (!parsed) return null
 
     const content = typeof parsed.content === "string" ? parsed.content : ""
@@ -693,7 +704,7 @@ function computeLineDiff(
     // resolves the change object per path — otherwise a nested `diff` field
     // gets treated as the whole patch and misattributed across files.
     if (isEditShapedInput(parsed)) {
-      return computeLineDiff("edit", inputPreview, filePath)
+      return computeLineDiff("edit", inputPreview, filePath, toolOutput)
     }
 
     const patchText = extractPatchTextFromInputPreview(inputPreview)
@@ -701,7 +712,7 @@ function computeLineDiff(
       // Any remaining apply_patch payload with no real patch text — fall back
       // to edit stats so the file still reports +/- instead of a misleading
       // +0/-0.
-      return computeLineDiff("edit", inputPreview, filePath)
+      return computeLineDiff("edit", inputPreview, filePath, toolOutput)
     }
 
     const applyPatchSections = parseApplyPatchSections(patchText)
@@ -784,14 +795,19 @@ function turnFileChanges(turn: MessageTurn): TurnFileChange[] {
     const filePaths = extractFilePaths(block.input_preview)
     if (filePaths.length === 0) continue
 
+    const toolOutput = findSingleFileResult(
+      turn.blocks,
+      block.tool_use_id,
+      filePaths
+    )
     for (const [fileIndex, filePath] of filePaths.entries()) {
       const normalizedPath = normalizePath(filePath)
       const diff = computeLineDiff(
         normalized,
         block.input_preview,
-        normalizedPath
+        normalizedPath,
+        toolOutput
       )
-      const toolOutput = findToolResultOutput(turn.blocks, block.tool_use_id)
       const diffChunk = buildDiffChunk(
         normalized,
         block.input_preview,
@@ -804,7 +820,7 @@ function turnFileChanges(turn: MessageTurn): TurnFileChange[] {
         path: normalizedPath,
         additions: diff?.additions ?? 0,
         deletions: diff?.deletions ?? 0,
-        diff: diffChunk?.trim() ? diffChunk.trim() : null,
+        diff: diffChunk?.trim() ? diffChunk : null,
       })
     }
   }
@@ -939,14 +955,19 @@ export function extractReplyFileChanges(
       const filePaths = extractFilePaths(block.input_preview)
       if (filePaths.length === 0) continue
 
-      const toolOutput = findToolResultOutput(turn.blocks, block.tool_use_id)
+      const toolOutput = findSingleFileResult(
+        turn.blocks,
+        block.tool_use_id,
+        filePaths
+      )
 
       for (const filePath of filePaths) {
         const normalizedPath = normalizePath(filePath)
         const diff = computeLineDiff(
           normalized,
           block.input_preview,
-          normalizedPath
+          normalizedPath,
+          toolOutput
         )
         const diffChunk = buildDiffChunk(
           normalized,
@@ -963,7 +984,7 @@ export function extractReplyFileChanges(
         }
         acc.additions += diff?.additions ?? 0
         acc.deletions += diff?.deletions ?? 0
-        if (diffChunk?.trim()) acc.diffs.push(diffChunk.trim())
+        if (diffChunk?.trim()) acc.diffs.push(diffChunk)
       }
     }
   }
@@ -1021,14 +1042,18 @@ export function buildSessionFileDiff(
       )
       if (!blockPaths.includes(normalizedTargetPath)) continue
 
-      const toolOutput = findToolResultOutput(turn.blocks, block.tool_use_id)
+      const toolOutput = findSingleFileResult(
+        turn.blocks,
+        block.tool_use_id,
+        blockPaths
+      )
       const chunk = buildDiffChunk(
         normalized,
         block.input_preview,
         normalizedTargetPath,
         toolOutput
       )
-      if (chunk && chunk.trim().length > 0) chunks.push(chunk.trim())
+      if (chunk && chunk.trim().length > 0) chunks.push(chunk)
     }
   }
 
@@ -1037,6 +1062,16 @@ export function buildSessionFileDiff(
   }
 
   return chunks.join("\n\n")
+}
+
+// Do not copy one tool result's patch to every path of a multi-file call.
+// Those calls use the per-file patches in their input (`changes`/apply_patch).
+function findSingleFileResult(
+  blocks: ContentBlock[],
+  toolUseId: string | null,
+  paths: readonly string[]
+): string | null {
+  return paths.length === 1 ? findToolResultOutput(blocks, toolUseId) : null
 }
 
 /** Find the tool_result output matching a tool_use_id within the same turn. */
@@ -1086,7 +1121,7 @@ function buildDiffChunk(
 
     // Prefer tool output if backend injected a real diff with line numbers
     if (toolOutput && /^@@ /m.test(toolOutput)) {
-      return toolOutput.trim()
+      return toolOutput
     }
 
     if (!parsed) return null
@@ -1108,6 +1143,7 @@ function buildDiffChunk(
   }
 
   if (op === "write") {
+    if (toolOutput && /^@@ -\d+/m.test(toolOutput)) return toolOutput
     if (!parsed) return null
 
     const content = typeof parsed.content === "string" ? parsed.content : ""

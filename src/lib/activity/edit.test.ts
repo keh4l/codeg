@@ -240,4 +240,71 @@ describe("editDiffText", () => {
       "+++ b/new.txt",
     ])
   })
+
+  it("uses a real modification diff from output when write overwrites an existing file", () => {
+    const input = JSON.stringify({
+      file_path: "/r/a.ts",
+      content: "const a = 10\nconst b = 2\nconst c = 3\n",
+      Overwrite: true,
+    })
+    const output = [
+      "--- a//r/a.ts",
+      "+++ b//r/a.ts",
+      "@@ -1,2 +1,3 @@",
+      "-const a = 1",
+      "+const a = 10",
+      " const b = 2",
+      "+const c = 3",
+    ].join("\n")
+
+    expect(describeEditFiles("write", input, output)).toEqual([
+      {
+        path: "/r/a.ts",
+        op: "update",
+        additions: 2,
+        deletions: 1,
+        lineRange: { start: 1, end: 3 },
+      },
+    ])
+    expect(editDiffText("write", input, output)).toEqual({
+      text: output,
+      numbered: true,
+      noBefore: false,
+    })
+  })
+
+  it("does not paint an unchanged overwrite as a creation", () => {
+    const input = JSON.stringify({ file_path: "/r/a.ts", content: "same\n" })
+    const output = "--- a//r/a.ts\n+++ b//r/a.ts\n@@ -0,0 +0,0 @@"
+    expect(describeEditFiles("write", input, output)[0]).toMatchObject({
+      op: "update",
+      additions: 0,
+      deletions: 0,
+    })
+    expect(editDiffText("write", input, output)).toBeNull()
+  })
+
+  it("keeps a write with a /dev/null output diff as a fresh creation", () => {
+    const input = JSON.stringify({
+      file_path: "/r/new.ts",
+      content: "export const x = 1\n",
+    })
+    const output = [
+      "--- /dev/null",
+      "+++ b//r/new.ts",
+      "@@ -0,0 +1,1 @@",
+      "+export const x = 1",
+    ].join("\n")
+
+    expect(describeEditFiles("write", input, output)).toEqual([
+      {
+        path: "/r/new.ts",
+        op: "write",
+        additions: 1,
+        deletions: null,
+        lineRange: null,
+      },
+    ])
+    expect(editDiffText("write", input, output)?.noBefore).toBe(true)
+  })
 })

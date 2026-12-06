@@ -507,4 +507,97 @@ describe("extractReplyFileChanges", () => {
       "/repo/src/b.ts",
     ])
   })
+
+  it("uses real unified diff output for Antigravity write_file overwrites and multi-hunk edit_file", () => {
+    const overwriteDiff = [
+      "--- a//repo/src/a.ts",
+      "+++ b//repo/src/a.ts",
+      "@@ -1,2 +1,3 @@",
+      "-const a = 1",
+      "+const a = 10",
+      " const b = 2",
+      "+const c = 3",
+    ].join("\n")
+    const editDiff = [
+      "--- a//repo/src/b.ts",
+      "+++ b//repo/src/b.ts",
+      "@@ -1,3 +1,3 @@",
+      "-one",
+      "+ONE",
+      " two",
+      " three",
+      "@@ -8,2 +8,2 @@",
+      " eight",
+      "-nine",
+      "+NINE",
+    ].join("\n")
+    const turn: MessageTurn = {
+      id: "a1",
+      role: "assistant",
+      blocks: [
+        {
+          type: "tool_use",
+          tool_use_id: "t-write",
+          tool_name: "write_file",
+          input_preview: JSON.stringify({
+            file_path: "/repo/src/a.ts",
+            content: "const a = 10\nconst b = 2\nconst c = 3\n",
+            Overwrite: true,
+          }),
+        },
+        {
+          type: "tool_result",
+          tool_use_id: "t-write",
+          output_preview: overwriteDiff,
+          is_error: false,
+        },
+        {
+          type: "tool_use",
+          tool_use_id: "t-edit",
+          tool_name: "edit_file",
+          input_preview: JSON.stringify({
+            file_path: "/repo/src/b.ts",
+            old_string: "one\n⋯\nnine",
+            new_string: "ONE\n⋯\nNINE",
+          }),
+        },
+        {
+          type: "tool_result",
+          tool_use_id: "t-edit",
+          output_preview: editDiff,
+          is_error: false,
+        },
+      ],
+      timestamp: "2024-01-01T00:00:01Z",
+    }
+
+    const replyFiles = extractReplyFileChanges([turn])
+    expect(replyFiles).toEqual([
+      {
+        id: "reply-file:0:/repo/src/a.ts",
+        path: "/repo/src/a.ts",
+        additions: 2,
+        deletions: 1,
+        diff: overwriteDiff,
+      },
+      {
+        id: "reply-file:1:/repo/src/b.ts",
+        path: "/repo/src/b.ts",
+        additions: 2,
+        deletions: 2,
+        diff: editDiff,
+      },
+    ])
+
+    const grouped = extractSessionFilesGrouped([userTurn("u1", "update"), turn])
+    expect(grouped[0].files).toMatchObject([
+      {
+        path: "/repo/src/a.ts",
+        additions: 2,
+        deletions: 1,
+        diff: overwriteDiff,
+      },
+      { path: "/repo/src/b.ts", additions: 2, deletions: 2, diff: editDiff },
+    ])
+  })
 })

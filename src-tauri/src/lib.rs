@@ -910,12 +910,47 @@ mod tauri_app {
                     return Ok(());
                 }
 
+                // A fresh install has no legacy credential store to import.
+                // A staged restore can populate the main DB during init.
+                #[cfg(target_os = "macos")]
+                let had_database = effective_data_dir
+                    .join(db::database_file_name())
+                    .try_exists()
+                    .unwrap_or(true)
+                    || effective_data_dir
+                        .join(commands::backup::restore::PENDING_MARKER)
+                        .try_exists()
+                        .unwrap_or(true);
                 let app_version = env!("CARGO_PKG_VERSION");
                 let database = tauri::async_runtime::block_on(db::init_database(
                     &effective_data_dir,
                     app_version,
                 ))
                 .map_err(|e| e.to_string())?;
+                #[cfg(target_os = "macos")]
+                {
+                    use crate::keyring_store::macos::import_legacy_on_startup;
+                    // Finish the one-time copy before a background service can
+                    // read an absent value or initialize a replacement key.
+                    let import = tauri::async_runtime::block_on(import_legacy_on_startup(
+                        effective_data_dir.clone(),
+                        had_database,
+                        &database.conn,
+                    ));
+                    match import {
+                        Ok(report) if report.unreadable > 0 => tracing::warn!(
+                            "[credentials] copied {} entries; {} could not be copied from the macOS Keychain. Originals were left untouched; re-enter missing credentials in Codeg.",
+                            report.copied,
+                            report.unreadable,
+                        ),
+                        Ok(report) if report.copied > 0 => tracing::info!(
+                            "[credentials] copied {} entries from the macOS Keychain to local storage",
+                            report.copied,
+                        ),
+                        Ok(_) => {}
+                        Err(error) => tracing::error!("[credentials] local credential store unavailable: {error}"),
+                    }
+                }
                 app.manage(database);
 
                 // The `codeg-cli` startup put first on PATH (`cli_run::shim`),
@@ -1099,7 +1134,7 @@ mod tauri_app {
                     tauri::async_runtime::spawn(crate::harness::updates::run(checker));
                 }
 
-                // The SRN account: read the sign-in from the keychain, then
+                // The SRN account: read the stored sign-in, then
                 // check it online. Background, non-blocking; desktop only.
                 crate::srn::desktop::start(app.handle());
 

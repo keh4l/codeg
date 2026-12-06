@@ -12313,6 +12313,23 @@ async fn handle_permission_request(
         }
     }
 
+    // Antigravity's permission `toolCall` carries PascalCase file arguments
+    // (`Path`, `Content`, `Target`, `Replacement`, `Edits`) and may omit `name`.
+    // Rewrite them to the canonical snake_case keys so the approval card renders
+    // file path, start line, and diff like other agents.
+    if agent_type == AgentType::Antigravity {
+        if let Some(raw_input) = tool_call_value.get_mut("rawInput") {
+            if let Some(canonical) = antigravity_canonical_raw_input(
+                AgentType::Antigravity,
+                req.tool_call.fields.name.as_deref(),
+                req.tool_call.fields.title.as_deref(),
+                Some(&*raw_input),
+            ) {
+                *raw_input = canonical;
+            }
+        }
+    }
+
     // Resolve line numbers in rawInput for edit tool permission requests
     if let Some(obj) = tool_call_value.as_object_mut() {
         let key = ["rawInput", "raw_input"]
@@ -16702,6 +16719,7 @@ async fn run_conversation_loop(
                 cb_state.codex_context_readings.turn_started();
                 cb_state.codex_last_message_id = None;
                 cb_state.kiro_calls.clear();
+                cb_state.antigravity_tool_names.clear();
                 // OpenCode's per-call names and inputs live for one turn; its
                 // sub-agent launches persist, as a background child outlives
                 // the turn that launched it.
@@ -22737,11 +22755,34 @@ fn antigravity_native_tool_title(
     (title.is_empty() || title.strip_prefix("Run ") == Some(name)).then(|| name.to_string())
 }
 
+/// The native `File …` title and PascalCase `Path` together identify agy's
+/// file arguments on a frame (notably a permission request) with no `name`.
+fn antigravity_unnamed_file_tool(
+    title: Option<&str>,
+    input: Option<&serde_json::Value>,
+) -> Option<&'static str> {
+    title?.strip_prefix("File ")?;
+    let input = input?;
+    input.get("Path")?.as_str()?;
+    if input.get("Edits").is_some()
+        || input.get("Target").is_some()
+        || input.get("Replacement").is_some()
+    {
+        Some("edit_file")
+    } else if input.get("Content").is_some() {
+        Some("write_file")
+    } else {
+        Some("read_file")
+    }
+}
+
 /// A live Antigravity native tool's input in the keys its card reads, as the
 /// history parser rewrites the same arguments: an `invoke_subagent` launch in
 /// the Agent card's (`parsers::antigravity::canonical_subagent_input`), the
 /// file tools' PascalCase in the Read / Write / Edit cards'
-/// (`parsers::antigravity::canonical_file_tool_input`). `None` for any other
+/// (`parsers::antigravity::canonical_file_tool_input`). Falls back to inferring
+/// the file tool from distinctive Antigravity argument keys when `name` is
+/// absent (e.g. a sparse update or permission request). `None` for any other
 /// call, which keeps its input.
 fn antigravity_canonical_raw_input(
     agent_type: AgentType,
@@ -22756,7 +22797,79 @@ fn antigravity_canonical_raw_input(
     if agent_type != AgentType::Antigravity {
         return None;
     }
-    crate::parsers::antigravity::canonical_file_tool_input(name?.trim(), raw_input)
+    let name = name
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .or_else(|| antigravity_unnamed_file_tool(title, Some(raw_input)))?;
+    crate::parsers::antigravity::canonical_file_tool_input(name, raw_input)
+}
+
+/// Some completion and replay frames omit `name`. Remember only native file
+/// calls, without interfering with the names/metadata of other tools.
+fn track_antigravity_file_tool(
+    names: &mut HashMap<String, String>,
+    id: &str,
+    name: Option<&str>,
+    title: Option<&str>,
+    raw_input: Option<&serde_json::Value>,
+    terminal: bool,
+) -> Option<String> {
+    let tracked = name
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .or_else(|| names.get(id).map(String::as_str))
+        .or_else(|| antigravity_unnamed_file_tool(title, raw_input))
+        .filter(|name| crate::parsers::antigravity::file_tool_kind(name).is_some())
+        .map(str::to_owned);
+    if terminal {
+        names.remove(id);
+    } else if let Some(ref name) = tracked {
+        names.insert(id.to_owned(), name.clone());
+    }
+    tracked
+}
+
+/// Prefer the actual result over agy's `{}` placeholder. Edits/overwrites
+/// provide ACP `Diff` blocks; new files already have a Write input body.
+fn antigravity_live_file_output(
+    kind: crate::parsers::antigravity::FileTool,
+    content_blocks: &[ToolCallContent],
+    content: Option<&str>,
+    raw_output: &Option<serde_json::Value>,
+    complete: bool,
+) -> Option<String> {
+    use crate::parsers::antigravity::{diff_live_edit, strip_numbered_read, FileTool};
+    if kind.is_mutation() && complete {
+        // agy's file tools operate on one path per call.
+        for block in content_blocks {
+            if let ToolCallContent::Diff(diff) = block {
+                if let Some(old) = diff.old_text.as_deref() {
+                    if let Some(patch) =
+                        diff_live_edit(&diff.path.to_string_lossy(), old, &diff.new_text)
+                    {
+                        return Some(patch);
+                    }
+                }
+            }
+        }
+    }
+    let raw = raw_output
+        .as_ref()
+        .filter(|value| !value.as_object().is_some_and(serde_json::Map::is_empty));
+    if kind == FileTool::Read {
+        if let Some(json) = raw
+            .and_then(serde_json::Value::as_str)
+            .and_then(strip_numbered_read)
+            .or_else(|| content.and_then(strip_numbered_read))
+        {
+            return Some(json);
+        }
+    }
+    match raw {
+        Some(serde_json::Value::String(text)) => Some(structurize_live_output(text)),
+        Some(value) if !value.is_null() => Some(value.to_string()),
+        _ => None,
+    }
 }
 
 /// The sub-agent conversation a live Antigravity tool call ran in.
@@ -23249,6 +23362,10 @@ struct CodeBuddyLiveState {
     /// ([`antigravity_launch_ack`]): a repeated completion frame must not
     /// write it back over the settled output the watcher gave the card since.
     antigravity_acked_launches: HashSet<String>,
+    /// Antigravity: tool_call_id → tool name from the opening frame, so a later
+    /// `tool_call_update` that omits `name` still canonicalizes its file input
+    /// and structurizes its read/diff output. Dropped at a terminal status.
+    antigravity_tool_names: HashMap<String, String>,
 }
 
 /// What [`kiro_live_tool`] remembers about one live Kiro tool call.
@@ -28677,6 +28794,26 @@ async fn emit_conversation_update(
             // input in the Agent card's keys, the result as the history parser
             // shows it, and a sub-agent's call linked to its launch. No-op for
             // every other agent.
+            use agent_client_protocol::schema::v1::ToolCallStatus;
+            let status = Some(tc.status);
+            let antigravity_file_name = if agent_type == AgentType::Antigravity {
+                track_antigravity_file_tool(
+                    &mut cb_state.antigravity_tool_names,
+                    &tool_call_id,
+                    tc.name.as_deref(),
+                    Some(tc.title.as_str()),
+                    tc.raw_input.as_ref(),
+                    matches!(
+                        status,
+                        Some(ToolCallStatus::Completed | ToolCallStatus::Failed)
+                    ),
+                )
+            } else {
+                None
+            };
+            let antigravity_file_kind = antigravity_file_name
+                .as_deref()
+                .and_then(crate::parsers::antigravity::file_tool_kind);
             let antigravity_stamps = if agent_type == AgentType::Antigravity {
                 let native = antigravity_native_tool_title(
                     agent_type,
@@ -28685,7 +28822,7 @@ async fn emit_conversation_update(
                 );
                 if let Some(input) = antigravity_canonical_raw_input(
                     agent_type,
-                    tc.name.as_deref(),
+                    tc.name.as_deref().or(antigravity_file_name.as_deref()),
                     Some(tc.title.as_str()),
                     tc.raw_input.as_ref(),
                 ) {
@@ -28926,11 +29063,16 @@ async fn emit_conversation_update(
                 None
             };
             // Kiro's `write` ships the edit as a `Diff` too (a create's with
-            // old == new); the canonical input already carries it.
+            // old == new); the canonical input already carries it. Antigravity's
+            // `Diff` blocks become a compact numbered unified diff on
+            // `raw_output` (or are omitted on create) instead of a hunkless
+            // full-file dump in `content`.
             let content =
                 serialize_tool_call_content(
                     content_blocks,
-                    synthesized_edit.is_none() && kiro_tool.is_none(),
+                    synthesized_edit.is_none()
+                        && kiro_tool.is_none()
+                        && !antigravity_file_kind.is_some_and(|kind| kind.is_mutation()),
                 )
                     .map(|c| codebuddy_live_tool_text(agent_type, c))
                     // pi announces a command with an empty result, which pi-acp
@@ -28972,6 +29114,14 @@ async fn emit_conversation_update(
                 )
             } else if matches!(agent_type, AgentType::Kiro) {
                 kiro_live_tool_output(&tc.raw_output, kiro_tool.as_ref())
+            } else if let Some(kind) = antigravity_file_kind {
+                antigravity_live_file_output(
+                    kind,
+                    content_blocks,
+                    content.as_deref(),
+                    &tc.raw_output,
+                    status == Some(ToolCallStatus::Completed),
+                )
             } else if let Some(answers) =
                 qoder_ask_live_output(qoder_ask.as_ref(), None, &tc.raw_output, content.as_deref())
             {
@@ -29186,6 +29336,26 @@ async fn emit_conversation_update(
             // Symmetric with the `ToolCall` arm — and the arm a launch's child
             // link arrives on: the launch's completion is the first frame its
             // result can be on disk for.
+            use agent_client_protocol::schema::v1::ToolCallStatus;
+            let status = tcu.fields.status;
+            let antigravity_file_name = if agent_type == AgentType::Antigravity {
+                track_antigravity_file_tool(
+                    &mut cb_state.antigravity_tool_names,
+                    &tool_call_id,
+                    tcu.fields.name.as_deref(),
+                    tcu.fields.title.as_deref(),
+                    tcu.fields.raw_input.as_ref(),
+                    matches!(
+                        status,
+                        Some(ToolCallStatus::Completed | ToolCallStatus::Failed)
+                    ),
+                )
+            } else {
+                None
+            };
+            let antigravity_file_kind = antigravity_file_name
+                .as_deref()
+                .and_then(crate::parsers::antigravity::file_tool_kind);
             let antigravity_stamps = if agent_type == AgentType::Antigravity {
                 let native = antigravity_native_tool_title(
                     agent_type,
@@ -29194,7 +29364,10 @@ async fn emit_conversation_update(
                 );
                 if let Some(input) = antigravity_canonical_raw_input(
                     agent_type,
-                    tcu.fields.name.as_deref(),
+                    tcu.fields
+                        .name
+                        .as_deref()
+                        .or(antigravity_file_name.as_deref()),
                     tcu.fields.title.as_deref(),
                     tcu.fields.raw_input.as_ref(),
                 ) {
@@ -29514,7 +29687,12 @@ async fn emit_conversation_update(
             };
             let content = content_blocks
                 .and_then(|c| {
-                    serialize_tool_call_content(c, synthesized_edit.is_none() && kiro_tool.is_none())
+                    serialize_tool_call_content(
+                        c,
+                        synthesized_edit.is_none()
+                            && kiro_tool.is_none()
+                            && !antigravity_file_kind.is_some_and(|kind| kind.is_mutation()),
+                    )
                 })
                 .map(|c| codebuddy_live_tool_text(agent_type, c))
                 // Symmetric with the ToolCall arm — and the arm that matters:
@@ -29600,6 +29778,14 @@ async fn emit_conversation_update(
             } else if matches!(agent_type, AgentType::Kiro) {
                 // Kiro delivers every result on the completion update.
                 kiro_live_tool_output(&tcu.fields.raw_output, kiro_tool.as_ref())
+            } else if let Some(kind) = antigravity_file_kind {
+                antigravity_live_file_output(
+                    kind,
+                    content_blocks.unwrap_or_default(),
+                    content.as_deref(),
+                    &tcu.fields.raw_output,
+                    status == Some(ToolCallStatus::Completed),
+                )
             } else if let Some(text) = cursor_image_answer {
                 // keh4l build: Cursor sends `{"success":true}` for the result.
                 Some(text)
@@ -44882,6 +45068,233 @@ mod tests {
             ),
             None,
             "a 36-character prefix that is not a UUID"
+        );
+    }
+
+    #[tokio::test]
+    async fn antigravity_live_file_tools_emit_structured_reads_and_numbered_diffs() {
+        let state = Arc::new(RwLock::new(SessionState::new(
+            "conn-agy-files".to_string(),
+            AgentType::Antigravity,
+            None,
+            "win".to_string(),
+            None,
+        )));
+        let mut cache = ToolCallOutputCache::default();
+        let mut cb = CodeBuddyLiveState::default();
+
+        let frames = [
+            // Ranged read_file: rawOutput is `Showing lines 2-4 of 5\n2: ...`
+            serde_json::json!({
+                "sessionUpdate": "tool_call",
+                "toolCallId": "call_read_range",
+                "name": "read_file",
+                "status": "in_progress",
+                "kind": "read",
+                "title": "File sample.ts",
+                "rawInput": {"Path": "/w/sample.ts", "StartLine": 2, "EndLine": 4},
+                "locations": [{"path": "/w/sample.ts"}]
+            }),
+            serde_json::json!({
+                "sessionUpdate": "tool_call_update",
+                "toolCallId": "call_read_range",
+                "status": "completed",
+                "kind": "read",
+                "title": "File sample.ts",
+                "rawInput": {"Path": "/w/sample.ts", "StartLine": 2, "EndLine": 4},
+                "rawOutput": "Showing lines 2-4 of 5\n2: const b = 2\n3: const c = 3\n4: const d = 4",
+                "content": [{"type": "content", "content": {"type": "text", "text": "Showing lines 2-4 of 5\n2: const b = 2\n3: const c = 3\n4: const d = 4"}}]
+            }),
+            // Fresh write_file create: rawOutput is `{}` and content has Diff without oldText
+            serde_json::json!({
+                "sessionUpdate": "tool_call",
+                "toolCallId": "call_write_create",
+                "name": "write_file",
+                "status": "in_progress",
+                "kind": "edit",
+                "title": "File created.ts",
+                "rawInput": {"Path": "/w/created.ts", "Content": "export const x = 1\nexport const y = 2\n"}
+            }),
+            serde_json::json!({
+                "sessionUpdate": "tool_call_update",
+                "toolCallId": "call_write_create",
+                "name": "write_file",
+                "status": "completed",
+                "kind": "edit",
+                "title": "File created.ts",
+                "rawInput": {"Path": "/w/created.ts", "Content": "export const x = 1\nexport const y = 2\n"},
+                "rawOutput": {},
+                "content": [{"type": "diff", "path": "/w/created.ts", "newText": "export const x = 1\nexport const y = 2\n"}]
+            }),
+            // Overwrite write_file: content Diff carries oldText -> emits real unified diff
+            serde_json::json!({
+                "sessionUpdate": "tool_call",
+                "toolCallId": "call_write_overwrite",
+                "name": "write_file",
+                "status": "in_progress",
+                "kind": "edit",
+                "title": "File created.ts",
+                "rawInput": {"Path": "/w/created.ts", "Content": "export const x = 10\nexport const y = 2\nexport const z = 3\n", "Overwrite": true}
+            }),
+            serde_json::json!({
+                "sessionUpdate": "tool_call_update",
+                "toolCallId": "call_write_overwrite",
+                "status": "completed",
+                "kind": "edit",
+                "title": "File created.ts",
+                "rawInput": {"Path": "/w/created.ts", "Content": "export const x = 10\nexport const y = 2\nexport const z = 3\n", "Overwrite": true},
+                "rawOutput": {},
+                "content": [{"type": "diff", "path": "/w/created.ts", "oldText": "export const x = 1\nexport const y = 2\n", "newText": "export const x = 10\nexport const y = 2\nexport const z = 3\n"}]
+            }),
+            // Multi-hunk edit_file: name omitted on completion update -> still canonicalized + real multi-hunk diff
+            serde_json::json!({
+                "sessionUpdate": "tool_call",
+                "toolCallId": "call_edit_multi",
+                "name": "edit_file",
+                "status": "in_progress",
+                "kind": "edit",
+                "title": "File sample.ts",
+                "rawInput": {"Path": "/w/sample.ts", "Edits": [{"Target": "const a = 1", "Replacement": "const a = 10"}, {"Target": "const e = 5", "Replacement": "const e = 50"}]}
+            }),
+            serde_json::json!({
+                "sessionUpdate": "tool_call_update",
+                "toolCallId": "call_edit_multi",
+                "status": "completed",
+                "kind": "edit",
+                "title": "File sample.ts",
+                "rawInput": {"Path": "/w/sample.ts", "Edits": [{"Target": "const a = 1", "Replacement": "const a = 10"}, {"Target": "const e = 5", "Replacement": "const e = 50"}]},
+                "rawOutput": {},
+                "content": [{"type": "diff", "path": "/w/sample.ts", "oldText": "const a = 1\nconst b = 2\nconst c = 3\nconst d = 4\nconst e = 5\n", "newText": "const a = 10\nconst b = 2\nconst c = 3\nconst d = 4\nconst e = 50\n"}]
+            }),
+            // agy's session/load replays an already completed tool_call.
+            serde_json::json!({
+                "sessionUpdate": "tool_call",
+                "toolCallId": "call_write_append_replay",
+                "name": "write_file",
+                "status": "completed",
+                "kind": "edit",
+                "title": "File created.ts",
+                "rawInput": {"Path": "/w/created.ts", "Content": "three\n", "Append": true},
+                "rawOutput": {},
+                "content": [{"type": "diff", "path": "/w/created.ts", "oldText": "one\ntwo\n", "newText": "one\ntwo\nthree\n"}]
+            }),
+        ];
+
+        for frame in frames {
+            let update: SessionUpdate =
+                serde_json::from_value(frame).expect("agy 1.5.25 wire shape");
+            emit_conversation_update(
+                &state,
+                &EventEmitter::Noop,
+                AgentType::Antigravity,
+                update,
+                Some("/w"),
+                &mut cache,
+                &mut cb,
+            )
+            .await;
+        }
+
+        let events: Vec<AcpEvent> = state
+            .read()
+            .await
+            .recent_events_after(0)
+            .map(|events| events.iter().map(|e| e.payload.clone()).collect())
+            .unwrap_or_default();
+
+        let completion_of = |id: &str| {
+            events
+                .iter()
+                .find_map(|e| match e {
+                    AcpEvent::ToolCallUpdate {
+                        tool_call_id,
+                        content,
+                        raw_input,
+                        raw_output,
+                        ..
+                    } if tool_call_id == id => {
+                        Some((content.clone(), raw_input.clone(), raw_output.clone()))
+                    }
+                    _ => None,
+                })
+                .expect("completion update")
+        };
+
+        // read_file completion: structured `{start_line, content}`, no header or double line numbers.
+        let (_, read_in, read_out) = completion_of("call_read_range");
+        let read_in: serde_json::Value = serde_json::from_str(read_in.as_deref().unwrap()).unwrap();
+        assert_eq!(read_in["file_path"], "/w/sample.ts");
+        assert_eq!(read_in["offset"], 2);
+        assert_eq!(read_in["limit"], 3);
+        let read_out: serde_json::Value =
+            serde_json::from_str(read_out.as_deref().unwrap()).unwrap();
+        assert_eq!(
+            read_out,
+            serde_json::json!({
+                "start_line": 2,
+                "content": "const b = 2\nconst c = 3\nconst d = 4",
+            })
+        );
+
+        // write_file create: empty `{}` rawOutput and redundant hunkless Diff content both suppressed.
+        let (create_content, create_in, create_out) = completion_of("call_write_create");
+        assert_eq!(create_content, None);
+        assert_eq!(create_out, None);
+        let create_in: serde_json::Value =
+            serde_json::from_str(create_in.as_deref().unwrap()).unwrap();
+        assert_eq!(create_in["file_path"], "/w/created.ts");
+
+        // write_file overwrite: hunkless Diff content suppressed, real unified diff in raw_output.
+        let (ow_content, _, ow_out) = completion_of("call_write_overwrite");
+        assert_eq!(ow_content, None);
+        let ow_diff = ow_out.expect("overwrite unified diff");
+        assert!(
+            ow_diff.contains("--- a//w/created.ts\n+++ b//w/created.ts"),
+            "{ow_diff}"
+        );
+        assert!(ow_diff.contains("@@ -1,2 +1,3 @@\n-export const x = 1\n+export const x = 10\n export const y = 2\n+export const z = 3"), "{ow_diff}");
+
+        // edit_file multi-hunk (even with name omitted on update): real numbered unified diff in raw_output.
+        let (edit_content, edit_in, edit_out) = completion_of("call_edit_multi");
+        assert_eq!(edit_content, None);
+        let edit_in: serde_json::Value = serde_json::from_str(edit_in.as_deref().unwrap()).unwrap();
+        assert_eq!(edit_in["file_path"], "/w/sample.ts");
+        let edit_diff = edit_out.expect("edit unified diff");
+        assert!(edit_diff.contains("@@ -1,5 +1,5 @@"), "{edit_diff}");
+        assert!(
+            edit_diff.contains("-const a = 1\n+const a = 10"),
+            "{edit_diff}"
+        );
+        assert!(
+            edit_diff.contains("-const e = 5\n+const e = 50"),
+            "{edit_diff}"
+        );
+
+        assert!(events.iter().any(|event| matches!(
+            event,
+            AcpEvent::ToolCall { tool_call_id, raw_output: Some(output), .. }
+                if tool_call_id == "call_write_append_replay"
+                && output.ends_with("@@ -1,2 +1,3 @@\n one\n two\n+three")
+        )));
+
+        // Permission-request fallback canonicalizes PascalCase file args even without `name`.
+        let perm_input = serde_json::json!({
+            "Path": "/w/sample.ts",
+            "Target": "const c = 3",
+            "Replacement": "const c = 30"
+        });
+        assert_eq!(
+            antigravity_canonical_raw_input(
+                AgentType::Antigravity,
+                None,
+                Some("File sample.ts"),
+                Some(&perm_input),
+            ),
+            Some(serde_json::json!({
+                "file_path": "/w/sample.ts",
+                "old_string": "const c = 3",
+                "new_string": "const c = 30"
+            }))
         );
     }
 

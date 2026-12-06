@@ -16,7 +16,8 @@
 //! remembered to exclude it. Deliberately out of the table: `logs/`
 //! (diagnostics), `cache/` (refetchable), `npm-global/` (machine-bound
 //! toolchain), `agents/` (no reader/writer in the current code) and the
-//! `.codeg-*` scaffolding dirs.
+//! `.codeg-*` scaffolding dirs. The macOS `local-credentials` vault (and
+//! `local-credentials-dev`) is private to the installation and not managed.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

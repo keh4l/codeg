@@ -1,0 +1,25 @@
+{
+  "source": "agy 1.5.25, scripted local workspace. Only tool calls and result text/FileEdit are kept; paths were shortened to /w. FileEdit.diff is verbatim.",
+  "steps": [
+    {
+      "tool_call_id": "call_read_range",
+      "step_payload_base64": "IAMqUSJPCg9jYWxsX3JlYWRfcmFuZ2USCXJlYWRfZmlsZRoxeyJFbmRMaW5lIjo0LCJQYXRoIjoiL3cvc2FtcGxlLnRzIiwiU3RhcnRMaW5lIjoyfeIIRxJFCkNTaG93aW5nIGxpbmVzIDItNCBvZiA1CjI6IGNvbnN0IGIgPSAyCjM6IGNvbnN0IGMgPSAzCjQ6IGNvbnN0IGQgPSA0"
+    },
+    {
+      "tool_call_id": "call_write_create",
+      "step_payload_base64": "IAMqcCJuChFjYWxsX3dyaXRlX2NyZWF0ZRIKd3JpdGVfZmlsZRpNeyJDb250ZW50IjoiZXhwb3J0IGNvbnN0IHggPSAxXG5leHBvcnQgY29uc3QgeSA9IDJcbiIsIlBhdGgiOiIvdy9jcmVhdGVkLnRzIn3iCJMBEpABCg1DcmVhdGVkIGZpbGUuMn8KMnR5cGUuZ29vZ2xlYXBpcy5jb20vZXhhLmNvcnRleC5jb3JlLnRvb2xzLkZpbGVFZGl0EkkIARINL3cvY3JlYXRlZC50cxo2GjQaFgoSZXhwb3J0IGNvbnN0IHggPSAxEAEaFgoSZXhwb3J0IGNvbnN0IHkgPSAyEAEaAhAB"
+    },
+    {
+      "tool_call_id": "call_write_overwrite",
+      "step_payload_base64": "IAMqmgEilwEKFGNhbGxfd3JpdGVfb3ZlcndyaXRlEgp3cml0ZV9maWxlGnN7IkNvbnRlbnQiOiJleHBvcnQgY29uc3QgeCA9IDEwXG5leHBvcnQgY29uc3QgeSA9IDJcbmV4cG9ydCBjb25zdCB6ID0gM1xuIiwiT3ZlcndyaXRlIjp0cnVlLCJQYXRoIjoiL3cvY3JlYXRlZC50cyJ94gjHARLEAQoNQ3JlYXRlZCBmaWxlLjKyAQoydHlwZS5nb29nbGVhcGlzLmNvbS9leGEuY29ydGV4LmNvcmUudG9vbHMuRmlsZUVkaXQSfAgCEg0vdy9jcmVhdGVkLnRzGmkQAxplGhYKEmV4cG9ydCBjb25zdCB4ID0gMRACGhcKE2V4cG9ydCBjb25zdCB4ID0gMTAQARoWChJleHBvcnQgY29uc3QgeSA9IDIQAxoWChJleHBvcnQgY29uc3QgeiA9IDMQARoCEAM="
+    },
+    {
+      "tool_call_id": "call_write_append",
+      "step_payload_base64": "IAMqaiJoChFjYWxsX3dyaXRlX2FwcGVuZBIKd3JpdGVfZmlsZRpHeyJBcHBlbmQiOnRydWUsIkNvbnRlbnQiOiJleHBvcnQgY29uc3QgdyA9IDRcbiIsIlBhdGgiOiIvdy9jcmVhdGVkLnRzIn3iCMcBEsQBCg1DcmVhdGVkIGZpbGUuMrIBCjJ0eXBlLmdvb2dsZWFwaXMuY29tL2V4YS5jb3J0ZXguY29yZS50b29scy5GaWxlRWRpdBJ8CAISDS93L2NyZWF0ZWQudHMaaRAEGmUaFwoTZXhwb3J0IGNvbnN0IHggPSAxMBADGhYKEmV4cG9ydCBjb25zdCB5ID0gMhADGhYKEmV4cG9ydCBjb25zdCB6ID0gMxADGhYKEmV4cG9ydCBjb25zdCB3ID0gNBABGgIQAw=="
+    },
+    {
+      "tool_call_id": "call_edit_multi",
+      "step_payload_base64": "IAMqrwEirAEKD2NhbGxfZWRpdF9tdWx0aRIJZWRpdF9maWxlGo0BeyJFZGl0cyI6W3siUmVwbGFjZW1lbnQiOiJjb25zdCBhID0gMTAiLCJUYXJnZXQiOiJjb25zdCBhID0gMSJ9LHsiUmVwbGFjZW1lbnQiOiJjb25zdCBlID0gNTAiLCJUYXJnZXQiOiJjb25zdCBlID0gNSJ9XSwiUGF0aCI6Ii93L3NhbXBsZS50cyJ94giTAhKQAgo/QXBwbGllZCAyIGVkaXRzICgyIHJlcGxhY2VtZW50cykgaW4gL3cvc2FtcGxlLnRzICgrMi8tMiBsaW5lcykuMswBCjJ0eXBlLmdvb2dsZWFwaXMuY29tL2V4YS5jb3J0ZXguY29yZS50b29scy5GaWxlRWRpdBKVAQgDEgwvdy9zYW1wbGUudHMaggEQBhp+Gg8KC2NvbnN0IGEgPSAxEAIaEAoMY29uc3QgYSA9IDEwEAEaDwoLY29uc3QgYiA9IDIQAxoQCgxjb25zdCBjID0gMzAQAxoPCgtjb25zdCBkID0gNBADGg8KC2NvbnN0IGUgPSA1EAIaEAoMY29uc3QgZSA9IDUwEAEaAhAD"
+    }
+  ]
+}
