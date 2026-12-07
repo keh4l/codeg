@@ -918,7 +918,7 @@ mod tauri_app {
                     .try_exists()
                     .unwrap_or(true)
                     || effective_data_dir
-                        .join(commands::backup::restore::PENDING_MARKER)
+                        .join(crate::commands::backup::restore::PENDING_MARKER)
                         .try_exists()
                         .unwrap_or(true);
                 let app_version = env!("CARGO_PKG_VERSION");
