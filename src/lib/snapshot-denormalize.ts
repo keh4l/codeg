@@ -166,9 +166,14 @@ export function denormalizeSnapshot(wire: LiveSessionSnapshot): SnapshotPatch {
           ...(wire.remote_control.at_startup ? { at_startup: true } : {}),
         }
       : null,
-    liveMessage: wire.live_message
-      ? denormalizeLiveMessage(wire.live_message, toolMap)
-      : null,
+    // Out-of-turn output (`connected`) and Claude's transcript-rendered
+    // autonomous turns must not hide persisted steps behind wire content.
+    liveMessage:
+      wire.live_message &&
+      wire.status !== "connected" &&
+      !wire.agent_turn_from_transcript
+        ? denormalizeLiveMessage(wire.live_message, toolMap)
+        : null,
     agentTurnFromTranscript: wire.agent_turn_from_transcript ?? false,
     pendingPermission: wire.pending_permission
       ? {

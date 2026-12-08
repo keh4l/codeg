@@ -76,7 +76,7 @@ describe("CollaborationSettings", () => {
 
     expect(screen.getByLabelText("Enable delegation")).toBeInTheDocument()
     // keh4l build: no live-feedback switch.
-    expect(screen.queryByLabelText("Live Feedback")).toBeNull()
+    expect(screen.queryByRole("switch", { name: /live feedback/i })).toBeNull()
     expect(screen.getByLabelText("Ask user question")).toBeInTheDocument()
     expect(screen.getByLabelText("Get session info")).toBeInTheDocument()
     expect(screen.getByLabelText("Create automations")).toBeInTheDocument()

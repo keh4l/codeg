@@ -135,14 +135,12 @@ describe("StatusBarMcp", () => {
     ).toBeInTheDocument()
   })
 
-  /** Every group gets a row, switched off ones included — the list is now a
-   * control surface, so hiding the off ones would hide the way to turn them on. */
-  it("lists every tool group with its current switch position", async () => {
+  it("shows available tool switches but hides a legacy polling-feedback group", async () => {
     await mount()
     await openPopover()
 
     expect(toolSwitch("Delegation")).toBeChecked()
-    expect(toolSwitch("Live Feedback")).toBeChecked()
+    expect(screen.queryByRole("switch", { name: /live feedback/i })).toBeNull()
     expect(toolSwitch("Ask user question")).not.toBeChecked()
     expect(toolSwitch("Get session info")).not.toBeChecked()
   })

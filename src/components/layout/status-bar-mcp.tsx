@@ -175,6 +175,9 @@ export function StatusBarMcp() {
   // Only the socket is repairable from here; a missing binary needs a
   // reinstall and switched-off groups are the switches below.
   const canStart = state === "stopped" && !!status?.can_start
+  // Older servers can still advertise the polling-feedback group.
+  const visibleToolGroups =
+    status?.tool_groups.filter((group) => group.key !== "feedback") ?? []
 
   // The two paths are the evidence behind the headline, and the thing people
   // copy out of here. They hang off the state badge — which is the socket
@@ -265,11 +268,11 @@ export function StatusBarMcp() {
           </div>
         )}
 
-        {status && !loadError && (
+        {!loadError && visibleToolGroups.length > 0 && (
           // One bordered, divided block rather than six floating rows: the
           // switches are a single control surface and read as one.
           <div className="divide-y overflow-hidden rounded-lg border">
-            {status.tool_groups.map((group) => {
+            {visibleToolGroups.map((group) => {
               const meta = AGENT_TOOL_GROUPS[group.key]
               const label = meta ? tools(meta.label) : group.key
               const Icon = meta?.icon ?? Plug
@@ -286,7 +289,7 @@ export function StatusBarMcp() {
               const available =
                 !parent ||
                 (pending[parent] ??
-                  status.tool_groups.find((g) => g.key === parent)?.enabled ??
+                  visibleToolGroups.find((g) => g.key === parent)?.enabled ??
                   false)
               const checked = available && (pending[group.key] ?? group.enabled)
               return (

@@ -51,7 +51,7 @@ pub async fn acp_get_session_flags(
     Ok(Json(Some(SessionFlags {
         goal_actions: s.goal_actions.clone(),
         feedback_tool_available: s.feedback_tool_available,
-        native_steering_available: s.native_steering_available,
+        native_steering_available: s.native_steering.is_some(),
         feedback: s.feedback.clone(),
     })))
 }

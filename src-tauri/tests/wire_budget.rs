@@ -26,7 +26,7 @@ use codeg_lib::acp::types::{AcpEvent, PlanEntryInfo};
 use codeg_lib::app_state::AppState;
 use codeg_lib::db::test_helpers::fresh_in_memory_db;
 use codeg_lib::models::agent::AgentType;
-use codeg_lib::web::event_bridge::emit_with_state;
+use codeg_lib::acp::emit::emit_with_state;
 use codeg_lib::web::router::build_router;
 use codeg_lib::web::shutdown::ShutdownSignal;
 use serde_json::{json, Value};
@@ -558,10 +558,10 @@ async fn cold_attach_snapshot_with_big_tool_output() {
 }
 
 /// The same snapshot for a `wire: 2` client (fork, 2.7): 497 KB of JSON,
-/// 15 KB in zlib (measured + 10%; the fixture's outputs repeat, so zlib does
-/// better here than on a real turn).
+/// ~30 KB in zlib-rs (enabled workspace-wide via `zip 9` -> `flate2/zlib-rs`;
+/// measured + 10%).
 const SLIM_SNAPSHOT_JSON_BUDGET: u64 = 547_000;
-const SLIM_SNAPSHOT_BUDGET: u64 = 17_000;
+const SLIM_SNAPSHOT_BUDGET: u64 = 33_000;
 
 // ─────────────────────────────────────────────────────────────────────────────
 /// v2 cold attach of the snapshot above (2.14 MB of JSON): 285 KB in zlib.
@@ -1003,13 +1003,13 @@ async fn opening_a_conversation_with_long_tool_output() {
     ]);
 }
 
-/// 12 rounds of 200 KB logs with long tool bodies shortened: 391 KB → 9.7 KB
-/// gzipped (measured + 10%).
-const LONG_OUTPUT_GZIP_BUDGET: u64 = 10_700;
+/// 12 rounds of 200 KB logs with long tool bodies shortened: 391 KB → 13.1 KB
+/// gzipped under `flate2/zlib-rs` (measured + 10%).
+const LONG_OUTPUT_GZIP_BUDGET: u64 = 14_500;
 
-/// With images as references the 120-turn window is 7.5 KB gzipped and its
-/// longest string 4 KB (measured + 10%).
-const REFS_GZIP_BUDGET: u64 = 8_300;
+/// With images as references the 120-turn window is 8.2 KB gzipped under
+/// `flate2/zlib-rs` and its longest string 4 KB (measured + 10%).
+const REFS_GZIP_BUDGET: u64 = 9_100;
 /// The same window cut to the 8-round budget a remote client asks for.
 const BUDGETED_GZIP_BUDGET: u64 = 2_900;
 const REFS_LONGEST_BUDGET: u64 = 4_400;

@@ -41,11 +41,6 @@ const browserToolsHandler = () =>
 const computerToolsHandler = () =>
   handlers.get("computer-tools-settings://changed")
 
-// Avoid mutating the shared module cache across tests.
-vi.mock("@/hooks/use-feedback-enabled", () => ({
-  primeFeedbackEnabled: vi.fn(),
-}))
-
 import { AgentToolsSettingsSection } from "./agent-tools-settings"
 import enMessages from "@/i18n/messages/en.json"
 import {
@@ -60,7 +55,6 @@ import {
   setQuestionSettings,
   setSessionInfoSettings,
 } from "@/lib/api"
-import { primeFeedbackEnabled } from "@/hooks/use-feedback-enabled"
 import {
   getComputerToolsSettings,
   setComputerToolsEnabled,
@@ -76,7 +70,6 @@ const mockGetBrowser = vi.mocked(getBrowserToolsSettings)
 const mockSetBrowser = vi.mocked(setBrowserToolsSettings)
 const mockGetChat = vi.mocked(getChatAuthoringSettings)
 const mockSetChat = vi.mocked(setChatAuthoringSettings)
-const mockPrime = vi.mocked(primeFeedbackEnabled)
 const mockGetComputer = vi.mocked(getComputerToolsSettings)
 const mockSetComputer = vi.mocked(setComputerToolsEnabled)
 
@@ -116,7 +109,6 @@ function loaded() {
 /** Every endpoint resolves; each `set*` echoes what it was handed. */
 function primeBackend(
   overrides: {
-    feedback?: boolean
     question?: boolean
     sessionInfo?: boolean
     browserTools?: boolean
@@ -127,7 +119,6 @@ function primeBackend(
   } = {}
 ) {
   const {
-    feedback = false,
     question = true,
     sessionInfo = true,
     browserTools = false,
@@ -136,7 +127,7 @@ function primeBackend(
     automations = false,
     workTasks = false,
   } = overrides
-  mockGetFeedback.mockResolvedValue({ enabled: feedback })
+  mockGetFeedback.mockResolvedValue({ enabled: true })
   mockGetQuestion.mockResolvedValue({ enabled: question })
   mockGetSessionInfo.mockResolvedValue({ enabled: sessionInfo })
   mockGetBrowser.mockResolvedValue({
@@ -147,7 +138,6 @@ function primeBackend(
     automations_enabled: automations,
     work_tasks_enabled: workTasks,
   })
-  mockSetFeedback.mockImplementation(async (next) => next)
   mockSetQuestion.mockImplementation(async (next) => next)
   mockSetSessionInfo.mockImplementation(async (next) => next)
   mockSetBrowser.mockImplementation(async (next) => next)
@@ -186,13 +176,14 @@ beforeEach(() => {
 
 describe("AgentToolsSettingsSection", () => {
   it("shows one switch per tool, each reflecting its own endpoint", async () => {
-    primeBackend({ feedback: true, sessionInfo: false, workTasks: true })
+    primeBackend({ sessionInfo: false, workTasks: true })
 
     renderWithIntl()
     await loaded()
 
-    // keh4l build: a stored feedback flag shows nowhere.
-    expect(screen.queryByLabelText("Live Feedback")).toBeNull()
+    // keh4l build: even an enabled legacy flag does not appear or get read.
+    expect(screen.queryByRole("switch", { name: /live feedback/i })).toBeNull()
+    expect(mockGetFeedback).not.toHaveBeenCalled()
     expect(screen.getByLabelText(LABELS.question)).toHaveAttribute(
       "data-state",
       "checked"
@@ -223,9 +214,8 @@ describe("AgentToolsSettingsSection", () => {
     await waitFor(() => {
       expect(mockSetQuestion).toHaveBeenCalledWith({ enabled: false })
     })
-    // The other three endpoints hold values this panel never touched; writing
-    // them back would republish state the user didn't ask to change.
-    expect(mockSetFeedback).not.toHaveBeenCalled()
+    // Writing other groups back would republish state the user didn't ask
+    // to change.
     expect(mockSetSessionInfo).not.toHaveBeenCalled()
     expect(mockSetChat).not.toHaveBeenCalled()
   })
@@ -328,7 +318,6 @@ describe("AgentToolsSettingsSection", () => {
     })
     // keh4l build: there is no feedback switch to write.
     expect(mockSetFeedback).not.toHaveBeenCalled()
-    expect(mockPrime).not.toHaveBeenCalled()
   })
 
   /** The status-bar codeg-mcp popover writes these same two flags one key at a

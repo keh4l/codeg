@@ -2,8 +2,8 @@
 
 /**
  * The extra tools codeg hands an agent inside a conversation, as one panel:
- * live feedback, ask-user-question, get-session-info, the built-in browser
- * (and, inside it, running code), and the two create-from-chat writers. All of
+ * ask-user-question, get-session-info, browser and computer use, the two
+ * create-from-chat writers, and image generation. All of
  * them are injected by `codeg-mcp` when an agent starts, so what the user is
  * really deciding here is one thing — how much of the app an agent may reach
  * from a conversation.
@@ -18,9 +18,7 @@
  * with the status-bar codeg-mcp popover — the two lists are the same switches
  * and had drifted into calling three of them by different names.
  *
- * Persistence stays split the way the backend has it — `feedback.enabled`,
- * `question.enabled`, `session_info.enabled`, `browser_tools.*`,
- * `computer_tools.enabled` and `chat_authoring.*` remain six endpoints. Save
+ * Persistence stays split across the backend tool groups. Save
  * writes only the groups whose value actually moved, so a
  * failing endpoint can't roll back its neighbours, and a group whose *load*
  * failed (its switch is showing a default, not what is stored) is left alone
@@ -59,12 +57,10 @@ import {
 import {
   getBrowserToolsSettings,
   getChatAuthoringSettings,
-  getFeedbackSettings,
   getQuestionSettings,
   getSessionInfoSettings,
   setBrowserToolsSettings,
   setChatAuthoringSettings,
-  setFeedbackSettings,
   setCodegMcpToolGroup,
   setQuestionSettings,
   setSessionInfoSettings,
@@ -72,7 +68,6 @@ import {
   type ChatAuthoringSettings,
 } from "@/lib/api"
 import { toErrorMessage } from "@/lib/app-error"
-import { primeFeedbackEnabled } from "@/hooks/use-feedback-enabled"
 import {
   getImageGenSettings,
   IMAGE_GEN_SETTINGS_CHANGED_EVENT,
@@ -80,9 +75,8 @@ import {
 } from "@/lib/image-gen/api"
 import { ConfigureImageServicesLink } from "@/components/settings/image-generation-settings"
 
-/** One field per switch, flattened across the five backend groups. */
+/** One field per switch, flattened across the backend groups. */
 interface AgentToolValues {
-  feedback: boolean
   question: boolean
   sessionInfo: boolean
   browserTools: boolean
@@ -95,12 +89,11 @@ interface AgentToolValues {
 
 /**
  * What the switches show until the load lands — and what a group that failed to
- * load keeps showing. Mirrors the Rust-side defaults (the two read-only lookups
- * ship on; feedback and the two writers ship off), so the panel doesn't flip
+ * load keeps showing. Mirrors the Rust-side defaults (the two read-only
+ * lookups ship on; the two writers ship off), so the panel doesn't flip
  * under the user a beat after it opens.
  */
 const DEFAULTS: AgentToolValues = {
-  feedback: false,
   question: true,
   sessionInfo: true,
   browserTools: false,
@@ -120,8 +113,8 @@ const DEFAULTS: AgentToolValues = {
  *  switches by different names, and one table is the only fix that stays
  *  fixed. What lives here is the half that is this panel's own: which field of
  *  the form each slug edits, and the element id its label points at. */
+// keh4l build: no polling-feedback setting; the follow-up engine handles steering.
 const TOOL_ROWS = [
-  { key: "feedback", slug: "feedback", id: "agent-tools-feedback" },
   { key: "question", slug: "ask", id: "agent-tools-question" },
   { key: "sessionInfo", slug: "sessions", id: "agent-tools-session-info" },
   { key: "browserTools", slug: "browser", id: "agent-tools-browser" },
@@ -135,10 +128,6 @@ const TOOL_ROWS = [
   slug: string
   id: string
 }>
-
-/** keh4l build: no "实时反馈" switch — the pull tool it gated is gone; every
- *  agent is steered instead (`acp::follow_up`). */
-const SHOWN_TOOL_ROWS = TOOL_ROWS.filter((row) => row.key !== "feedback")
 
 /** Slug → the form field it edits, for resolving a `requires` relation (which
  *  is expressed in slugs, because the backend sends it that way) back to a
@@ -180,32 +169,21 @@ export function AgentToolsSettingsSection() {
     let cancelled = false
     void (async () => {
       const gen = { ...remoteGenRef.current }
-      const [
-        feedback,
-        question,
-        sessionInfo,
-        browserTools,
-        computer,
-        chat,
-        image,
-      ] = await Promise.allSettled([
-        getFeedbackSettings(),
-        getQuestionSettings(),
-        getSessionInfoSettings(),
-        getBrowserToolsSettings(),
-        getComputerToolsSettings(),
-        getChatAuthoringSettings(),
-        getImageGenSettings(),
-      ])
+      const [question, sessionInfo, browserTools, computer, chat, image] =
+        await Promise.allSettled([
+          getQuestionSettings(),
+          getSessionInfoSettings(),
+          getBrowserToolsSettings(),
+          getComputerToolsSettings(),
+          getChatAuthoringSettings(),
+          getImageGenSettings(),
+        ])
       if (cancelled) return
 
-      // One endpoint being down shouldn't blank the other four switches, so
+      // One endpoint being down shouldn't blank the other switches, so
       // each group lands on its own and only the failures are reported.
       const next = { ...DEFAULTS }
       const failures: string[] = []
-      if (feedback.status === "fulfilled")
-        next.feedback = feedback.value.enabled
-      else failures.push(toErrorMessage(feedback.reason))
       if (question.status === "fulfilled")
         next.question = question.value.enabled
       else failures.push(toErrorMessage(question.reason))
@@ -411,7 +389,6 @@ export function AgentToolsSettingsSection() {
   }, [])
 
   const dirty =
-    values.feedback !== baseline.feedback ||
     values.question !== baseline.question ||
     values.sessionInfo !== baseline.sessionInfo ||
     values.browserTools !== baseline.browserTools ||
@@ -426,16 +403,6 @@ export function AgentToolsSettingsSection() {
     try {
       const writes: Array<Promise<Partial<AgentToolValues>>> = []
 
-      if (values.feedback !== baseline.feedback) {
-        writes.push(
-          setFeedbackSettings({ enabled: values.feedback }).then((applied) => {
-            // Refresh the module-cached flag so open conversations show/hide
-            // the feedback bar without a full reload.
-            primeFeedbackEnabled(applied.enabled)
-            return { feedback: applied.enabled }
-          })
-        )
-      }
       if (values.question !== baseline.question) {
         writes.push(
           setQuestionSettings({ enabled: values.question }).then((applied) => ({
@@ -539,7 +506,7 @@ export function AgentToolsSettingsSection() {
           agent reaches: the conversation, the app state behind it, or the page
           on screen next to it. */}
       <SettingCard>
-        {SHOWN_TOOL_ROWS.map((row) => {
+        {TOOL_ROWS.map((row) => {
           const meta = AGENT_TOOL_GROUPS[row.slug]
           if (!meta) return null
           // A row that only means anything while another is on: shown off and

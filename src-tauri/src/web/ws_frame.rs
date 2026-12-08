@@ -97,7 +97,7 @@ pub fn compress(bytes: &[u8]) -> Vec<u8> {
     let level = if bytes.len() >= FAST_COMPRESS_MIN_BYTES {
         Compression::fast()
     } else {
-        Compression::new(3)
+        Compression::new(5)
     };
     let mut encoder = ZlibEncoder::new(Vec::with_capacity(bytes.len() / 4), level);
     // Writing into a Vec cannot fail.

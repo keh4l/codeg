@@ -19,7 +19,6 @@ pub mod conversation_tags;
 pub mod conversations;
 pub mod custom_skills;
 pub mod delegation;
-mod error;
 pub mod event_metrics;
 pub mod experts;
 pub mod feedback;
@@ -67,6 +66,7 @@ pub mod token_usage;
 pub mod translation;
 // keh4l build: whole-transcript find and minimap for the T3-style chat view.
 pub mod transcript_view;
+pub mod usage_limits;
 mod upload_jail;
 pub mod version_control;
 pub mod web_server;
