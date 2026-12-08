@@ -39,8 +39,8 @@ description: 为 keh4l/codeg 定制版发一个新版本（改版本号、写双
 3. **改版本号**（四处，和上游的发版提交一样）：
    - `package.json` 的 `"version"`
    - `src-tauri/tauri.conf.json` 的 `"version"`
-   - `src-tauri/Cargo.toml` `[package]` 的 `version`
-   - `src-tauri/Cargo.lock` 里 `name = "codeg"` 那个条目的 `version`
+   - `src-tauri/Cargo.toml` `[workspace.package]` 的 `version`（所有 workspace 成员共享同一版本）
+   - 运行 `(cd src-tauri && cargo update --workspace --offline)` 同步 `src-tauri/Cargo.lock` 里 `codeg` 与所有 workspace 成员的 `version`
 
    检查：`(cd src-tauri && cargo metadata --format-version 1 --no-deps --locked >/dev/null && echo ok)`。
 4. **写发版说明草稿并给用户确认**。格式照上游（英文在前，分隔线，中文在后；只写有内容的小节）：
