@@ -14,7 +14,7 @@
 
 <p align="center">
   <strong>xintaofei 的多智慧體程式設計工作台 <a href="https://github.com/spacering-net/codeg">Codeg</a>，由 keh4l 客製</strong><br/>
-  把各種 AI 程式設計智慧體放在一起使用、彼此協作。緊跟上游，另外加了幾項功能。
+  把各種 AI 程式設計智慧體放在一起使用、彼此協作。在 Codeg 的基礎上獨立維護。
 </p>
 
 <h3 align="center"><a href="https://github.com/keh4l/codeg/releases/latest"><ins>下載</ins></a> · <a href="#安裝"><ins>安裝說明</ins></a> · <a href="https://docs.codeg.app"><ins>官方文件</ins></a></h3>
@@ -345,11 +345,11 @@
 |  | 客製版 | 官方版 |
 | --- | --- | --- |
 | 下載與更新 | 本儲存庫的 [Releases](https://github.com/keh4l/codeg/releases)，以本 fork 自己的金鑰簽署 | [spacering-net/codeg](https://github.com/spacering-net/codeg/releases) 的 Releases |
-| 版本號 | 上游版本-序號，如 `0.33.0-2` 是基於上游 0.33.0 的第 2 個客製版 | 如 `0.33.0` |
+| 版本號 | 從 `0.53.0-1` 的下一版起獨立編號 | 如 `0.33.0` |
 | macOS 公證 | 沒有，第一次開啟要放行一次（見[安裝](#安裝)） | 有 |
 | Docker 映像檔 | 沒有 | 有 |
 
-兩邊的更新互不相通：客製版不會被更新成官方版，官方版也不會被更新成客製版。`keh4l` 分支就是上游的 `main` 加上上面這些改動。
+兩邊的更新互不相通：客製版不會被更新成官方版，官方版也不會被更新成客製版。本儲存庫在 `main` 分支上開發與發行。
 
 ## 安裝
 
@@ -377,14 +377,14 @@
 Linux 或 macOS：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/keh4l/codeg/keh4l/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/keh4l/codeg/main/install.sh | bash
 CODEG_STATIC_DIR=/usr/local/share/codeg/web codeg-server
 ```
 
 Windows（PowerShell）：
 
 ```powershell
-irm https://raw.githubusercontent.com/keh4l/codeg/keh4l/install.ps1 | iex
+irm https://raw.githubusercontent.com/keh4l/codeg/main/install.ps1 | iex
 $env:CODEG_STATIC_DIR="$env:LOCALAPPDATA\codeg\web"; codeg-server
 ```
 

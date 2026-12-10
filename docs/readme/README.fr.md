@@ -14,7 +14,7 @@
 
 <p align="center">
   <strong><a href="https://github.com/spacering-net/codeg">Codeg</a>, l'espace de travail multi-agents de xintaofei, personnalisé par keh4l</strong><br/>
-  Tous vos agents de code IA au même endroit, qui travaillent ensemble. Suit de près le projet d'origine et ajoute quelques fonctionnalités.
+  Tous vos agents de code IA au même endroit, qui travaillent ensemble. Ce projet dérive de Codeg et est maintenu de façon indépendante.
 </p>
 
 <h3 align="center"><a href="https://github.com/keh4l/codeg/releases/latest"><ins>Télécharger</ins></a> · <a href="#installation"><ins>Installation</ins></a> · <a href="https://docs.codeg.app"><ins>Documentation officielle</ins></a></h3>
@@ -345,11 +345,11 @@
 |  | Cette version | Version officielle |
 | --- | --- | --- |
 | Téléchargements et mises à jour | [Releases](https://github.com/keh4l/codeg/releases) de ce dépôt, signées avec la clé propre à ce fork | Releases de [spacering-net/codeg](https://github.com/spacering-net/codeg/releases) |
-| Version | `<version d'origine>-<n>` : `0.33.0-2` est la 2ᵉ version basée sur la 0.33.0 d'origine | par ex. `0.33.0` |
+| Version | Numérotation indépendante après `0.53.0-1` | par ex. `0.33.0` |
 | Notarisation macOS | Non ; à autoriser une fois au premier lancement (voir [Installation](#installation)) | Oui |
 | Image Docker | Non | Oui |
 
-Les mises à jour ne passent jamais d'un côté à l'autre : cette version ne se met jamais à jour vers une version officielle, et une version officielle jamais vers celle-ci. La branche `keh4l` correspond à la branche `main` du projet d'origine plus les changements ci-dessus.
+Les mises à jour ne passent jamais d'un côté à l'autre : cette version ne se met jamais à jour vers une version officielle, et une version officielle jamais vers celle-ci. La branche `main` de ce dépôt est la branche principale pour le développement et les versions.
 
 ## Installation
 
@@ -377,14 +377,14 @@ Elle s'installe comme la même application que le Codeg officiel : elle le rempl
 Linux ou macOS :
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/keh4l/codeg/keh4l/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/keh4l/codeg/main/install.sh | bash
 CODEG_STATIC_DIR=/usr/local/share/codeg/web codeg-server
 ```
 
 Windows (PowerShell) :
 
 ```powershell
-irm https://raw.githubusercontent.com/keh4l/codeg/keh4l/install.ps1 | iex
+irm https://raw.githubusercontent.com/keh4l/codeg/main/install.ps1 | iex
 $env:CODEG_STATIC_DIR="$env:LOCALAPPDATA\codeg\web"; codeg-server
 ```
 

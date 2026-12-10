@@ -14,7 +14,7 @@
 
 <p align="center">
   <strong>xintaofei's multi-agent coding workspace <a href="https://github.com/spacering-net/codeg">Codeg</a>, customized by keh4l</strong><br/>
-  Every AI coding agent in one place, working together. Follows upstream closely and adds a few features.
+  Bring your AI coding agents together in one workspace. Based on Codeg and now maintained independently.
 </p>
 
 <h3 align="center"><a href="https://github.com/keh4l/codeg/releases/latest"><ins>Download</ins></a> · <a href="#install"><ins>Install guide</ins></a> · <a href="https://docs.codeg.app"><ins>Official docs</ins></a></h3>
@@ -345,11 +345,11 @@
 |  | This build | Official build |
 | --- | --- | --- |
 | Downloads and updates | This repository's [Releases](https://github.com/keh4l/codeg/releases), signed with this fork's own key | [spacering-net/codeg](https://github.com/spacering-net/codeg/releases) Releases |
-| Version | `<upstream version>-<n>`: `0.33.0-2` is the 2nd build on upstream 0.33.0 | e.g. `0.33.0` |
+| Version | Independent numbering after `0.53.0-1` | e.g. `0.33.0` |
 | macOS notarization | None; allow it once on first launch (see [Install](#install)) | Yes |
 | Docker image | None | Yes |
 
-Updates never cross over: this build never updates to an official release, and an official build never updates to this one. The `keh4l` branch is upstream's `main` plus the changes above.
+Updates never cross over: this build never updates to an official release, and an official build never updates to this one. Development and releases use this repository's `main` branch.
 
 ## Install
 
@@ -377,14 +377,14 @@ It installs as the same app as the official Codeg: it replaces it and keeps your
 Linux or macOS:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/keh4l/codeg/keh4l/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/keh4l/codeg/main/install.sh | bash
 CODEG_STATIC_DIR=/usr/local/share/codeg/web codeg-server
 ```
 
 Windows (PowerShell):
 
 ```powershell
-irm https://raw.githubusercontent.com/keh4l/codeg/keh4l/install.ps1 | iex
+irm https://raw.githubusercontent.com/keh4l/codeg/main/install.ps1 | iex
 $env:CODEG_STATIC_DIR="$env:LOCALAPPDATA\codeg\web"; codeg-server
 ```
 

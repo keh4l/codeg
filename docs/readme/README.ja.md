@@ -14,7 +14,7 @@
 
 <p align="center">
   <strong>xintaofei のマルチエージェント・コーディングワークスペース <a href="https://github.com/spacering-net/codeg">Codeg</a> を keh4l がカスタマイズ</strong><br/>
-  さまざまな AI コーディングエージェントを一か所で使い、連携させられます。上流に密に追従しつつ、いくつか機能を加えています。
+  さまざまな AI コーディングエージェントを一か所で使い、連携させられます。Codeg をベースに独立してメンテナンスしています。
 </p>
 
 <h3 align="center"><a href="https://github.com/keh4l/codeg/releases/latest"><ins>ダウンロード</ins></a> · <a href="#インストール"><ins>インストール方法</ins></a> · <a href="https://docs.codeg.app"><ins>公式ドキュメント</ins></a></h3>
@@ -345,11 +345,11 @@
 |  | このビルド | 公式版 |
 | --- | --- | --- |
 | ダウンロードと更新 | このリポジトリの [Releases](https://github.com/keh4l/codeg/releases)。このフォーク独自の鍵で署名 | [spacering-net/codeg](https://github.com/spacering-net/codeg/releases) の Releases |
-| バージョン | 上流バージョン-番号。`0.33.0-2` は上流 0.33.0 をベースにした 2 番目のビルド | 例：`0.33.0` |
+| バージョン | `0.53.0-1` の次から独自のバージョン番号 | 例：`0.33.0` |
 | macOS の公証 | なし。初回起動時に一度許可が必要（[インストール](#インストール)を参照） | あり |
 | Docker イメージ | なし | あり |
 
-更新は互いに行き来しません。このビルドが公式リリースに更新されることも、公式ビルドがこのビルドに更新されることもありません。`keh4l` ブランチは、上流の `main` に上記の変更を加えたものです。
+更新は互いに行き来しません。このビルドが公式リリースに更新されることも、公式ビルドがこのビルドに更新されることもありません。このリポジトリの `main` ブランチで開発とリリースを行います。
 
 ## インストール
 
@@ -377,14 +377,14 @@
 Linux または macOS：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/keh4l/codeg/keh4l/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/keh4l/codeg/main/install.sh | bash
 CODEG_STATIC_DIR=/usr/local/share/codeg/web codeg-server
 ```
 
 Windows（PowerShell）：
 
 ```powershell
-irm https://raw.githubusercontent.com/keh4l/codeg/keh4l/install.ps1 | iex
+irm https://raw.githubusercontent.com/keh4l/codeg/main/install.ps1 | iex
 $env:CODEG_STATIC_DIR="$env:LOCALAPPDATA\codeg\web"; codeg-server
 ```
 

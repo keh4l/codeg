@@ -7,7 +7,7 @@ description: 给 Codeg 新增一个内置 ACP 智能体（像 Kiro CLI 那样）
 
 调用参数（智能体名称、启动命令、文档链接等，可能为空）：$ARGUMENTS
 
-范例：Kiro CLI 的完整集成在提交 `fb643193`（`git show --stat fb643193` 看全部文件，`git show fb643193 -- <file>` 看具体改法）。动手前先决定目标：通用、上游也会要的 → 按 `codeg-upstream-pr` 从 `main` 开分支；只给自己用 → 从 `keh4l` 开分支。
+范例：Kiro CLI 的完整集成在提交 `fb643193`（`git show --stat fb643193` 看全部文件，`git show fb643193 -- <file>` 看具体改法）。从 `main` 开功能分支。
 
 ## 1. 先摸清这个智能体（不要凭文档猜）
 
@@ -61,7 +61,7 @@ description: 给 Codeg 新增一个内置 ACP 智能体（像 Kiro CLI 那样）
 - `src-tauri/src/parsers/<agent>.rs`（新文件）+ `parsers/mod.rs` 注册 + `parsers/summary_cache.rs`（历史由多个文件组成时用 companion 缓存）+ `db/service/import_service.rs`（导入/备份）。解析器按启动环境找历史目录：提供 `<Agent>Parser::for_env(&AgentEnv)` 和 `resolve_<agent>_..._for_env`，用 `env.var_os(...)` 读搬目录的环境变量，在 `build_agent_parser` 里用 `for_env(env)` 构造；否则用户在智能体设置的环境变量里改了数据目录，codeg 还在默认目录里找历史（上游 #948）。工具调用用和实时流**同一个**规范化函数，保证实时和重新打开后显示一致。
 - `src-tauri/tests/parsers_snapshot.rs` 加用例，`INSTA_UPDATE=new cargo test --features test-utils --test parsers_snapshot`，审过 `.snap.new` 再改名为 `.snap`。
 
-**数据库迁移**（只在需要时）：例如用户以前把它注册成自定义 agent、registry id 和内置冲突 → 迁移把 `custom:<id>` 改成新的 wire 名（参考 `m20261001_000001_kiro_builtin_agent.rs`：覆盖所有存 agent 类型的表和 JSON 配置、冲突时不丢数据、`down` 为空）。日期晚于上游最新迁移。
+**数据库迁移**（只在需要时）：例如用户以前把它注册成自定义 agent、registry id 和内置冲突 → 迁移把 `custom:<id>` 改成新的 wire 名（参考 `m20261001_000001_kiro_builtin_agent.rs`：覆盖所有存 agent 类型的表和 JSON 配置、冲突时不丢数据、`down` 为空）。日期晚于本仓库最新迁移。
 
 **前端**
 - `src/lib/types.ts`、`src/lib/api.ts`；`src/components/agent-icon.tsx`（图标）。
@@ -74,7 +74,7 @@ description: 给 Codeg 新增一个内置 ACP 智能体（像 Kiro CLI 那样）
 
 ## 3. 验证
 
-- 全部门禁（同 `codeg-upstream-pr` 第 3 步，含最新 stable 的 clippy）。
+- 在维护服务器运行全部门禁：`/root/codeg-staging/run-gate.sh`（含最新 stable 的 clippy，日志在 `/root/codeg-staging/gate/`）。
 - **隔离的桌面开发版**（只在 Mac 上；Linux 服务器没有显示器，跳过这一步）——不碰已安装 Codeg 的数据（`~/Library/Application Support/app.codeg`、`~/.codeg`），也不要杀它的进程：
   ```bash
   env -i HOME="$HOME" USER="$USER" PATH="$PATH" LANG="${LANG:-en_US.UTF-8}" TERM=xterm-256color \
@@ -89,4 +89,4 @@ description: 给 Codeg 新增一个内置 ACP 智能体（像 Kiro CLI 那样）
 
 ## 4. 收尾
 
-汇报改了什么、验证了什么、**没验证到的**（写进 PR 的 Known limitations）。提交、推送、开 PR 都要用户明确同意。
+汇报改了什么、验证了什么、**没验证到的**；如开 PR，写进 Known limitations，目标分支是本仓库的 `main`。提交、推送、开 PR 都要用户明确同意。

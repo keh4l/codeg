@@ -14,7 +14,7 @@
 
 <p align="center">
   <strong><a href="https://github.com/spacering-net/codeg">Codeg</a>، مساحة العمل البرمجية متعددة الوكلاء من xintaofei، بتخصيص keh4l</strong><br/>
-  كل وكلاء البرمجة بالذكاء الاصطناعي في مكان واحد، يعملون معًا. تتابع المشروع الأصلي عن قرب وتضيف بعض الميزات.
+  كل وكلاء البرمجة بالذكاء الاصطناعي في مكان واحد، يعملون معًا. يستند هذا المشروع إلى Codeg ويُصان بشكل مستقل.
 </p>
 
 <h3 align="center"><a href="https://github.com/keh4l/codeg/releases/latest"><ins>التنزيل</ins></a> · <a href="#التثبيت"><ins>طريقة التثبيت</ins></a> · <a href="https://docs.codeg.app"><ins>التوثيق الرسمي</ins></a></h3>
@@ -345,11 +345,11 @@
 |  | هذه النسخة | النسخة الرسمية |
 | --- | --- | --- |
 | التنزيل والتحديث | [Releases](https://github.com/keh4l/codeg/releases) في هذا المستودع، موقّعة بمفتاح هذا الفرع الخاص | ‏Releases في [spacering-net/codeg](https://github.com/spacering-net/codeg/releases) |
-| رقم الإصدار | `<إصدار المشروع الأصلي>-<رقم>`: ‏`0.33.0-2` هو الإصدار الثاني المبني على الإصدار الأصلي 0.33.0 | مثل `0.33.0` |
+| رقم الإصدار | ترقيم مستقل بعد `0.53.0-1` | مثل `0.33.0` |
 | توثيق macOS | لا؛ يلزم السماح به مرة واحدة عند أول فتح (انظر [التثبيت](#التثبيت)) | نعم |
 | صورة Docker | لا | نعم |
 
-لا تنتقل التحديثات بين النسختين: لا تتحدّث هذه النسخة أبدًا إلى إصدار رسمي، ولا تتحدّث نسخة رسمية إلى هذه النسخة. فرع `keh4l` هو فرع `main` في المشروع الأصلي مضافًا إليه التغييرات أعلاه.
+لا تنتقل التحديثات بين النسختين: لا تتحدّث هذه النسخة أبدًا إلى إصدار رسمي، ولا تتحدّث نسخة رسمية إلى هذه النسخة. فرع `main` في هذا المستودع هو الفرع الرئيسي للتطوير والإصدارات.
 
 ## التثبيت
 
@@ -377,14 +377,14 @@
 على Linux أو macOS:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/keh4l/codeg/keh4l/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/keh4l/codeg/main/install.sh | bash
 CODEG_STATIC_DIR=/usr/local/share/codeg/web codeg-server
 ```
 
 على Windows (PowerShell):
 
 ```powershell
-irm https://raw.githubusercontent.com/keh4l/codeg/keh4l/install.ps1 | iex
+irm https://raw.githubusercontent.com/keh4l/codeg/main/install.ps1 | iex
 $env:CODEG_STATIC_DIR="$env:LOCALAPPDATA\codeg\web"; codeg-server
 ```
 

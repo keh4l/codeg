@@ -61,7 +61,7 @@ impl Standalone {
                  PATH",
             )
             .with_next_steps([
-                "curl -fsSL https://raw.githubusercontent.com/keh4l/codeg/keh4l/install.sh \
+                "curl -fsSL https://raw.githubusercontent.com/keh4l/codeg/main/install.sh \
                  | bash"
                     .to_string(),
             ])

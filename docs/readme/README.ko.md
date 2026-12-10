@@ -14,7 +14,7 @@
 
 <p align="center">
   <strong>xintaofei의 멀티 에이전트 코딩 워크스페이스 <a href="https://github.com/spacering-net/codeg">Codeg</a>, keh4l의 커스텀 빌드</strong><br/>
-  여러 AI 코딩 에이전트를 한곳에서 쓰고 서로 협업하게 해 줍니다. 업스트림을 꾸준히 따라가면서 몇 가지 기능을 더했습니다.
+  여러 AI 코딩 에이전트를 한곳에서 쓰고 서로 협업하게 해 줍니다. Codeg를 기반으로 독립적으로 유지보수합니다.
 </p>
 
 <h3 align="center"><a href="https://github.com/keh4l/codeg/releases/latest"><ins>다운로드</ins></a> · <a href="#설치"><ins>설치 안내</ins></a> · <a href="https://docs.codeg.app"><ins>공식 문서</ins></a></h3>
@@ -345,11 +345,11 @@
 |  | 이 빌드 | 공식 빌드 |
 | --- | --- | --- |
 | 다운로드와 업데이트 | 이 저장소의 [Releases](https://github.com/keh4l/codeg/releases), 이 포크 자체의 키로 서명 | [spacering-net/codeg](https://github.com/spacering-net/codeg/releases)의 Releases |
-| 버전 | `<업스트림 버전>-<번호>`: `0.33.0-2`는 업스트림 0.33.0 기반의 두 번째 빌드 | 예: `0.33.0` |
+| 버전 | `0.53.0-1` 다음 버전부터 독립적인 버전 번호 사용 | 예: `0.33.0` |
 | macOS 공증 | 없음, 처음 열 때 한 번 허용 필요([설치](#설치) 참고) | 있음 |
 | Docker 이미지 | 없음 | 있음 |
 
-업데이트는 서로 넘어가지 않습니다. 이 빌드가 공식 릴리스로 업데이트되거나 공식 빌드가 이 빌드로 업데이트되는 일은 없습니다. `keh4l` 브랜치는 업스트림 `main`에 위의 변경을 더한 것입니다.
+업데이트는 서로 넘어가지 않습니다. 이 빌드가 공식 릴리스로 업데이트되거나 공식 빌드가 이 빌드로 업데이트되는 일은 없습니다. 이 저장소의 `main` 브랜치에서 개발과 릴리스를 진행합니다.
 
 ## 설치
 
@@ -377,14 +377,14 @@
 Linux 또는 macOS:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/keh4l/codeg/keh4l/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/keh4l/codeg/main/install.sh | bash
 CODEG_STATIC_DIR=/usr/local/share/codeg/web codeg-server
 ```
 
 Windows(PowerShell):
 
 ```powershell
-irm https://raw.githubusercontent.com/keh4l/codeg/keh4l/install.ps1 | iex
+irm https://raw.githubusercontent.com/keh4l/codeg/main/install.ps1 | iex
 $env:CODEG_STATIC_DIR="$env:LOCALAPPDATA\codeg\web"; codeg-server
 ```
 
