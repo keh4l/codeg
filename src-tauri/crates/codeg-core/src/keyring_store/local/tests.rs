@@ -33,9 +33,7 @@ fn a_fresh_install_and_later_launches_do_not_read_the_legacy_store() {
 fn startup_recovers_an_interrupted_first_open_without_rekeying() {
     let (_tmp, vault) = vault();
     DirBuilder::new().mode(0o700).create(&vault.dir).unwrap();
-    let key = vault
-        .load_key(&File::open(&vault.dir).unwrap(), true)
-        .unwrap();
+    let key = Vault::load_key(&vault.dir, &File::open(&vault.dir).unwrap(), true).unwrap();
     let db = vault.dir.join(DB_NAME);
     OpenOptions::new()
         .write(true)
@@ -165,6 +163,45 @@ fn only_sealed_values_reach_sqlite_and_the_key_is_irreplaceable() {
     ));
     fs::write(&key, key_bytes).unwrap();
     assert_eq!(vault.get("account").unwrap().as_deref(), Some(token));
+}
+
+#[test]
+fn resolves_a_symlinked_app_data_dir_before_opening_sqlite() {
+    let tmp = tempfile::tempdir().unwrap();
+    let profile = tmp.path().join("profile");
+    let alias = tmp.path().join("aliased-profile");
+    fs::create_dir(&profile).unwrap();
+    std::os::unix::fs::symlink(&profile, &alias).unwrap();
+
+    let vault = Vault::new(alias.join("local-credentials"));
+    assert_eq!(vault.get("account").unwrap(), None);
+    assert_eq!(
+        vault
+            .import_once(names(&["account"]), |_| Ok(Some("imported".into())))
+            .unwrap()
+            .copied,
+        1
+    );
+    let direct = Vault::new(profile.join("local-credentials"));
+    assert!(direct.prepare_import().unwrap());
+    assert_eq!(direct.get("account").unwrap().as_deref(), Some("imported"));
+    direct.set("account", "updated").unwrap();
+    assert_eq!(vault.get("account").unwrap().as_deref(), Some("updated"));
+}
+
+#[test]
+fn refuses_symlinks_for_the_vault_directory_and_database() {
+    let (tmp, vault) = vault();
+    vault.set("account", "saved").unwrap();
+    let alias = tmp.path().join("aliased-vault");
+    std::os::unix::fs::symlink(&vault.dir, &alias).unwrap();
+    assert!(Vault::new(alias).get("account").is_err());
+
+    let db = vault.dir.join(DB_NAME);
+    let elsewhere = tmp.path().join("elsewhere.sqlite3");
+    fs::rename(&db, &elsewhere).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, &db).unwrap();
+    assert!(vault.get("account").is_err());
 }
 
 #[test]

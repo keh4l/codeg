@@ -163,8 +163,24 @@ impl Vault {
     }
 
     fn open(&self, create: bool) -> Result<Option<OpenVault>> {
+        // SQLite's NOFOLLOW rejects symlinks anywhere in the path, including
+        // macOS's /var -> /private/var. Resolve the app data directory only:
+        // the vault directory and its contents must still be plain files.
+        let parent = self
+            .dir
+            .parent()
+            .ok_or(Error::NotPrivate("vault has no parent"))?;
+        let name = self
+            .dir
+            .file_name()
+            .ok_or(Error::NotPrivate("invalid vault directory"))?;
+        let path = match fs::canonicalize(parent) {
+            Ok(parent) => parent.join(name),
+            Err(err) if !create && err.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(err) => return Err(err.into()),
+        };
         if create {
-            match DirBuilder::new().mode(0o700).create(&self.dir) {
+            match DirBuilder::new().mode(0o700).create(&path) {
                 Ok(()) => {}
                 Err(err) if err.kind() == io::ErrorKind::AlreadyExists => {}
                 Err(err) => return Err(err.into()),
@@ -173,19 +189,19 @@ impl Vault {
         let dir = match OpenOptions::new()
             .read(true)
             .custom_flags(libc::O_NOFOLLOW | libc::O_DIRECTORY)
-            .open(&self.dir)
+            .open(&path)
         {
             Ok(dir) => dir,
             Err(err) if !create && err.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(err) => return Err(err.into()),
         };
         check_private(&dir, true)?;
-        let path = self.dir.join(DB_NAME);
-        let db_exists = private_file(&path)?.is_some();
+        let db_path = path.join(DB_NAME);
+        let db_exists = private_file(&db_path)?.is_some();
         if !db_exists && !create {
             return Ok(None);
         }
-        let key = self.load_key(&dir, !db_exists)?;
+        let key = Self::load_key(&path, &dir, !db_exists)?;
         let cipher = Aes256Gcm::new_from_slice(&key).map_err(|_| Error::Key)?;
         if !db_exists {
             // SQLite inherits the database's permissions for its journal. The
@@ -194,20 +210,20 @@ impl Vault {
                 .write(true)
                 .create_new(true)
                 .mode(0o600)
-                .open(&path)
+                .open(&db_path)
             {
                 Ok(file) => {
                     file.set_permissions(fs::Permissions::from_mode(0o600))?;
                     check_private(&file, false)?;
                 }
                 Err(err) if err.kind() == io::ErrorKind::AlreadyExists => {
-                    private_file(&path)?.ok_or(Error::NotPrivate("database disappeared"))?;
+                    private_file(&db_path)?.ok_or(Error::NotPrivate("database disappeared"))?;
                 }
                 Err(err) => return Err(err.into()),
             }
         }
         let mut conn = Connection::open_with_flags(
-            &path,
+            &db_path,
             OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NOFOLLOW,
         )?;
         conn.busy_timeout(Duration::from_secs(30))?;
@@ -244,13 +260,13 @@ impl Vault {
         Ok(Some(OpenVault { conn, cipher }))
     }
 
-    fn load_key(&self, dir: &File, create: bool) -> Result<[u8; KEY_LEN]> {
-        let path = self.dir.join(KEY_NAME);
+    fn load_key(vault_dir: &Path, dir: &File, create: bool) -> Result<[u8; KEY_LEN]> {
+        let path = vault_dir.join(KEY_NAME);
         if create && private_file(&path)?.is_none() {
             let bytes = random::<KEY_LEN>()?;
             let mut temp = tempfile::Builder::new()
                 .prefix(".master-key-")
-                .tempfile_in(&self.dir)?;
+                .tempfile_in(vault_dir)?;
             temp.as_file()
                 .set_permissions(fs::Permissions::from_mode(0o600))?;
             check_private(temp.as_file(), false)?;
