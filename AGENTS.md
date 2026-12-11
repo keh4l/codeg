@@ -157,11 +157,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 本仓库基于 [Codeg](https://github.com/spacering-net/codeg) 开发，在 `v0.53.0-1` 之后独立维护。
 
 - `main` 是默认分支，也是唯一的开发和发版主线。功能分支从 `main` 开，发版 tag 必须在 `main` 的历史上；不重写 `main` 或已发布的 tag。
-- 不再配置 `upstream` remote，也不运行上游同步或向上游提交 PR 的流程。
+- 不配置 `upstream` remote、不定期同步、不走向上游提 PR 的流程。调用 `codeg-fork-sync` 时，先盘点上游改动，再用提问工具列出功能或修复，让用户选择具体项目或同步整个上游；只执行选定范围。
 - 提交身份 `keh4l <2461454684@qq.com>`，用 `git -c user.name=… -c user.email=…` 传入，不改 git config。
 - 发版使用独立的 `MAJOR.MINOR.PATCH` 版本号。延续现有 Releases、安装入口、应用标识和更新签名；没有迁移方案时不要更改更新地址或公钥。
 - 已发布版本执行过的数据库迁移文件只加不删、不改名。
 - 新增功能或改动用户能感知的行为时，实现并验证后**主动更新相关文档**，不等提醒；和代码在同一个功能分支里提交，汇报时列出改了哪些文档、哪些判断不用改及原因。要看的有：
   - `README.md`（简体中文，默认显示）和 `docs/readme/README.*.md`（其余 9 种语言，英文是 `README.en.md`）里「与官方版的区别」一节：功能卡片、对应的展开细节和「发布方式」表，10 种语言结构保持一致；
   - 功能涉及的其它文档：`docs/` 下的专题文档、相关 skill、本节规则。
-- 具体流程在 `.agents/skills/` 下的 skill 里（Kiro 通过 `.kiro/skills` 链接读取）：`codeg-fork-release`（发版）、`codeg-add-builtin-agent`（新增内置智能体）。
+- 仓库维护技能：[发版或演练](.agents/skills/codeg-release/SKILL.md)（`codeg-release`）、[按需引入上游改动](.agents/skills/codeg-fork-sync/SKILL.md)（`codeg-fork-sync`）、[新增内置智能体](.agents/skills/codeg-add-builtin-agent/SKILL.md)（`codeg-add-builtin-agent`）。Kiro 通过 `.kiro/skills/` 下的仓库内链接读取；Claude Code 的本地链接见 `CLAUDE.md`。

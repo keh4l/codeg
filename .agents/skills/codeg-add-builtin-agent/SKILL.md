@@ -1,92 +1,49 @@
 ---
 name: codeg-add-builtin-agent
-description: 给 Codeg 新增一个内置 ACP 智能体（像 Kiro CLI 那样）：先探测它真实的 ACP 协议，再按清单改后端、解析器、MCP/技能、前端、i18n、README，并在隔离环境里验证。用户说"加一个 agent / 内置某某 CLI / 集成新智能体"时使用。
+description: 给 Codeg 新增内置 ACP 智能体。先用隔离环境验证真实 ACP 协议，再更新 Rust workspace、MCP 和技能、前端、i18n 及文档。用户说“加一个 agent / 内置某某 CLI / 集成新智能体”时使用。
 ---
 
 # 新增内置智能体
 
-调用参数（智能体名称、启动命令、文档链接等，可能为空）：$ARGUMENTS
+调用参数（智能体名称、启动命令、文档链接等）：$ARGUMENTS
 
-范例：Kiro CLI 的完整集成在提交 `fb643193`（`git show --stat fb643193` 看全部文件，`git show fb643193 -- <file>` 看具体改法）。从 `main` 开功能分支。
+从本仓库的 `main` 开功能分支；不配置 `upstream`，也不向旧归档仓库提交 PR。找最接近的现有实现：厂商安装器可参考 Kiro CLI，原生 ACP 可参考 [MiniMax Code](../../../docs/agents/minimax-code.md)，需要独立桥接器可参考 [ZCode](../../../docs/agents/zcode.md)。旧提交里的文件位置只作历史参考，以当前 workspace 为准。
 
-## 1. 先摸清这个智能体（不要凭文档猜）
+## 1. 先验证真实 ACP
 
-- 安装方式决定 `AgentDistribution`：npm 包 → `Npx`；按平台下载的二进制 → `Binary`；Python → `Uvx`；只能用厂商安装器、自己会更新 → `System { cmd, args, env, install_url, update_args }`（Kiro 用的就是它）。
-- 用一个小脚本直接走 ACP（JSON-RPC over stdio），把每一行原样记到 jsonl：`initialize`（看 `agentCapabilities`、`loadSession`、MCP 支持 http/sse、`authMethods`）→ `session/new`（看 `modes`、`models`、`configOptions`）→ `session/prompt`（让它读文件、改文件、跑命令、搜索，记下 `tool_call` / `tool_call_update` 的 `title`、`kind`、`rawInput`、`rawOutput`、`_meta`）→ `session/request_permission` 的形状 → 扩展通知（`_<vendor>/…`）。
-  ```python
-  import subprocess, json, threading, time, os
-  env = dict(os.environ, AGENT_HOME='/tmp/probe/home')          # 用它自己的 HOME 变量隔离
-  for k in ('CODEG_DATA_DIR', 'KIRO_SESSION_ID'): env.pop(k, None)  # 在 Codeg 里跑时会继承这些
-  p = subprocess.Popen(['<cmd>', 'acp'], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                       stderr=subprocess.DEVNULL, env=env, cwd='/tmp/probe/ws', text=True, bufsize=1)
-  resp, wire = {}, open('/tmp/probe/wire.jsonl', 'w')
-  def reader():
-      for line in p.stdout:
-          wire.write(line); wire.flush(); o = json.loads(line)
-          if 'id' in o and 'method' not in o: resp[o['id']] = o
-          elif o.get('method') == 'session/request_permission':
-              allow = next(x for x in o['params']['options'] if x['kind'].startswith('allow'))
-              p.stdin.write(json.dumps({'jsonrpc': '2.0', 'id': o['id'], 'result': {'outcome': {'outcome': 'selected', 'optionId': allow['optionId']}}}) + '\n'); p.stdin.flush()
-          elif 'id' in o:
-              p.stdin.write(json.dumps({'jsonrpc': '2.0', 'id': o['id'], 'error': {'code': -32601, 'message': 'no'}}) + '\n'); p.stdin.flush()
-  threading.Thread(target=reader, daemon=True).start()
-  n = [0]
-  def call(method, params, timeout=240):
-      n[0] += 1; i = n[0]
-      p.stdin.write(json.dumps({'jsonrpc': '2.0', 'id': i, 'method': method, 'params': params}) + '\n'); p.stdin.flush()
-      t = time.time()
-      while i not in resp and time.time() - t < timeout: time.sleep(0.1)
-      return resp.get(i)
-  call('initialize', {'protocolVersion': 1, 'clientCapabilities': {}, 'clientInfo': {'name': 'probe', 'version': '0'}})
-  sid = call('session/new', {'cwd': '/tmp/probe/ws', 'mcpServers': []})['result']['sessionId']
-  call('session/prompt', {'sessionId': sid, 'prompt': [{'type': 'text', 'text': '<让它逐个调用各类工具>'}]})
-  p.terminate()
-  ```
-- 找到它在磁盘上存会话历史的位置和格式（解析器要读），以及它读 MCP 配置、技能（skills）的位置。
-- 探测在真实 HOME 里留下的测试会话要删掉；用户自己的会话不要动。命令需要网络时把 `HTTP(S)_PROXY` 等代理变量带上。
+- 记录 CLI/桥接器版本、启动命令和可用平台。先查实际安装方式，再选 `AgentDistribution`：npm → `Npx`、按平台发布的二进制 → `Binary`、PyPI → `Uvx`、只能用厂商安装器且不应由 Codeg 托管 → `System`。桥接器的版本和厂商 CLI 的版本分开记录。
+- 在临时 HOME（或该 CLI 确认支持的配置目录）和只含测试文件的工作目录运行 ACP。只带必要的环境与测试凭据，不指向正式会话目录；需要厂商登录而当前环境做不了，就写明未验证，不读取或复制用户凭据。不要复用从 Codeg 会话里继承的 `CODEG_DATA_DIR`、`CODEG_HOME`、`GIT_CONFIG_*` 或 CLI 会话 ID。
+- 保存脱敏的 JSON-RPC 样本：`initialize` 的能力、认证方式和 MCP transport → `session/new` 的模式、模型与配置项 → `session/prompt` 的工具调用/更新、流式消息和结束原因 → 实际支持的 `session/load`、`session/cancel` 和扩展通知。测试权限请求时只批准临时工作目录里的明确操作；其余拒绝，不自动全放行。记录 stdout 协议与 stderr 诊断，给每个请求设超时。
+- 查清历史目录、MCP 配置归属、技能目录和重定位变量。区分智能体原生读取与 Codeg 转发，避免打开重复 MCP 连接。没有实测的能力不对用户宣称支持。
 
-## 2. 改动清单（每项都先看已有 agent 怎么做，挑最像的那个照着写）
+## 2. 按 workspace 更新
 
-**后端核心**
-- `src-tauri/src/models/agent.rs`：`AgentType` 变体、wire 名、显示名、registry id。加完先 `cargo check`，编译器会列出所有需要补分支的穷尽 match（含 `acp/latest_release.rs`、`acp/file_system_runtime.rs` 等），逐个按同类 agent 处理。
-- `src-tauri/src/acp/registry.rs`：分发方式和启动参数；`acp/preflight.rs`：启动前检查；`acp/custom_registry.rs`：内置 registry id 与已注册自定义 agent 的冲突。
-- `src-tauri/src/db/service/agent_setting_service.rs`：`default_enabled` 要包含新 agent（有守护测试）。
-- `src-tauri/src/acp/connection.rs`：会话选择器（模型/模式/推理强度等，agent 不发 `configOptions` 时要自己合成）、扩展通知、斜杠命令、工具调用规范化（把它的工具名和参数映射成 Claude Code 风格的 `bash`/`read`/`edit`/`write`/`grep`/`glob`… 形状，并把结果包装拆开）、权限请求。测试放在同文件的 `mod <agent>_ext_tests`，用第 1 步抓到的真实帧。
-- `src-tauri/src/acp/types.rs`、`acp/session_state.rs`：新增的会话状态。
-- `src-tauri/src/commands/acp.rs`：技能目录 `SkillStorageSpec`、新命令（`_core` 函数）；`src-tauri/src/lib.rs` 注册 Tauri 命令；`src-tauri/src/web/router.rs` + `web/handlers/acp.rs` 加对应 web 路由（handler 只调 `_core`）。
-- `src-tauri/src/commands/mcp.rs`：它的 MCP 配置文件位置和格式、传输类型限制、是否需要加入 ACP forward-skip 列表（agent 自己读配置文件时）。
-- `src-tauri/src/commands/{experts,office_tools,science}.rs`：技能安装矩阵；`acp/delegation/tool_schema.json`、`acp/delegation/companion.rs`：委托目标列表。
+下列 Rust 路径相对于 `src-tauri/`。不是所有智能体都用到每项；按实测能力逐项核对。
 
-**会话历史**
-- `src-tauri/src/parsers/<agent>.rs`（新文件）+ `parsers/mod.rs` 注册 + `parsers/summary_cache.rs`（历史由多个文件组成时用 companion 缓存）+ `db/service/import_service.rs`（导入/备份）。解析器按启动环境找历史目录：提供 `<Agent>Parser::for_env(&AgentEnv)` 和 `resolve_<agent>_..._for_env`，用 `env.var_os(...)` 读搬目录的环境变量，在 `build_agent_parser` 里用 `for_env(env)` 构造；否则用户在智能体设置的环境变量里改了数据目录，codeg 还在默认目录里找历史（上游 #948）。工具调用用和实时流**同一个**规范化函数，保证实时和重新打开后显示一致。
-- `src-tauri/tests/parsers_snapshot.rs` 加用例，`INSTA_UPDATE=new cargo test --features test-utils --test parsers_snapshot`，审过 `.snap.new` 再改名为 `.snap`。
+| 位置 | 核对内容 |
+| --- | --- |
+| `crates/codeg-protocol/src/models/agent.rs` | `AgentType`、稳定的 wire 名、显示名和 registry ID。 |
+| `crates/codeg-core/src/acp/registry.rs`、`crates/codeg-core/src/acp/custom_registry.rs` | 分发、启动参数和默认配置；已有自定义注册的冲突处理。 |
+| `crates/codeg-core/src/db/service/agent_setting_service.rs` | 内置默认设置，更新 `default_enabled` 和它的守护测试；保持「我的智能体」现有的可见/启用逻辑。 |
+| `crates/codeg-acp/src/acp/` 的 `preflight.rs`、`latest_release.rs`、`file_system_runtime.rs`、`connection.rs`、`session_state.rs` | 预检、版本发现、启动环境和会话生命周期；按实测处理配置项、权限、工具规范化和扩展事件。尽量把专属逻辑放独立模块，用脱敏帧写回归测试。 |
+| `crates/codeg-acp/src/commands/acp.rs`、`crates/codeg-acp/src/commands/mcp.rs`、`crates/codeg-acp/src/acp/connection.rs` | `SkillStorageSpec`、`McpAppType`、MCP 读写和兼容的 transport；`load_mcp_servers_for_agent_with_env` 检查是否已由智能体直接读取。需要 MCP 编辑器支持时也检查 `crates/codeg-acp/src/commands/mcp_engine/agents.rs`。 |
+| `crates/codeg-harness/src/commands/` 的 `agent_skills.rs`、`custom_skills.rs`、`experts.rs`、`science.rs`、`office_tools.rs` | 按实际支持更新技能管理和安装矩阵，验证全局和项目目录及优先级。 |
+| `apps/codeg-mcp/src/tool_schema.json`、`apps/codeg-mcp/src/companion.rs` | 支持委托时更新目标 enum、列表和测试。 |
+| `src/invoke_handler.rs`、`src/web/router.rs`、`src/web/handlers/` | 仅在需要新增命令时接入桌面与 Web；两条入口调用共享的 `_core`，遵守 workspace 依赖方向。 |
 
-**数据库迁移**（只在需要时）：例如用户以前把它注册成自定义 agent、registry id 和内置冲突 → 迁移把 `custom:<id>` 改成新的 wire 名（参考 `m20261001_000001_kiro_builtin_agent.rs`：覆盖所有存 agent 类型的表和 JSON 配置、冲突时不丢数据、`down` 为空）。日期晚于本仓库最新迁移。
+**历史**：有可验证的原生历史时，在 `crates/codeg-history/src/parsers/` 增加解析器并在 `mod.rs` 注册；否则用现成的 `acp_native.rs`。在 `build_agent_parser` 中传实际启动时的 `AgentEnv`，用 `for_env` 和解析器的重定位变量读取历史，不能只读 Codeg 进程自己的 HOME。检查 `crates/codeg-core/src/db/service/import_service.rs` 的导入、备份覆盖；实时流和重新打开后应读到一致的工具卡片。快照用例在 `crates/codeg-history/tests/parsers_snapshot.rs`；在 `src-tauri/` 下用 `INSTA_UPDATE=new cargo test -p codeg-history --features test-utils --test parsers_snapshot`，先审阅快照再接受。
 
-**前端**
-- `src/lib/types.ts`、`src/lib/api.ts`；`src/components/agent-icon.tsx`（图标）。
-- `src/components/settings/acp-agent-settings.tsx`（+ `.test.tsx`）：版本卡片、环境变量键、专属配置面板（如 `kiro-config-panel.tsx`，权限模式照 Cursor 的 `CURSOR_FORCE` 做法）。
-- `src/components/settings/mcp-settings.tsx`、`delegation-agent-defaults.tsx`。
-- `src/lib/tool-call-normalization.ts`（+ test）：实时工具名识别（后端在 `_meta.<vendor>` 里打的规范名）。
-- `src/i18n/messages/*.json`：10 种语言都要加。
+**数据库**：只有需要迁移已有数据时才新增 `crates/codeg-db-schema/src/db/migration/` 的迁移，编号晚于本仓库现有迁移。若需要把已有 `custom:<id>` 迁到内置 wire 名，核对所有存 agent 类型的表和 JSON、保护冲突数据，参考实际迁移 `m20261015_000001_kiro_builtin_agent.rs`。`m20261001_000001_kiro_builtin_agent.rs` 是历史占位，不是实现范例；已发布的迁移不删不改名。
 
-**文档**：`README.md` 和 `docs/readme/README.*.md`（9 个）里的智能体数量词和列表。
+## 3. 前端和文档
 
-## 3. 验证
+- 检查 `src/lib/types.ts`、`src/lib/api.ts`、`src/components/agent-icon.tsx` 和 `src/components/settings/acp-agent-settings.tsx`。选项先用协商到的 `configOptions` 等信息，再为实测缺口补兼容；验证安装、升级、预检、权限和会话选择器。
+- 有 MCP 支持时检查 `src/lib/mcp/types.ts`、`src/components/harness/mcp/`；有委托支持时检查 `src/components/settings/delegation-agent-defaults.tsx`。工具卡片变更同步 `src/lib/tool-call-normalization.ts` 和测试。
+- 要展示的新文案同步全部十种 `src/i18n/messages/*.json`；更新 `README.md` 和 `docs/readme/README.*.md` 中受影响的智能体数量、列表和功能说明。安装方式、认证或已知限制需要说明时，更新 `docs/agents/` 的对应文档。
 
-- 在维护服务器运行全部门禁：`/root/codeg-staging/run-gate.sh`（含最新 stable 的 clippy，日志在 `/root/codeg-staging/gate/`）。
-- **隔离的桌面开发版**（只在 Mac 上；Linux 服务器没有显示器，跳过这一步）——不碰已安装 Codeg 的数据（`~/Library/Application Support/app.codeg`、`~/.codeg`），也不要杀它的进程：
-  ```bash
-  env -i HOME="$HOME" USER="$USER" PATH="$PATH" LANG="${LANG:-en_US.UTF-8}" TERM=xterm-256color \
-    TMPDIR="$(getconf DARWIN_USER_TEMP_DIR)" HTTP_PROXY="$HTTP_PROXY" HTTPS_PROXY="$HTTPS_PROXY" ALL_PROXY="$ALL_PROXY" NO_PROXY="$NO_PROXY" \
-    CODEG_DATA_DIR="$HOME/Library/Application Support/app.codeg.dev" CODEG_HOME="$HOME/.codeg-dev" \
-    pnpm tauri dev --config '{"identifier":"app.codeg.dev"}' > /tmp/codeg-dev-run.log 2>&1 &
-  ```
-  在 Codeg 里运行的 agent 会继承 `CODEG_DATA_DIR`、`TMPDIR`、`KIRO_SESSION_ID`、`GIT_CONFIG_*`，所以必须用 `env -i` 清掉。要用真实数据测试时，先 `sqlite3 "<正式库>" ".backup '<dev 数据目录>/codeg.db'"` 复制一份，**迁移只在副本上跑**。
-- **服务端 + 网页**：`pnpm build`，再在 `src-tauri/` 下 `cargo build --no-default-features --features server-bin --bin codeg-server`（不开 `server-bin` 不会产出这个二进制），然后用 `CODEG_HOST=127.0.0.1 CODEG_PORT=<端口> CODEG_TOKEN=<随机> CODEG_DATA_DIR=<副本目录> CODEG_HOME=<临时目录> CODEG_STATIC_DIR=$PWD/out src-tauri/target/debug/codeg-server` 启动（同样 `env -i` 并带上代理），浏览器打开 `/login` 填令牌。接口参数是 camelCase。告诉用户这个服务没有对外暴露、需要令牌。在服务器上测时，把 `ssh -L <端口>:127.0.0.1:<端口> <服务器>` 一并告诉用户，让用户在自己电脑上打开 `http://localhost:<端口>/login`；端口和数据目录都不能和服务器上正在用的 Codeg 相同。
-- 实际走一遍：选择器切换真的到达 agent、斜杠命令、权限模式、读/写/改/命令/搜索/MCP 工具卡片显示、历史导入后与实时一致、升级/安装按钮。
-- 测完：只停自己启动的进程；临时目录和测试数据先问用户再删。
+## 4. 验证与收尾
 
-## 4. 收尾
-
-汇报改了什么、验证了什么、**没验证到的**；如开 PR，写进 Known limitations，目标分支是本仓库的 `main`。提交、推送、开 PR 都要用户明确同意。
+- 按 `AGENTS.md`、`CLAUDE.md` 和 `.github/workflows/test.yml` 跑当前 workspace 门禁：覆盖改过的 crate、桌面和服务端入口、前端和架构检查。Rust 编译放维护服务器，别把旧脚本里已经拆成独立包的检查当作通过。
+- 真实验证至少走安装/启动、发一轮提示、权限请求、取消、断开重连及重新打开历史；对宣称支持的模型/模式切换、斜杠命令、MCP/技能、委托逐项验收。macOS 专属行为在 Mac 上验证。缺凭据、平台或网络时记下缺口，不把 mock 结果当作真实 CLI 已通过。
+- 需要本地运行时才用临时数据目录和 `CODEG_HOME`；桌面用不同的 app identifier，Web 绑定 `127.0.0.1` 和非生产端口，从 `--no-default-features --features server-bin --bin codeg-server` 构建。生产实例 `:3080`、已安装版数据和真实 CLI 配置不碰；只停自己启动的进程。用户没要求时，不为他们另起可访问的测试实例。
+- 汇报能用的功能、测试结果、没验证到的平台或能力，以及更新了哪些文档。提交、推送或开 PR 都要用户明确同意；如开 PR，只以本仓库的 `main` 为目标。
