@@ -36,6 +36,8 @@ pub struct Seed {
 }
 
 pub struct ArchiveWriter {
+    // Keep this order: an aborted fork closes SQLite before removing its
+    // temporary file. Windows cannot unlink the file while SQLite has it open.
     conn: Connection,
     file: NamedTempFile,
     total: usize,
@@ -136,32 +138,30 @@ impl ArchiveWriter {
     }
 
     pub fn finish(
-        self,
+        mut self,
         target: AgentType,
         env: &AgentEnv,
         cwd: &Path,
         mut progress: impl FnMut(usize, usize, bool) -> Result<(), NativeForkError>,
     ) -> Result<(NativeFork, PreparedArchive), NativeForkError> {
-        let Self {
-            conn,
-            file,
-            total,
-            bytes,
-            compact,
-        } = self;
-        if total == 0 {
+        if self.total == 0 {
             return Err(NativeForkError::Empty);
         }
-        let (from, context) = match compact.as_ref().filter(|_| bytes > FULL_CONTEXT_BYTES) {
+        let (from, context) = match self
+            .compact
+            .as_ref()
+            .filter(|_| self.bytes > FULL_CONTEXT_BYTES)
+        {
             Some((index, summary)) => (*index, Some(summary.clone())),
             None => (0, None),
         };
         let used_compaction = context.is_some();
-        let native_total = total.saturating_sub(from) + usize::from(used_compaction);
+        let native_total = self.total.saturating_sub(from) + usize::from(used_compaction);
         progress(0, native_total, used_compaction)?;
         let written = {
-            let mut stmt =
-                conn.prepare("SELECT body, bytes FROM turns WHERE idx >= ?1 ORDER BY idx")?;
+            let mut stmt = self
+                .conn
+                .prepare("SELECT body, bytes FROM turns WHERE idx >= ?1 ORDER BY idx")?;
             let mut rows = stmt.query([from as i64])?;
             let mut processed = 0usize;
             let records = context
@@ -184,16 +184,16 @@ impl ArchiveWriter {
             session_id: written.session_id().to_owned(),
             cursor: written.cursor(target)?,
             used_compaction,
-            compact,
+            compact: self.compact.take(),
         };
-        conn.execute(
+        self.conn.execute(
             "INSERT INTO seed VALUES (?1)",
             [serde_json::to_string(&seed)?],
         )?;
-        conn.execute_batch("COMMIT")?;
-        conn.close().map_err(|(_, err)| err)?;
-        file.as_file().sync_all()?;
-        Ok((written, PreparedArchive(file)))
+        self.conn.execute_batch("COMMIT")?;
+        self.conn.close().map_err(|(_, err)| err)?;
+        self.file.as_file().sync_all()?;
+        Ok((written, PreparedArchive(self.file)))
     }
 }
 

@@ -801,30 +801,36 @@ mod tests {
     }
     #[test]
     fn cancelling_native_write_removes_temporary_history() {
-        let root = tempfile::tempdir().unwrap();
-        let env = env_for(root.path());
-        let cwd = root.path().join("work");
-        fs::create_dir(&cwd).unwrap();
-        let mut archive = archive::ArchiveWriter::new(root.path()).unwrap();
-        for turn in fixture() {
-            archive.push(&turn).unwrap();
+        for cancel_at in [0, 2] {
+            let root = tempfile::tempdir().unwrap();
+            let env = env_for(root.path());
+            let cwd = root.path().join("work");
+            fs::create_dir(&cwd).unwrap();
+            let mut archive = archive::ArchiveWriter::new(root.path()).unwrap();
+            for turn in fixture() {
+                archive.push(&turn).unwrap();
+            }
+            assert!(matches!(
+                archive.finish(AgentType::ClaudeCode, &env, &cwd, |written, _, _| {
+                    if written >= cancel_at {
+                        Err(NativeForkError::Cancelled)
+                    } else {
+                        Ok(())
+                    }
+                }),
+                Err(NativeForkError::Cancelled)
+            ));
+            let paths: Vec<_> = walkdir::WalkDir::new(root.path())
+                .into_iter()
+                .map(Result::unwrap)
+                .filter(|entry| entry.file_type().is_file())
+                .map(|entry| entry.into_path())
+                .collect();
+            assert!(
+                paths.is_empty(),
+                "cancelling at turn {cancel_at} left files: {paths:?}"
+            );
         }
-        assert!(matches!(
-            archive.finish(AgentType::ClaudeCode, &env, &cwd, |written, _, _| {
-                if written > 1 {
-                    Err(NativeForkError::Cancelled)
-                } else {
-                    Ok(())
-                }
-            }),
-            Err(NativeForkError::Cancelled)
-        ));
-        let paths: Vec<_> = walkdir::WalkDir::new(root.path())
-            .into_iter()
-            .filter_map(Result::ok)
-            .filter(|p| p.file_type().is_file())
-            .collect();
-        assert!(paths.is_empty());
     }
     #[test]
     fn antigravity_fork_reads_full_message_bodies() {
