@@ -3603,7 +3603,8 @@ export function ConversationDetailPanel() {
     // must cover the whole transcript, so fetch the legacy full response on
     // demand. The window is full when it starts at offset 0.
     if (isWindowedDetail(detail) && detail.turns_offset > 0) {
-      const id = session.dbConversationId ?? activeConversationTab.conversationId
+      const id =
+        session.dbConversationId ?? activeConversationTab.conversationId
       detail = await getFolderConversation(id)
       // Indexed histories may keep the response small even without a window.
       // Export covers the older pages too. Require the same prefix on each
