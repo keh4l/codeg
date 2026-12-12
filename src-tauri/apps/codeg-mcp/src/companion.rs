@@ -226,6 +226,10 @@ pub struct CompanionFeatures {
     /// keh4l build: the parent pushes results back when delegations finish,
     /// so the delegation tools say to end the turn instead of polling.
     pub push: bool,
+    /// Extension tools (`ext_<name>__<tool_id>`, extensions plan §7.7): the
+    /// parent bound some to this launch's token. Their names and schemas are
+    /// asked of the parent at `tools/list` time (`crate::ext_tools`).
+    pub extension_tools: bool,
 }
 
 impl CompanionFeatures {
@@ -253,6 +257,7 @@ impl CompanionFeatures {
                 computer_clipboard: false,
                 image: false,
                 push: false,
+                extension_tools: false,
             };
         };
         let mut f = Self {
@@ -272,6 +277,7 @@ impl CompanionFeatures {
             computer_clipboard: false,
             image: false,
             push: false,
+            extension_tools: false,
         };
         for tok in s.split(',').map(str::trim).filter(|t| !t.is_empty()) {
             match tok {
@@ -291,6 +297,9 @@ impl CompanionFeatures {
                 "computer_clipboard" => f.computer_clipboard = true,
                 "image" => f.image = true,
                 "push" => f.push = true,
+                codeg_protocol::acp::delegation::transport::EXTENSION_TOOLS_FEATURE => {
+                    f.extension_tools = true
+                }
                 _ => {}
             }
         }
@@ -387,6 +396,9 @@ impl CompanionFeatures {
             // Collects the answer to an `ask_user_question` that hit its wait cap.
             "get_question_answer" => self.ask,
             "image_generate" | "image_get_result" => self.image,
+            // Extension seam (§7.7): the whole `ext_…` namespace rides the
+            // feature word; which names exist is the parent's answer.
+            name if crate::ext_tools::is_extension_tool_name(name) => self.extension_tools,
             _ => false,
         }
     }
@@ -781,6 +793,14 @@ pub async fn dispatch_line(
                 }
             }
             fork_tools::extend_tool_list(ctx, &mut tools).await;
+            // Extension seam (§7.7): the extension tools bound to this launch,
+            // asked of the parent; not in the embedded schema either.
+            if ctx.features.extension_tools {
+                let extension_tools = crate::ext_tools::list_tools(ctx).await;
+                if let Some(list) = tools.as_array_mut() {
+                    list.extend(extension_tools);
+                }
+            }
             LineAction::Respond(ok(id, json!({ "tools": tools })))
         }
         "tools/call" => build_tools_call_spawn(ctx.clone(), inflight, id, req.params).await,
@@ -1776,6 +1796,18 @@ async fn build_tools_call_spawn_inner(
                     .await
             });
             register_and_spawn(inflight, id, None, round_trip, render_personal_agent_result)
+                .await
+        }
+        // Extension seam (§7.7): an extension tool. The parent resolves the
+        // name against what it bound to this launch; a cancel drops the round
+        // trip, and the parent takes the closed socket as the cancel.
+        other if crate::ext_tools::is_extension_tool_name(other) => {
+            let req = crate::ext_tools::call_request(&ctx, other, arguments);
+            let round_trip = Box::pin(async move {
+                codeg_protocol::acp::delegation::transport::client_call_extension_tool_round_trip(&socket, &req)
+                    .await
+            });
+            register_and_spawn(inflight, id, None, round_trip, crate::ext_tools::render_call_result)
                 .await
         }
         other => LineAction::Respond(err(id, -32602, format!("unknown tool: {other}"))),
@@ -5535,6 +5567,7 @@ mod tests {
         computer_clipboard: false,
         image: false,
         push: false,
+        extension_tools: false,
     };
     const BOTH: CompanionFeatures = CompanionFeatures {
         delegation: true,
@@ -5553,6 +5586,7 @@ mod tests {
         computer_clipboard: false,
         image: false,
         push: false,
+        extension_tools: false,
     };
     const ASK_ONLY: CompanionFeatures = CompanionFeatures {
         delegation: false,
@@ -5571,6 +5605,7 @@ mod tests {
         computer_clipboard: false,
         image: false,
         push: false,
+        extension_tools: false,
     };
     const SESSIONS_ONLY: CompanionFeatures = CompanionFeatures {
         delegation: false,
@@ -5589,6 +5624,7 @@ mod tests {
         computer_clipboard: false,
         image: false,
         push: false,
+        extension_tools: false,
     };
 
     fn list_tool_names(action: LineAction) -> Vec<String> {
@@ -6183,6 +6219,7 @@ mod tests {
         computer_clipboard: false,
         image: false,
         push: false,
+        extension_tools: false,
     };
     const TASKBOARD_ONLY: CompanionFeatures = CompanionFeatures {
         delegation: false,
@@ -6201,6 +6238,7 @@ mod tests {
         computer_clipboard: false,
         image: false,
         push: false,
+        extension_tools: false,
     };
 
     /// The two authoring groups gate independently: enabling one must not
@@ -6239,6 +6277,7 @@ mod tests {
         computer_clipboard: false,
         image: false,
         push: false,
+        extension_tools: false,
     };
 
     const PERSONAL_AGENT_TOOLS: [&str; 35] = [
@@ -7240,6 +7279,7 @@ mod tests {
         computer_clipboard: false,
         image: false,
         push: false,
+        extension_tools: false,
     };
 
     /// The browser group with `browser_eval` on top, which is the only way

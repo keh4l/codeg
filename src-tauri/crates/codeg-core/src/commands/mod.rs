@@ -3,6 +3,7 @@
 pub mod config_sync;
 pub mod conversation_ops;
 mod detail_cache;
+pub mod ext_workspace;
 pub mod folders;
 pub mod logging;
 pub mod officecli;

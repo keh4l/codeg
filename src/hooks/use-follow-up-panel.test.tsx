@@ -5,6 +5,7 @@ import type { ReactNode } from "react"
 
 import enMessages from "@/i18n/messages/en.json"
 import type { UseFollowUpQueueReturn } from "@/hooks/use-follow-up-queue"
+import { heldPromptOf, PromptDeniedError } from "@/lib/extensions/acp-compat"
 
 const api = vi.hoisted(() => ({
   followUpSteer: vi.fn(),
@@ -142,6 +143,52 @@ describe("useFollowUpPanel", () => {
       modeId: "code",
       adoptSendTimeMode: false,
     })
+  })
+
+  it("returns an extension's refusal without queueing the steer", async () => {
+    api.followUpSteer.mockResolvedValue({
+      how: "denied",
+      steerId: null,
+      itemId: null,
+      denial: { reason: "This conversation is read-only" },
+    })
+    const { result } = renderHook(
+      () => useFollowUpPanel({ ...base, queue: queue() }),
+      { wrapper }
+    )
+    await act(async () => {
+      await expect(
+        result.current.handleSteer("send this")
+      ).rejects.toBeInstanceOf(PromptDeniedError)
+    })
+    expect(api.followUpEnqueue).not.toHaveBeenCalled()
+  })
+
+  it("hands a rerouted draft's admission back to the composer", async () => {
+    const reroute = {
+      handle: "held-1",
+      display: {
+        text: "rewritten",
+        blocks: [{ type: "text", text: "rewritten" }],
+      },
+    }
+    api.followUpSteer.mockResolvedValue({
+      how: "not_running",
+      steerId: null,
+      itemId: null,
+      reroute,
+    })
+    const { result } = renderHook(
+      () => useFollowUpPanel({ ...base, conversationId: null, queue: queue() }),
+      { wrapper }
+    )
+    await act(async () => {
+      const error = await result.current
+        .handleSteer("original")
+        .catch((err: unknown) => err)
+      expect(heldPromptOf(error)).toEqual(reroute)
+    })
+    expect(api.followUpEnqueue).not.toHaveBeenCalled()
   })
 
   it("offers to put an undelivered steer back in the composer", async () => {

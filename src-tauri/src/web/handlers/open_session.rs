@@ -129,6 +129,11 @@ pub(crate) async fn acp_open_session_core(
         params.preferred_config_values.unwrap_or_default(),
     )
     .await;
+    // Match acp_connect's extension hook context on the fast web path.
+    let folder_id = match selection.folder_id {
+        Some(folder_id) => Some(folder_id),
+        None => acp_commands::draft_folder_id(&db.conn, params.working_dir.as_deref()).await,
+    };
     // A resumed session comes back while its agent is still loading it, so
     // the client's attach overlaps the load.
     let outcome = manager
@@ -141,6 +146,8 @@ pub(crate) async fn acp_open_session_core(
             emitter,
             selection.mode_id.clone(),
             selection.config_values.clone(),
+            selection.row_id,
+            folder_id,
         )
         .await?;
     if let Some(row_id) = selection.row_id {

@@ -101,6 +101,7 @@ describe("useConnectionLifecycle mode + send", () => {
     expect(h.sendPrompt).toHaveBeenCalledWith(draft().blocks, {
       clientMessageId: "m-1",
       modeId: "plan",
+      onDispatch: expect.any(Function),
     })
   })
 
@@ -110,6 +111,8 @@ describe("useConnectionLifecycle mode + send", () => {
     expect(h.setMode).toHaveBeenCalledWith("plan")
     expect(h.sendPrompt).toHaveBeenCalledWith(draft().blocks, {
       clientMessageId: "m-1",
+      modeId: null,
+      onDispatch: expect.any(Function),
     })
   })
 })

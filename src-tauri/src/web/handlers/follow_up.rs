@@ -47,6 +47,8 @@ pub struct EnqueueParams {
     /// keh4l build: the item id the client chose (a UUID).
     #[serde(default)]
     pub client_id: Option<String>,
+    #[serde(default)]
+    pub prompt_handle: Option<crate::acp::types::PromptHandle>,
 }
 
 pub async fn follow_up_enqueue(
@@ -61,6 +63,7 @@ pub async fn follow_up_enqueue(
             p.mode_id,
             p.adopt_send_time_mode.unwrap_or(false),
             p.client_id,
+            p.prompt_handle,
         )
         .await?,
     ))

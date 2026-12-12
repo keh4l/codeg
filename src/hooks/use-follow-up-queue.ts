@@ -45,7 +45,10 @@ import {
 import type { PromptDraft } from "@/lib/types"
 import { randomUUID } from "@/lib/utils"
 
-export interface UseFollowUpQueueReturn extends UseMessageQueueReturn {
+export interface UseFollowUpQueueReturn extends Omit<
+  UseMessageQueueReturn,
+  "holdItem"
+> {
   /** The queue lives on the server (the conversation exists). */
   serverMode: boolean
   /** Stopped or errored: nothing goes out until {@link resume}. */
@@ -191,6 +194,7 @@ export function useFollowUpQueue({
             blocks: item.draft.blocks,
             modeId: item.modeId,
             adoptSendTimeMode: item.adoptSendTimeMode === true,
+            ...(item.promptHandle ? { promptHandle: item.promptHandle } : {}),
           })
           localRemove(item.id)
         }
@@ -235,6 +239,7 @@ export function useFollowUpQueue({
         modeId,
         adoptSendTimeMode: opts?.adoptSendTimeMode === true,
         clientId: id,
+        ...(opts?.promptHandle ? { promptHandle: opts.promptHandle } : {}),
       }).then(
         () => true,
         (err) => {
@@ -253,9 +258,9 @@ export function useFollowUpQueue({
   )
 
   const requeueFront = useCallback<UseMessageQueueReturn["requeueFront"]>(
-    (draft, modeId) => {
-      if (conversationId == null) localRequeueFront(draft, modeId)
-      else enqueue(draft, modeId)
+    (draft, modeId, opts) => {
+      if (conversationId == null) localRequeueFront(draft, modeId, opts)
+      else enqueue(draft, modeId, opts)
     },
     [conversationId, localRequeueFront, enqueue]
   )

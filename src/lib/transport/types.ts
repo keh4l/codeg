@@ -106,6 +106,14 @@ export interface CallOptions {
    * WebTransport only.
    */
   retry?: { attempts: number; stillWanted?: () => boolean }
+  /**
+   * Cancels the call: WebTransport aborts the request (it rejects with the
+   * signal's reason), freeing its connection — a browser has only a few
+   * per host, and a long-poll nobody waits for any more would hold one
+   * until it answers. The Tauri and remote-desktop transports ignore this
+   * (their calls hold no browser connection).
+   */
+  signal?: AbortSignal
 }
 
 export interface Transport {

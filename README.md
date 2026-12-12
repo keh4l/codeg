@@ -340,6 +340,42 @@
 
 </details>
 
+### 引入的上游功能
+
+<table>
+  <tr>
+    <td width="50%" valign="top">🧩 <strong>扩展</strong><br/>在 Harness 中管理面板、主题、命令和智能体工具等扩展。</td>
+    <td width="50%" valign="top">🤖 <strong>个人助手</strong><br/>让有独立设置和记忆的助手分派任务、跟进 PR 和整理进展。</td>
+  </tr>
+</table>
+
+<details>
+<summary><strong>扩展</strong></summary>
+
+扩展默认开启，可在「设置 → 常规」的实验性功能中关闭。安装前请查看来源和权限。扩展接入独立版的服务端消息队列，暂停和恢复的操作照常使用。
+
+- [扩展](./docs/extensions.md)
+- [SDK](https://docs.codeg.app/zh/reference/extensions/)
+
+</details>
+
+<details>
+<summary><strong>个人助手</strong></summary>
+
+让有独立设置和记忆的助手分派任务、跟进 PR 和整理进展。
+
+- [个人助手](https://docs.codeg.app/zh/guide/assistants)
+- [偏好设置](https://docs.codeg.app/zh/guide/assistant-preferences)
+
+</details>
+
+<details>
+<summary><strong>智能体适配与修复</strong></summary>
+
+Claude Code 适配器 0.117.0 为用量页推送额度。Antigravity 1.5.28 支持从指定回复分叉。OpenCode 2.5.1 改善脚本状态和上下文用量显示。Kimi Code 2.10.0 的诊断要求 Node.js 24.15.0。
+
+</details>
+
 ### 发布方式
 
 |  | 定制版 | 官方版 |

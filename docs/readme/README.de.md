@@ -340,6 +340,42 @@
 
 </details>
 
+### Übernommene Funktionen aus dem Originalprojekt
+
+<table>
+  <tr>
+    <td width="50%" valign="top">🧩 <strong>Erweiterungen</strong><br/>Verwalte zusätzliche Ansichten, Themes, Befehle und Agentenwerkzeuge in Harness.</td>
+    <td width="50%" valign="top">🤖 <strong>Persönliche Assistenten</strong><br/>Assistenten mit eigenen Einstellungen und Gedächtnis können Aufgaben delegieren, Pull Requests verfolgen und den Fortschritt zusammenfassen.</td>
+  </tr>
+</table>
+
+<details>
+<summary><strong>Erweiterungen</strong></summary>
+
+Erweiterungen sind standardmäßig aktiv. Du kannst sie unter den experimentellen Funktionen in Einstellungen → Allgemein abschalten. Prüfe vor der Installation die Quelle und die Berechtigungen. Die Hooks arbeiten mit der serverseitigen Nachrichtenwarteschlange dieses Builds, die sich weiterhin anhalten und fortsetzen lässt.
+
+- [Erweiterungen](../extensions.md)
+- [SDK](https://docs.codeg.app/reference/extensions/)
+
+</details>
+
+<details>
+<summary><strong>Persönliche Assistenten</strong></summary>
+
+Assistenten mit eigenen Einstellungen und Gedächtnis können Aufgaben delegieren, Pull Requests verfolgen und den Fortschritt zusammenfassen.
+
+- [Persönliche Assistenten](https://docs.codeg.app/guide/assistants)
+- [Einstellungen](https://docs.codeg.app/guide/assistant-preferences)
+
+</details>
+
+<details>
+<summary><strong>Agentenupdates und Korrekturen</strong></summary>
+
+Der Claude-Code-Adapter 0.117.0 meldet Kontingente an die Nutzungsseite. Mit Antigravity 1.5.28 kannst du von einer ausgewählten Antwort abzweigen. OpenCode 2.5.1 verbessert die Anzeige von Skriptstatus und Kontextnutzung. Die Diagnose von Kimi Code 2.10.0 setzt Node.js 24.15.0 voraus.
+
+</details>
+
 ### Veröffentlichung
 
 |  | Diese Version | Offizielle Version |

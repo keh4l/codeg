@@ -94,6 +94,7 @@ import { BotAvatar } from "@/components/personal-agent/bot-avatar"
 import { useBranchChip, useResolvedTags } from "@/hooks/use-conversation-tags"
 import type { BlockingPromptKind } from "@/lib/blocking-prompts"
 import { useDetachAskConversation } from "./use-detach-ask-conversation"
+import { ExtensionSessionMenuItems } from "@/components/extensions/mounts/session-actions"
 import {
   DeleteConversationWorktreeOption,
   takeChosenDelegationWorktree,
@@ -962,6 +963,16 @@ export const SidebarConversationCard = memo(function SidebarConversationCard({
                   </ContextMenuItem>
                 </>
               )}
+            {/* Extension session actions (plan §8.5); nothing while
+                extensions are off. */}
+            <ExtensionSessionMenuItems
+              variant="context"
+              conversationId={conversation.id}
+              folderId={conversation.folder_id}
+              // A panel the action opens sees the current conversation:
+              // open this row's first, the way its click does.
+              onOpenConversation={handleClick}
+            />
             <ContextMenuSeparator />
             <ContextMenuItem
               variant="destructive"

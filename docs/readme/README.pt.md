@@ -340,6 +340,42 @@
 
 </details>
 
+### Recursos incorporados do projeto original
+
+<table>
+  <tr>
+    <td width="50%" valign="top">🧩 <strong>Extensões</strong><br/>Gerencie painéis, temas, comandos e ferramentas de agentes pelo Harness.</td>
+    <td width="50%" valign="top">🤖 <strong>Assistentes pessoais</strong><br/>Um assistente com configuração e memória próprias pode delegar tarefas, acompanhar PRs e resumir o progresso.</td>
+  </tr>
+</table>
+
+<details>
+<summary><strong>Extensões</strong></summary>
+
+As extensões ficam ativadas por padrão. Você pode desativá-las nos recursos experimentais em Configurações → Geral. Confira a origem e as permissões antes de instalar. Os hooks funcionam com a fila de mensagens no servidor desta versão, que ainda pode ser pausada e retomada.
+
+- [Extensões](../extensions.md)
+- [SDK](https://docs.codeg.app/reference/extensions/)
+
+</details>
+
+<details>
+<summary><strong>Assistentes pessoais</strong></summary>
+
+Um assistente com configuração e memória próprias pode delegar tarefas, acompanhar PRs e resumir o progresso.
+
+- [Assistentes pessoais](https://docs.codeg.app/guide/assistants)
+- [Preferências](https://docs.codeg.app/guide/assistant-preferences)
+
+</details>
+
+<details>
+<summary><strong>Atualizações e correções de agentes</strong></summary>
+
+O adaptador do Claude Code 0.117.0 envia as cotas à página de uso. O Antigravity 1.5.28 permite ramificar uma conversa a partir de uma resposta. O OpenCode 2.5.1 melhora a exibição do estado dos scripts e do uso de contexto. O diagnóstico do Kimi Code 2.10.0 exige Node.js 24.15.0.
+
+</details>
+
 ### Publicação
 
 |  | Esta versão | Versão oficial |

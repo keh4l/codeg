@@ -4,7 +4,12 @@
 
 import { getTransport } from "@/lib/transport"
 import type { CallOptions } from "@/lib/transport/types"
-import type { PromptInputBlock } from "@/lib/types"
+import type {
+  PromptDenial,
+  PromptHandle,
+  PromptInputBlock,
+  PromptReroute,
+} from "@/lib/types"
 import { randomUUID } from "@/lib/utils"
 
 /** keh4l build: a call that must not run twice, sent again on a network
@@ -64,11 +69,14 @@ export type FollowUpSteerHow =
   /** keh4l build: the turn had ended; queued as the next message
    *  (`nextMessage`). */
   | "next_message"
+  | "denied"
 
 export interface FollowUpSteerResult {
   how: FollowUpSteerHow
   steerId: string | null
   itemId: string | null
+  denial?: PromptDenial
+  reroute?: PromptReroute
 }
 
 export function followUpSteer(args: {
@@ -96,10 +104,11 @@ export function followUpEnqueue(args: {
   adoptSendTimeMode: boolean
   /** keh4l build: the item's id (a UUID), known before the server answers. */
   clientId?: string
+  promptHandle?: PromptHandle | null
 }): Promise<string> {
   return getTransport().call(
     "follow_up_enqueue",
-    args,
+    args.promptHandle ? { ...args, text: "", blocks: [] } : args,
     onceOnly(`follow_up_enqueue:${args.clientId ?? randomUUID()}`)
   )
 }

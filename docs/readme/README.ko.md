@@ -340,6 +340,42 @@
 
 </details>
 
+### 업스트림에서 가져온 기능
+
+<table>
+  <tr>
+    <td width="50%" valign="top">🧩 <strong>확장 기능</strong><br/>Harness에서 패널, 테마, 명령, 에이전트 도구를 관리할 수 있습니다.</td>
+    <td width="50%" valign="top">🤖 <strong>개인 어시스턴트</strong><br/>설정과 기억을 갖춘 어시스턴트가 작업을 위임하고 PR을 추적하며 진행 상황을 정리합니다.</td>
+  </tr>
+</table>
+
+<details>
+<summary><strong>확장 기능</strong></summary>
+
+확장 기능은 기본으로 켜집니다. 설정 → 일반의 실험 기능에서 끌 수 있습니다. 설치 전에 출처와 권한을 확인하세요. 확장 기능의 후크는 이 빌드의 서버 메시지 대기열과 함께 작동하며 대기열을 일시 중지하거나 재개할 수 있습니다.
+
+- [확장 기능](../extensions.md)
+- [SDK](https://docs.codeg.app/reference/extensions/)
+
+</details>
+
+<details>
+<summary><strong>개인 어시스턴트</strong></summary>
+
+설정과 기억을 갖춘 어시스턴트가 작업을 위임하고 PR을 추적하며 진행 상황을 정리합니다.
+
+- [개인 어시스턴트](https://docs.codeg.app/guide/assistants)
+- [환경설정](https://docs.codeg.app/guide/assistant-preferences)
+
+</details>
+
+<details>
+<summary><strong>에이전트 업데이트 및 수정</strong></summary>
+
+Claude Code 어댑터 0.117.0이 사용량 페이지에 한도를 전송합니다. Antigravity 1.5.28에서는 선택한 답변에서 대화를 분기할 수 있습니다. OpenCode 2.5.1은 스크립트 상태와 컨텍스트 사용량 표시를 개선합니다. Kimi Code 2.10.0 진단에는 Node.js 24.15.0이 필요합니다.
+
+</details>
+
 ### 배포 방식
 
 |  | 이 빌드 | 공식 빌드 |

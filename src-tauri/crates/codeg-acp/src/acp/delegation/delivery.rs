@@ -714,6 +714,7 @@ impl ParentDriver for ManagerParentDriver {
                 text: notice.text.clone(),
             }],
             expect_turns_completed: Some(turns_completed),
+            extension_frames: Vec::new(),
             reply: reply_tx,
         };
         if cmd_tx.send(command).await.is_err() {

@@ -34,6 +34,8 @@ import { saveConfigPreference } from "@/lib/selector-prefs-storage"
 import { inferLiveToolName } from "@/lib/tool-call-normalization"
 import { PACER_TICK_MS } from "@/lib/streaming/reveal-pacer"
 import type { AttachHandlers } from "@/lib/transport/types"
+import { acpRespondPermission } from "@/lib/api"
+import { PermissionAnswerRefusedError } from "@/lib/extensions/acp-compat"
 import {
   resetAppWorkspaceStore,
   useAppWorkspaceStore,
@@ -172,7 +174,10 @@ vi.mock("@/lib/api", () => ({
   acpConnect: h.acpConnect,
   acpDisconnect: h.acpDisconnect,
   acpGetSessionSnapshot: h.acpGetSessionSnapshot,
-  acpPrompt: vi.fn(),
+  acpPromptOutcome: vi.fn(async () => ({
+    kind: "admitted",
+    conversationId: null,
+  })),
   acpSetMode: vi.fn(),
   acpSetConfigOption: vi.fn(),
   acpCancel: h.acpCancel,
@@ -12315,5 +12320,84 @@ describe("steady reveal over a bursty link (fork)", () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe("AcpConnectionsProvider permission answer settlement", () => {
+  async function connectWithPermission() {
+    await mountProvider()
+    await act(async () => {
+      await h.actions!.connect(TAB, "claude_code", "/tmp/x", "sess-1")
+    })
+    emitAcpEvent(latestAttachHandlers(), {
+      seq: 1,
+      connection_id: "spawned-conn",
+      type: "permission_request",
+      request_id: "req-1",
+      tool_call: {},
+      options: [],
+    })
+    expect(h.store!.getConnection(TAB)?.pendingPermission?.request_id).toBe(
+      "req-1"
+    )
+  }
+
+  it("clears the card once the answer took effect", async () => {
+    await connectWithPermission()
+    vi.mocked(acpRespondPermission).mockResolvedValueOnce(undefined)
+    await act(async () => {
+      await h.actions!.respondPermission(TAB, "req-1", "allow-once")
+    })
+    expect(vi.mocked(acpRespondPermission)).toHaveBeenLastCalledWith(
+      "spawned-conn",
+      "req-1",
+      "allow-once",
+      { retry: { attempts: 2 } }
+    )
+    expect(h.store!.getConnection(TAB)?.pendingPermission).toBeNull()
+    expect(h.toastWarning).not.toHaveBeenCalled()
+  })
+
+  it("keeps the card and says why when the answer was refused", async () => {
+    await connectWithPermission()
+    vi.mocked(acpRespondPermission).mockRejectedValueOnce(
+      new PermissionAnswerRefusedError("an extension is still deciding")
+    )
+    const error = vi.spyOn(console, "error").mockImplementation(() => {})
+    let thrown: unknown
+    await act(async () => {
+      try {
+        await h.actions!.respondPermission(TAB, "req-1", "allow-once")
+      } catch (e) {
+        thrown = e
+      }
+    })
+    error.mockRestore()
+    expect(thrown).toBeInstanceOf(PermissionAnswerRefusedError)
+    expect(h.store!.getConnection(TAB)?.pendingPermission?.request_id).toBe(
+      "req-1"
+    )
+    expect(h.toastWarning).toHaveBeenCalledWith(
+      "permission.answerRefused",
+      expect.objectContaining({
+        description: "an extension is still deciding",
+      })
+    )
+  })
+
+  it("keeps the card on any other failure, as before", async () => {
+    await connectWithPermission()
+    vi.mocked(acpRespondPermission).mockRejectedValueOnce("Failed to fetch")
+    const error = vi.spyOn(console, "error").mockImplementation(() => {})
+    await act(async () => {
+      await h
+        .actions!.respondPermission(TAB, "req-1", "allow-once")
+        .catch(() => {})
+    })
+    error.mockRestore()
+    expect(h.store!.getConnection(TAB)?.pendingPermission?.request_id).toBe(
+      "req-1"
+    )
+    expect(h.toastWarning).not.toHaveBeenCalled()
   })
 })

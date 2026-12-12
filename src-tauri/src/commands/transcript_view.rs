@@ -518,6 +518,8 @@ mod tests {
             model: None,
             completed_at: None,
             agent_message_id: None,
+            send_id: None,
+            extension_appended: Vec::new(),
         }
     }
 

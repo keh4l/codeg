@@ -23,6 +23,7 @@ pub async fn follow_up_steer(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 #[cfg_attr(feature = "tauri-runtime", tauri::command)]
 pub async fn follow_up_enqueue(
     conversation_id: i32,
@@ -33,6 +34,7 @@ pub async fn follow_up_enqueue(
     adopt_send_time_mode: Option<bool>,
     // keh4l build: the item id the client chose (a UUID).
     client_id: Option<String>,
+    prompt_handle: Option<crate::acp::types::PromptHandle>,
 ) -> Result<String, AppCommandError> {
     follow_up::enqueue_as(
         conversation_id,
@@ -42,6 +44,7 @@ pub async fn follow_up_enqueue(
         mode_id,
         adopt_send_time_mode.unwrap_or(false),
         client_id,
+        prompt_handle,
     )
     .await
 }

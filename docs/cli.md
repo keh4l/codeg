@@ -181,6 +181,7 @@ codeg-cli result      RUN [--wait DUR] [--output-format FORMAT] [-o FILE]
 codeg-cli cancel      RUN [--json]
 codeg-cli automations [list] [--json]
 codeg-cli automations run ID [--wait DUR] [--json]
+codeg-cli extension   [SUBCOMMAND] [--json]
 ```
 
 No command means `run`: `codeg-cli "review it"` and `codeg-cli run "review it"`
@@ -200,6 +201,7 @@ or with another command, they are a usage error rather than quietly dropped.
 | `result` | The result of a run: one started with `--detach`, or one whose `codeg-cli` lost its Codeg. See [Detached runs](#detached-runs) |
 | `cancel` | Cancel a run |
 | `automations` | The automations saved in Codeg; `automations run ID` runs one now. See [Automations](#automations) |
+| `extension` | Create, validate, package, and manage [extensions](#extensions) |
 
 Global options:
 
@@ -278,6 +280,26 @@ run has started.
 
 **Losing Codeg.** When Codeg stops answering for 30 seconds, `codeg-cli` gives
 up with exit code 4. The run may still be going: the result has its link.
+
+## Extensions
+
+Use `extension init`, `extension validate`, and `extension pack` to prepare
+an extension on your machine. These commands work offline.
+
+```bash
+codeg-cli extension init my-board --template panel --id acme.my-board
+cd my-board
+npm install
+npm run build
+codeg-cli extension validate dist
+codeg-cli extension pack dist -o my-board.zip
+```
+
+Use `extension dev dist` to link the build to a running Codeg with extensions
+enabled. Use `extension list` to see installed extensions and
+`extension logs ID` to inspect their logs. For a lasting installation, run
+`extension install SOURCE` and review its permission prompt. The
+[extension guide](./extensions.md) covers sources and settings.
 
 ## Installing agents
 

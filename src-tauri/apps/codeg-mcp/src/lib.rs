@@ -5,5 +5,6 @@
 //! process is `codeg_protocol::acp::delegation::transport`.
 
 pub mod companion;
+pub mod ext_tools;
 mod fork_tools;
 pub mod parent_watcher;

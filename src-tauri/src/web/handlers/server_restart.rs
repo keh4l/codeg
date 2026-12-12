@@ -77,7 +77,7 @@ fn restart_impl(state: Arc<AppState>) -> Result<ServerRestartResult, AppCommandE
         busy()
     })?;
     let restart_delay_ms = crate::update::runtime::restart_delay_ms();
-    crate::update::schedule_restart(guard);
+    crate::update::schedule_restart(guard, Arc::clone(&state));
     Ok(ServerRestartResult {
         restart_delay_ms,
         capability: crate::update::runtime::capability(),

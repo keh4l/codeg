@@ -23,12 +23,46 @@ async fn engine_with_conversation() -> (Arc<Engine>, i32) {
         locks: Mutex::new(HashMap::new()),
         stops: Mutex::new(HashMap::new()),
         queued_at: Mutex::new(HashMap::new()),
+        admissions: Mutex::new(HashMap::new()),
     });
     (engine, conversation)
 }
 
 fn text(t: &str) -> Vec<PromptInputBlock> {
     vec![PromptInputBlock::Text { text: t.into() }]
+}
+
+#[tokio::test]
+async fn queue_persists_the_original_and_releases_its_live_approval() {
+    let (engine, conv) = engine_with_conversation().await;
+    let original = text("user draft");
+    let mut admission = prompt_admission::PromptAdmission::unchanged(&original);
+    admission.visible = text("rewritten draft");
+    let handle = PromptHandle::generate();
+    prompt_admission::restore_prompt_handle(handle.clone(), "queue-test", Some(conv), admission);
+    assert!(prompt_admission::original_for_follow_up(&handle, "queue-test", conv + 1).is_err());
+    let draft = prompt_admission::original_for_follow_up(&handle, "queue-test", conv).unwrap();
+
+    let id = engine
+        .enqueue_inner_as(
+            conv,
+            None,
+            native::steer_text(&draft),
+            draft,
+            ItemOptions::default(),
+            None,
+            Some(handle.clone()),
+        )
+        .await
+        .unwrap();
+    let view = engine.view(conv).await.unwrap();
+    assert_eq!(view.items[0].blocks, original);
+    assert_eq!(view.items[0].text, "user draft");
+    assert!(lock(&engine.admissions).contains_key(&id));
+
+    engine.clear_admission(&id);
+    assert!(prompt_admission::original_for_follow_up(&handle, "queue-test", conv).is_err());
+    assert_eq!(engine.view(conv).await.unwrap().items[0].blocks, original);
 }
 
 #[tokio::test]
@@ -175,6 +209,7 @@ async fn a_requeued_steer_goes_to_the_front() {
                 text: "now".into(),
                 blocks: text("now"),
             },
+            None,
         )
         .await;
     let view = engine.view(conv).await.unwrap();
@@ -189,11 +224,7 @@ async fn a_requeued_steer_goes_to_the_front() {
 
 #[test]
 fn views_serialize_for_the_frontend() {
-    let result = SteerResult {
-        how: SteerHow::NotRunning,
-        steer_id: None,
-        item_id: Some("i".into()),
-    };
+    let result = SteerResult::new(SteerHow::NotRunning, None, Some("i".into()));
     assert_eq!(
         serde_json::to_value(&result).unwrap(),
         serde_json::json!({"how": "not_running", "steerId": null, "itemId": "i"})
@@ -215,6 +246,7 @@ async fn a_client_chosen_id_names_one_item() {
             text("a"),
             ItemOptions::default(),
             Some(client_id.clone()),
+            None,
         )
         .await
         .unwrap();
@@ -227,6 +259,7 @@ async fn a_client_chosen_id_names_one_item() {
             text("a"),
             ItemOptions::default(),
             Some(client_id.clone()),
+            None,
         )
         .await
         .unwrap();
@@ -241,6 +274,7 @@ async fn a_client_chosen_id_names_one_item() {
             text("b"),
             ItemOptions::default(),
             Some("not-a-uuid".into()),
+            None,
         )
         .await
         .unwrap();

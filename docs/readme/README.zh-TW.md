@@ -340,6 +340,42 @@
 
 </details>
 
+### 引入的上游功能
+
+<table>
+  <tr>
+    <td width="50%" valign="top">🧩 <strong>擴充功能</strong><br/>在 Harness 裡管理面板、佈景主題、指令和智慧體工具等擴充功能。</td>
+    <td width="50%" valign="top">🤖 <strong>個人助手</strong><br/>讓擁有獨立設定與記憶的助手分派工作、追蹤 PR 並整理進度。</td>
+  </tr>
+</table>
+
+<details>
+<summary><strong>擴充功能</strong></summary>
+
+擴充功能預設開啟，可在「設定 → 一般」的實驗性功能中關閉。安裝前請查看來源與權限。擴充功能可搭配此版本的伺服器訊息佇列，暫停與繼續的操作照常使用。
+
+- [擴充功能](../extensions.md)
+- [SDK](https://docs.codeg.app/zh/reference/extensions/)
+
+</details>
+
+<details>
+<summary><strong>個人助手</strong></summary>
+
+讓擁有獨立設定與記憶的助手分派工作、追蹤 PR 並整理進度。
+
+- [個人助手](https://docs.codeg.app/zh/guide/assistants)
+- [偏好設定](https://docs.codeg.app/zh/guide/assistant-preferences)
+
+</details>
+
+<details>
+<summary><strong>智慧體更新與修正</strong></summary>
+
+Claude Code 轉接器 0.117.0 會向用量頁面推送額度。Antigravity 1.5.28 可從指定回覆分叉。OpenCode 2.5.1 改善指令碼狀態與上下文用量顯示。Kimi Code 2.10.0 的診斷要求 Node.js 24.15.0。
+
+</details>
+
 ### 發行方式
 
 |  | 客製版 | 官方版 |

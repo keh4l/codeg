@@ -34,6 +34,10 @@ import type { UseFollowUpQueueReturn } from "@/hooks/use-follow-up-queue"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { toErrorMessage } from "@/lib/app-error"
 import {
+  feedbackItemOrThrow,
+  PromptDeniedError,
+} from "@/lib/extensions/acp-compat"
+import {
   FOLLOW_UP_STEER_UNDELIVERED_EVENT,
   FOLLOW_UP_STEERS_CHANGED_EVENT,
   type FollowUpSteerRecord,
@@ -156,6 +160,10 @@ export function useFollowUpPanel({
         // message itself — one request instead of two.
         nextMessage: { modeId },
       })
+      if (result.denial) throw new PromptDeniedError(result.denial)
+      if (result.reroute?.handle) {
+        feedbackItemOrThrow({ ...result.reroute, kind: "rerouted" })
+      }
       if (result.how === "queued") {
         toast.info(t("steerQueued"))
       } else if (result.how === "not_running") {
@@ -179,7 +187,11 @@ export function useFollowUpPanel({
   const handleQueueSteer = useCallback(
     async (id: string) => {
       const result = await sendNow(id)
-      if (result?.how === "queued" && running) toast.info(t("steerQueued"))
+      if (result?.denial && !result.denial.cancelled) {
+        toast.error(t("sendFailed"), { description: result.denial.reason })
+      } else if (result?.how === "queued" && running) {
+        toast.info(t("steerQueued"))
+      }
     },
     [sendNow, running, t]
   )

@@ -54,6 +54,7 @@ import { TabSyncSettingsSection } from "@/components/settings/tab-sync-settings"
 // keh4l build: steer or queue while the agent replies.
 import { FollowUpSettingsSection } from "@/components/settings/follow-up-settings"
 import { WindowAttentionSettingsSection } from "@/components/settings/window-attention-settings"
+import { ExperimentalSettingsSection } from "@/components/extensions/experimental-settings-section"
 
 const TERMINAL_SHELL_OPTION_SYSTEM = "system"
 const TERMINAL_SHELL_OPTION_CUSTOM = "custom"
@@ -541,6 +542,9 @@ export function GeneralSettings() {
 
           <NotificationSoundSettingsSection />
         </SettingsGroup>
+
+        {/* Last on the page: features still settling. */}
+        <ExperimentalSettingsSection />
       </div>
     </ScrollArea>
   )

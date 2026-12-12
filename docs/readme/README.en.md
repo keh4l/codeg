@@ -340,6 +340,42 @@
 
 </details>
 
+### Features brought in from upstream
+
+<table>
+  <tr>
+    <td width="50%" valign="top">🧩 <strong>Extensions</strong><br/>Manage add-on panels, themes, commands, and agent tools in Harness.</td>
+    <td width="50%" valign="top">🤖 <strong>Personal assistants</strong><br/>Give an assistant its own settings and memory so it can delegate work, follow pull requests, and summarize progress.</td>
+  </tr>
+</table>
+
+<details>
+<summary><strong>Extensions</strong></summary>
+
+Extensions are on by default. You can turn them off under experimental features in Settings → General. Review the source and permissions before installing. Extension hooks work with this build's server-side message queue, including pause and resume.
+
+- [Extensions](../extensions.md)
+- [SDK](https://docs.codeg.app/reference/extensions/)
+
+</details>
+
+<details>
+<summary><strong>Personal assistants</strong></summary>
+
+Give an assistant its own settings and memory so it can delegate work, follow pull requests, and summarize progress.
+
+- [Personal assistants](https://docs.codeg.app/guide/assistants)
+- [Preferences](https://docs.codeg.app/guide/assistant-preferences)
+
+</details>
+
+<details>
+<summary><strong>Agent updates and fixes</strong></summary>
+
+The Claude Code 0.117.0 adapter pushes quota updates to the usage page. Antigravity 1.5.28 can fork from a selected reply. OpenCode 2.5.1 improves script status and context usage reporting. Kimi Code 2.10.0 diagnostics require Node.js 24.15.0.
+
+</details>
+
 ### Releases
 
 |  | This build | Official build |

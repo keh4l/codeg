@@ -340,6 +340,42 @@
 
 </details>
 
+### 上流から取り込んだ機能
+
+<table>
+  <tr>
+    <td width="50%" valign="top">🧩 <strong>拡張機能</strong><br/>パネル、テーマ、コマンド、エージェント用ツールを Harness で管理できます。</td>
+    <td width="50%" valign="top">🤖 <strong>パーソナルアシスタント</strong><br/>設定と記憶を持つアシスタントに、作業の分担、PR の追跡、進捗の整理を任せられます。</td>
+  </tr>
+</table>
+
+<details>
+<summary><strong>拡張機能</strong></summary>
+
+拡張機能はデフォルトで有効です。「設定 → 一般」の実験的な機能から無効にできます。インストール前に配布元と権限を確認してください。拡張機能のフックは、このビルドのサーバー側メッセージキューと一緒に使えます。キューは従来どおり一時停止と再開ができます。
+
+- [拡張機能](../extensions.md)
+- [SDK](https://docs.codeg.app/reference/extensions/)
+
+</details>
+
+<details>
+<summary><strong>パーソナルアシスタント</strong></summary>
+
+設定と記憶を持つアシスタントに、作業の分担、PR の追跡、進捗の整理を任せられます。
+
+- [パーソナルアシスタント](https://docs.codeg.app/guide/assistants)
+- [環境設定](https://docs.codeg.app/guide/assistant-preferences)
+
+</details>
+
+<details>
+<summary><strong>エージェントの更新と修正</strong></summary>
+
+Claude Code アダプター 0.117.0 が使用量ページにクォータを通知します。Antigravity 1.5.28 では指定した返信から会話を分岐できます。OpenCode 2.5.1 はスクリプトの状態とコンテキスト使用量の表示を改善します。Kimi Code 2.10.0 の診断には Node.js 24.15.0 が必要です。
+
+</details>
+
 ### 配布方法
 
 |  | このビルド | 公式版 |

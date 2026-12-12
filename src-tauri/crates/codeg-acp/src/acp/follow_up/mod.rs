@@ -34,7 +34,12 @@ use crate::acp::connection::ConnectionCommand;
 use crate::acp::error::AcpError;
 use crate::acp::internal_bus::InternalEventBus;
 use crate::acp::manager::ConnectionManager;
-use crate::acp::types::{AcpEvent, ConnectionStatus, PromptInputBlock};
+use crate::acp::feedback::FeedbackSubmitOutcome;
+use crate::acp::prompt_admission::{self, PromptSource};
+use crate::acp::types::{
+    AcpEvent, ConnectionStatus, PromptDenial, PromptHandle, PromptInputBlock, PromptReroute,
+    PromptSendOutcome,
+};
 use crate::app_error::AppCommandError;
 use crate::db::entities::{conversation, follow_up_queue, steer_record};
 use crate::db::service::follow_up_service::{self, NewItem};
@@ -114,6 +119,7 @@ pub enum SteerHow {
     /// keh4l build: the turn had already ended, and the message was queued
     /// as the next one (`steer_or_queue`).
     NextMessage,
+    Denied,
 }
 
 /// keh4l build: how to queue a steer whose turn has already ended
@@ -131,6 +137,22 @@ pub struct SteerResult {
     pub how: SteerHow,
     pub steer_id: Option<String>,
     pub item_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reroute: Option<PromptReroute>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub denial: Option<PromptDenial>,
+}
+
+impl SteerResult {
+    fn new(how: SteerHow, steer_id: Option<String>, item_id: Option<String>) -> Self {
+        Self {
+            how,
+            steer_id,
+            item_id,
+            reroute: None,
+            denial: None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -201,6 +223,9 @@ pub struct Engine {
     stops: Mutex<HashMap<i32, Instant>>,
     /// When a message was last queued, per conversation.
     queued_at: Mutex<HashMap<i32, Instant>>,
+    /// One-shot approvals remain in memory. A saved row always contains the
+    /// original draft so it can be admitted again after expiry or restart.
+    admissions: Mutex<HashMap<String, (Instant, PromptHandle)>>,
 }
 
 static ENGINE: OnceLock<Arc<Engine>> = OnceLock::new();
@@ -226,6 +251,7 @@ pub fn start(runtime: Runtime) -> futures_util::future::BoxFuture<'static, ()> {
         locks: Mutex::new(HashMap::new()),
         stops: Mutex::new(HashMap::new()),
         queued_at: Mutex::new(HashMap::new()),
+        admissions: Mutex::new(HashMap::new()),
     });
     if ENGINE.set(engine.clone()).is_err() {
         return Box::pin(async {});
@@ -437,21 +463,57 @@ impl Engine {
             }
         }
         let folder_id = self.folder_of(conversation_id).await;
-        let sent = self
-            .rt
-            .manager
-            .send_prompt_linked_with_message_id(
-                &self.rt.db,
-                connection_id,
-                view.blocks,
-                folder_id,
-                Some(conversation_id),
-                None,
-                Some(item.id.clone()),
-            )
-            .await;
+        let manager = &self.rt.manager;
+        let handle = lock(&self.admissions)
+            .get(&item.id)
+            .map(|(_, handle)| handle.clone());
+        let sent_by_handle = match handle {
+            Some(handle) => Some(
+                manager
+                    .send_prompt_by_handle(
+                        &self.rt.db,
+                        connection_id,
+                        handle,
+                        folder_id,
+                        Some(conversation_id),
+                        Some(item.id.clone()),
+                    )
+                    .await,
+            ),
+            None => None,
+        };
+        let sent = match sent_by_handle {
+            Some(Err(AcpError::PromptHandleRejected(_))) | None => {
+                self.clear_admission(&item.id);
+                manager
+                    .send_prompt_linked_with_message_id(
+                        &self.rt.db,
+                        connection_id,
+                        view.blocks,
+                        folder_id,
+                        Some(conversation_id),
+                        None,
+                        Some(item.id.clone()),
+                        PromptSource::user(),
+                    )
+                    .await
+            }
+            Some(result) => result,
+        };
+        let sent = match sent {
+            Ok(PromptSendOutcome::Rerouted(reroute)) => {
+                self.keep_admission(&item.id, reroute.handle);
+                return Ok(false);
+            }
+            Ok(PromptSendOutcome::Denied(denial)) => {
+                self.clear_admission(&item.id);
+                Err(AcpError::PromptDenied(denial.reason))
+            }
+            other => other,
+        };
         match sent {
             Ok(_) => {
+                self.clear_admission(&item.id);
                 follow_up_service::remove(self.db(), &item.id).await?;
                 self.broadcast_queue(conversation_id).await;
                 Ok(true)
@@ -464,6 +526,24 @@ impl Engine {
                 }
                 Err(acp_err(err))
             }
+        }
+    }
+
+    fn keep_admission(&self, id: &str, handle: Option<PromptHandle>) {
+        let Some(handle) = handle else { return };
+        let now = Instant::now();
+        let mut admissions = lock(&self.admissions);
+        admissions.retain(|_, (at, _)| now.duration_since(*at) < prompt_admission::PROMPT_HANDLE_TTL);
+        if let Some((_, old)) = admissions.insert(id.to_string(), (now, handle.clone())) {
+            if old != handle {
+                prompt_admission::release_prompt_handles(&[old]);
+            }
+        }
+    }
+
+    fn clear_admission(&self, id: &str) {
+        if let Some((_, handle)) = lock(&self.admissions).remove(id) {
+            prompt_admission::release_prompt_handles(&[handle]);
         }
     }
 
@@ -579,7 +659,7 @@ impl Engine {
             return;
         };
         if !ended {
-            self.requeue_steer(&connection_id, pending).await;
+            self.requeue_steer(&connection_id, pending, None).await;
             restart::finish(&connection_id);
             return;
         }
@@ -600,6 +680,7 @@ impl Engine {
                     pending.conversation_id,
                     None,
                     Some(pending.steer_id.clone()),
+                    PromptSource::user(),
                 )
                 .await;
             match sent {
@@ -610,24 +691,40 @@ impl Engine {
             }
         };
         match outcome {
-            Ok(_) => {
+            Ok(PromptSendOutcome::Admitted { .. }) => {
                 self.set_steer_status(&pending.steer_id, pending.conversation_id, "sent")
                     .await;
             }
+            Ok(PromptSendOutcome::Rerouted(reroute)) => {
+                self.requeue_steer(&connection_id, pending, reroute.handle).await;
+            }
+            Ok(PromptSendOutcome::Denied(_)) => {
+                self.undelivered(&connection_id, pending).await;
+            }
             Err(err) => {
                 tracing::warn!(target: "codeg_lib::acp::follow_up", "[follow-up] restart prompt failed: {err}");
-                self.requeue_steer(&connection_id, pending).await;
+                self.requeue_steer(&connection_id, pending, None).await;
             }
         }
         restart::finish(&connection_id);
     }
 
     /// A steer that could not go into its turn waits at the front of the queue.
-    async fn requeue_steer(&self, connection_id: &str, pending: restart::PendingRestart) {
+    async fn requeue_steer(
+        &self,
+        connection_id: &str,
+        pending: restart::PendingRestart,
+        handle: Option<PromptHandle>,
+    ) {
         let Some(conversation_id) = pending.conversation_id else {
+            if let Some(handle) = handle {
+                prompt_admission::release_prompt_handles(&[handle]);
+            }
             self.undelivered(connection_id, pending).await;
             return;
         };
+        let guard = self.conversation_lock(conversation_id);
+        let guard = guard.lock().await;
         match self
             .insert(
                 conversation_id,
@@ -641,13 +738,18 @@ impl Engine {
             )
             .await
         {
-            Ok(_) => {
+            Ok(id) => {
+                self.keep_admission(&id, handle);
+                drop(guard);
                 self.set_steer_status(&pending.steer_id, Some(conversation_id), "requeued")
                     .await;
                 self.broadcast_queue(conversation_id).await;
                 let _ = self.flush(conversation_id, connection_id).await;
             }
             Err(err) => {
+                if let Some(handle) = handle {
+                    prompt_admission::release_prompt_handles(&[handle]);
+                }
                 tracing::warn!(target: "codeg_lib::acp::follow_up", "[follow-up] requeueing a steer: {err}");
                 self.undelivered(connection_id, pending).await;
             }
@@ -660,6 +762,7 @@ impl Engine {
         conversation_id: Option<i32>,
         text: String,
         blocks: Vec<PromptInputBlock>,
+        already_queued: bool,
     ) -> Result<SteerResult, AppCommandError> {
         let state = self
             .rt
@@ -702,23 +805,25 @@ impl Engine {
                 .submit_follow_up_steer(connection_id, text.clone(), blocks.clone(), conversation_id)
                 .await
             {
-                Ok(item) => {
+                Ok(FeedbackSubmitOutcome::Submitted { item }) => {
                     if item.status != crate::acp::feedback::FeedbackStatus::Sent {
-                        self.record_steer(&item.id, conversation_id, "native", &text, "sent")
+                        self.record_steer(&item.id, conversation_id, "native", &item.text, "sent")
                             .await;
                     }
-                    return Ok(SteerResult {
-                        how: SteerHow::Native,
-                        steer_id: Some(item.id),
-                        item_id: None,
-                    });
+                    return Ok(SteerResult::new(SteerHow::Native, Some(item.id), None));
+                }
+                Ok(FeedbackSubmitOutcome::Rerouted(reroute)) => {
+                    let mut result = SteerResult::new(SteerHow::NotRunning, None, None);
+                    result.reroute = Some(reroute);
+                    return Ok(result);
+                }
+                Ok(FeedbackSubmitOutcome::Denied(denial)) => {
+                    let mut result = SteerResult::new(SteerHow::Denied, None, None);
+                    result.denial = Some(denial);
+                    return Ok(result);
                 }
                 Err(AcpError::NoActiveTurn) => {
-                    return Ok(SteerResult {
-                        how: SteerHow::NotRunning,
-                        steer_id: None,
-                        item_id: None,
-                    })
+                    return Ok(SteerResult::new(SteerHow::NotRunning, None, None));
                 }
                 Err(err) => {
                     tracing::warn!(target: "codeg_lib::acp::follow_up", "[follow-up] native steer failed, falling back: {err}");
@@ -736,11 +841,7 @@ impl Engine {
             }
         }
         match route {
-            SteerRoute::NotRunning => Ok(SteerResult {
-                how: SteerHow::NotRunning,
-                steer_id: None,
-                item_id: None,
-            }),
+            SteerRoute::NotRunning => Ok(SteerResult::new(SteerHow::NotRunning, None, None)),
             SteerRoute::Restart => {
                 let steer_id = uuid::Uuid::new_v4().to_string();
                 let pending = restart::PendingRestart {
@@ -756,24 +857,22 @@ impl Engine {
                         let engine = self.clone();
                         let conn = connection_id.to_string();
                         tokio::spawn(async move { engine.run_restart(conn).await });
-                        Ok(SteerResult {
-                            how: SteerHow::Restart,
-                            steer_id: Some(steer_id),
-                            item_id: None,
-                        })
+                        Ok(SteerResult::new(SteerHow::Restart, Some(steer_id), None))
                     }
-                    restart::Begin::Joined => Ok(SteerResult {
-                        how: SteerHow::Restart,
-                        steer_id: restart::pending(connection_id).map(|p| p.steer_id),
-                        item_id: None,
-                    }),
+                    restart::Begin::Joined => Ok(SteerResult::new(SteerHow::Restart, restart::pending(connection_id).map(|p| p.steer_id), None)),
                     // The previous restart's prompt is about to start a turn;
                     // this one waits for it rather than cutting it off again.
                     restart::Begin::Busy => {
-                        self.queue_steer(conversation_id, connection_id, text, blocks)
-                            .await
+                        if already_queued {
+                            Ok(SteerResult::new(SteerHow::Queued, None, None))
+                        } else {
+                            self.queue_steer(conversation_id, connection_id, text, blocks).await
+                        }
                     }
                 }
+            }
+            SteerRoute::Queue | SteerRoute::Native if already_queued => {
+                Ok(SteerResult::new(SteerHow::Queued, None, None))
             }
             SteerRoute::Queue | SteerRoute::Native => {
                 self.queue_steer(conversation_id, connection_id, text, blocks)
@@ -790,8 +889,8 @@ impl Engine {
         blocks: Vec<PromptInputBlock>,
         next: NextMessage,
     ) -> Result<SteerResult, AppCommandError> {
-        let result = self
-            .steer_inner(connection_id, conversation_id, text.clone(), blocks.clone())
+        let mut result = self
+            .steer_inner(connection_id, conversation_id, text.clone(), blocks.clone(), false)
             .await?;
         if result.how != SteerHow::NotRunning {
             return Ok(result);
@@ -803,8 +902,9 @@ impl Engine {
         let Some(conversation_id) = conversation_id.or(bound) else {
             return Ok(result);
         };
+        let handle = result.reroute.take().and_then(|reroute| reroute.handle);
         let item_id = self
-            .enqueue_inner(
+            .enqueue_inner_as(
                 conversation_id,
                 Some(connection_id),
                 text,
@@ -813,13 +913,11 @@ impl Engine {
                     mode_id: next.mode_id,
                     adopt_send_time_mode: false,
                 },
+                None,
+                handle,
             )
             .await?;
-        Ok(SteerResult {
-            how: SteerHow::NextMessage,
-            steer_id: None,
-            item_id: Some(item_id),
-        })
+        Ok(SteerResult::new(SteerHow::NextMessage, None, Some(item_id)))
     }
 
     async fn queue_steer(
@@ -843,11 +941,7 @@ impl Engine {
                 },
             )
             .await?;
-        Ok(SteerResult {
-            how: SteerHow::Queued,
-            steer_id: None,
-            item_id: Some(item_id),
-        })
+        Ok(SteerResult::new(SteerHow::Queued, None, Some(item_id)))
     }
 
     async fn enqueue_inner(
@@ -858,13 +952,14 @@ impl Engine {
         blocks: Vec<PromptInputBlock>,
         options: ItemOptions,
     ) -> Result<String, AppCommandError> {
-        self.enqueue_inner_as(conversation_id, connection_id, text, blocks, options, None)
+        self.enqueue_inner_as(conversation_id, connection_id, text, blocks, options, None, None)
             .await
     }
 
     /// `enqueue_inner`, keh4l build: under the id the client chose (a UUID),
     /// so it can remove or edit the item before the broadcast that confirms
     /// it; the same id again is the same item, not a second one.
+    #[allow(clippy::too_many_arguments)]
     async fn enqueue_inner_as(
         &self,
         conversation_id: i32,
@@ -873,7 +968,10 @@ impl Engine {
         blocks: Vec<PromptInputBlock>,
         options: ItemOptions,
         client_id: Option<String>,
+        handle: Option<PromptHandle>,
     ) -> Result<String, AppCommandError> {
+        let guard = self.conversation_lock(conversation_id);
+        let guard = guard.lock().await;
         let client_id = client_id.filter(|id| uuid::Uuid::parse_str(id).is_ok());
         if let Some(id) = &client_id {
             if follow_up_service::get(self.db(), id).await?.is_some() {
@@ -883,6 +981,8 @@ impl Engine {
         let id = self
             .insert_with_id(conversation_id, text, blocks, options, None, client_id)
             .await?;
+        self.keep_admission(&id, handle);
+        drop(guard);
         lock(&self.queued_at).insert(conversation_id, Instant::now());
         // A new message lets a held queue go.
         self.set_held(conversation_id, false);
@@ -906,7 +1006,7 @@ pub async fn steer(
     blocks: Vec<PromptInputBlock>,
 ) -> Result<SteerResult, AppCommandError> {
     engine()?
-        .steer_inner(connection_id, conversation_id, text, blocks)
+        .steer_inner(connection_id, conversation_id, text, blocks, false)
         .await
 }
 
@@ -964,6 +1064,8 @@ pub async fn enqueue(
 
 /// [`enqueue`] under the id the client chose (keh4l build; see
 /// `enqueue_inner_as`).
+#[allow(clippy::too_many_arguments)]
+#[codeg_macros::boxed_async]
 pub async fn enqueue_as(
     conversation_id: i32,
     connection_id: Option<&str>,
@@ -972,8 +1074,20 @@ pub async fn enqueue_as(
     mode_id: Option<String>,
     adopt_send_time_mode: bool,
     client_id: Option<String>,
+    prompt_handle: Option<PromptHandle>,
 ) -> Result<String, AppCommandError> {
-    engine()?
+    let engine = engine()?;
+    let (text, blocks) = match prompt_handle.as_ref() {
+        Some(handle) => {
+            let conn_id = connection_id
+                .ok_or_else(|| AppCommandError::invalid_input("queued prompt needs a connection"))?;
+            let original = prompt_admission::original_for_follow_up(handle, conn_id, conversation_id)
+                .map_err(|err| acp_err(err.into()))?;
+            (native::steer_text(&original), original)
+        }
+        None => (text, blocks),
+    };
+    engine
         .enqueue_inner_as(
             conversation_id,
             connection_id,
@@ -984,6 +1098,7 @@ pub async fn enqueue_as(
                 adopt_send_time_mode,
             },
             client_id,
+            prompt_handle,
         )
         .await
 }
@@ -998,6 +1113,11 @@ pub async fn update(
     blocks: Vec<PromptInputBlock>,
 ) -> Result<(), AppCommandError> {
     let engine = engine()?;
+    let old = follow_up_service::get(engine.db(), item_id)
+        .await?
+        .ok_or_else(|| AppCommandError::not_found("queued message not found"))?;
+    let guard = engine.conversation_lock(old.conversation_id);
+    let _guard = guard.lock().await;
     let row = follow_up_service::update_content(
         engine.db(),
         item_id,
@@ -1007,13 +1127,20 @@ pub async fn update(
     )
     .await?
     .ok_or_else(|| AppCommandError::not_found("queued message not found"))?;
+    engine.clear_admission(item_id);
     engine.broadcast_queue(row.conversation_id).await;
     Ok(())
 }
 
 pub async fn remove(item_id: &str) -> Result<(), AppCommandError> {
     let engine = engine()?;
-    if let Some(row) = follow_up_service::remove(engine.db(), item_id).await? {
+    let Some(row) = follow_up_service::get(engine.db(), item_id).await? else {
+        return Ok(());
+    };
+    let guard = engine.conversation_lock(row.conversation_id);
+    let _guard = guard.lock().await;
+    if follow_up_service::remove(engine.db(), item_id).await?.is_some() {
+        engine.clear_admission(item_id);
         engine.broadcast_queue(row.conversation_id).await;
     }
     Ok(())
@@ -1062,11 +1189,17 @@ pub async fn send_now(item_id: &str, connection_id: &str) -> Result<SteerResult,
         .await?
         .ok_or_else(|| AppCommandError::not_found("queued message not found"))?;
     let conversation_id = row.conversation_id;
+    let guard = engine.conversation_lock(conversation_id);
+    let _guard = guard.lock().await;
+    let row = follow_up_service::get(engine.db(), item_id)
+        .await?
+        .ok_or_else(|| AppCommandError::not_found("queued message not found"))?;
     let running = engine.turn_in_flight(connection_id).await.unwrap_or(false);
-    if running {
+    let already_admitted = lock(&engine.admissions).contains_key(item_id);
+    if running && !already_admitted {
         let view = item_view(row.clone());
-        let result = engine
-            .steer_inner(connection_id, Some(conversation_id), view.text, view.blocks)
+        let mut result = engine
+            .steer_inner(connection_id, Some(conversation_id), view.text, view.blocks, true)
             .await?;
         match result.how {
             SteerHow::Native | SteerHow::Restart => {
@@ -1075,35 +1208,23 @@ pub async fn send_now(item_id: &str, connection_id: &str) -> Result<SteerResult,
                 return Ok(result);
             }
             SteerHow::Queued => {
-                // It went back into the queue as a new item; drop the copy.
-                if let Some(new_id) = result.item_id.as_deref() {
-                    follow_up_service::remove(engine.db(), new_id).await?;
-                    engine.broadcast_queue(conversation_id).await;
-                }
-                return Ok(SteerResult {
-                    how: SteerHow::Queued,
-                    steer_id: None,
-                    item_id: Some(item_id.to_string()),
-                });
+                result.item_id = Some(item_id.to_string());
+                return Ok(result);
             }
-            // `steer_inner` never queues on its own (`steer_or_queue` does).
-            SteerHow::NotRunning | SteerHow::NextMessage => {}
+            SteerHow::Denied => return Ok(result),
+            SteerHow::NotRunning | SteerHow::NextMessage => {
+                engine.keep_admission(item_id, result.reroute.take().and_then(|r| r.handle));
+            }
         }
     }
-    let guard = engine.conversation_lock(conversation_id);
-    let _guard = guard.lock().await;
     let sent = engine
         .send_item_locked(conversation_id, connection_id, row)
         .await?;
-    Ok(SteerResult {
-        how: if sent {
-            SteerHow::NotRunning
-        } else {
-            SteerHow::Queued
-        },
-        steer_id: None,
-        item_id: Some(item_id.to_string()),
-    })
+    Ok(SteerResult::new(
+        if sent { SteerHow::NotRunning } else { SteerHow::Queued },
+        None,
+        Some(item_id.to_string()),
+    ))
 }
 
 pub async fn steers(conversation_id: i32) -> Result<Vec<SteerRecord>, AppCommandError> {
