@@ -69,6 +69,9 @@
     <td colspan="2" valign="top">🔐 <strong>Mac updates without repeated Keychain prompts</strong><br/>Codeg encrypts the tokens, keys, and sign-ins it manages on this Mac. After the one-time import, updates no longer access the Keychain for them.</td>
   </tr>
   <tr>
+    <td colspan="2" valign="top">🔀 <strong>Continue with another agent</strong><br/>Right-click a conversation to continue with Claude Code, Codex, Antigravity, or another installed and enabled agent. The new conversation uses the same working directory and the original stays available.</td>
+  </tr>
+  <tr>
     <td colspan="2" valign="top">🛠️ <strong>Maintained independently</strong><br/>Development and releases now use this repository’s <code>main</code>. Upstream changes are no longer merged on a schedule. Some changes from before the transition: The built-in Kiro CLI, the first thing this build added, has been part of the official build since 0.36.0. Claude Code thinking summaries use the official build's switch from 0.41.3-1 on: “Show Claude's thinking summaries” in Settings → Agents → Claude Code, off by default. From 0.46.0-1 the suggested next message is filled in the official way: Tab on a computer, the lightbulb button beside Send on a phone. From 0.49.0 on, creating and editing assistants uses the official build's Personal Assistants (built-in natural-language creation and updates with confirmation cards and undo). The mobile open-tabs switcher and automatic mobile tab pinning have been part of the official build since 0.50.2 (the title bar's count button switches open conversations and files). Live streaming for Codex self-started turns joined the official build in 0.51.0; this build keeps Claude Code self-started turns and sidebar In Progress syncing.</td>
   </tr>
 </table>
@@ -337,6 +340,15 @@
 
 - On the first upgrade, macOS may ask permission to copy old credentials. The originals are left untouched. If an item is denied or unavailable, re-enter it in its usual settings page or sign in again.
 - The encrypted database and its separate key are restricted to the current macOS user and are excluded from Codeg backup and config sync. Programs running as that user that can read both files can still obtain the credentials. Other platforms, model provider settings, and agent sign-ins are unchanged.
+
+</details>
+
+<details>
+<summary><strong>Continue with another agent</strong></summary>
+<br/>
+
+- Right-click a conversation and choose an agent under “Continue with another agent”. Codeg opens a new tab with an editable draft containing a source link, the first user request with text, and recent saved messages and tool output. Review or edit the draft before sending.
+- Files and uncommitted changes stay in the working directory. Native session history, images, running jobs, queued messages, and permission decisions stay with the source. Long transcripts are trimmed and marked. The source agent can be offline or out of quota.
 
 </details>
 

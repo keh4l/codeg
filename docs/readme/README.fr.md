@@ -69,6 +69,9 @@
     <td colspan="2" valign="top">🔐 <strong>Mises à jour Mac sans demandes répétées du trousseau</strong><br/>Codeg chiffre sur ce Mac les jetons, les clés et les identifiants qu’il gère. Après le premier import, les mises à jour ne consultent plus le trousseau pour les lire.</td>
   </tr>
   <tr>
+    <td colspan="2" valign="top">🔀 <strong>Continuer avec un autre agent</strong><br/>Faites un clic droit sur une conversation pour la poursuivre avec Claude Code, Codex, Antigravity ou un autre agent installé et activé. La nouvelle conversation utilise le même dossier de travail et l’original reste disponible.</td>
+  </tr>
+  <tr>
     <td colspan="2" valign="top">🛠️ <strong>Maintenance indépendante</strong><br/>Le développement et les versions sont gérés de façon indépendante sur <code>main</code>. Les changements du projet d’origine ne sont plus intégrés régulièrement. Quelques changements antérieurs : Kiro CLI intégré, le premier ajout de cette version, fait partie de la version officielle depuis la 0.36.0. Les résumés de réflexion de Claude Code passent dès la 0.41.3-1 par l'interrupteur de la version officielle : « Afficher les résumés de réflexion de Claude » dans Réglages → Agents IA → Claude Code, désactivé par défaut. Depuis la 0.46.0-1, le message suivant suggéré se remplit comme dans la version officielle : Tab sur ordinateur, bouton ampoule à côté d’Envoyer sur téléphone. Depuis la 0.49.0, la création et la modification d'assistants passent par les assistants personnels de la version officielle (en langage naturel avec carte de confirmation et annulation). Le sélecteur d’onglets ouverts sur mobile et l’épinglage automatique des onglets sur téléphone ont intégré la version officielle en 0.50.2 (le bouton compteur dans la barre de titre bascule conversations et fichiers). Les tours autonomes de Codex en direct ont rejoint la version officielle en 0.51.0 ; cette version conserve les tours autonomes de Claude Code et la synchronisation de l’état en cours dans la barre latérale.</td>
   </tr>
 </table>
@@ -337,6 +340,15 @@
 
 - Lors de la première mise à jour, macOS peut demander l’autorisation de copier les anciens identifiants. Les originaux ne sont pas modifiés. Si un élément est refusé ou illisible, saisissez-le de nouveau dans les réglages habituels ou reconnectez-vous.
 - La base chiffrée et sa clé séparée sont réservées à l’utilisateur macOS actuel. Elles ne sont incluses ni dans les sauvegardes de Codeg ni dans la synchronisation de la configuration. Un programme exécuté par le même utilisateur et pouvant lire les deux fichiers peut accéder aux identifiants. Les autres plateformes, les réglages des fournisseurs et les connexions des agents restent inchangés.
+
+</details>
+
+<details>
+<summary><strong>Continuer avec un autre agent</strong></summary>
+<br/>
+
+- Faites un clic droit sur la conversation et choisissez la cible dans « Continuer avec un autre agent ». Codeg ouvre un onglet avec un brouillon contenant un lien vers l’original, la première demande avec du texte et les messages et résultats d’outils enregistrés récemment. Vous pouvez le modifier avant de l’envoyer.
+- Les fichiers et les changements non validés restent dans le dossier de travail. L’historique natif, les images, les tâches en cours, les messages en attente et les autorisations restent dans la conversation d’origine. Les extraits raccourcis sont signalés. L’agent d’origine peut être hors ligne ou avoir épuisé son quota.
 
 </details>
 

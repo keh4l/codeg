@@ -2641,6 +2641,18 @@
       "untitled": "Verificação",
       "drawerDescription": "As verificações do agente pessoal sobre mensagens desta conversa"
     },
+    "continueConversation": {
+      "menu": "Continuar com outro agente",
+      "loadingAgents": "Carregando agentes…",
+      "noAgents": "Nenhum outro agente instalado e ativado",
+      "preparing": "Preparando a transferência para {agent}…",
+      "draftReady": "Revise o rascunho e envie-o para {agent} quando estiver pronto.",
+      "failed": "Não foi possível continuar com {agent}",
+      "instructions": "Continue o trabalho pendente da conversa original. Confira primeiro os arquivos e as alterações atuais. Use o histórico citado como contexto e solicite nesta sessão as aprovações necessárias.",
+      "source": "Conversa original",
+      "history": "Trecho da conversa salva",
+      "omitted": "Alguns registros antigos ou longos foram omitidos."
+    },
     "conversationCard": {
       "untitledConversation": "Conversa sem título",
       "newConversation": "Nova conversa",

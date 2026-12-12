@@ -1924,6 +1924,23 @@ pub async fn create_conversation(
     Ok(id)
 }
 
+#[cfg(feature = "tauri-runtime")]
+#[tauri::command]
+pub async fn continue_conversation_with_agent(
+    app: tauri::AppHandle,
+    db: tauri::State<'_, AppDatabase>,
+    source_id: i32,
+    target_agent: AgentType,
+) -> Result<super::conversation_handoff::ConversationHandoff, AppCommandError> {
+    super::conversation_handoff::continue_conversation_with_agent_core(
+        &db,
+        &EventEmitter::from_app(&app),
+        source_id,
+        target_agent,
+    )
+    .await
+}
+
 /// Core of "ask about this selection": create an ask conversation under
 /// `parent_conversation_id` (see [`conversation_service::create_ask`]) in
 /// `folder_id` — the folder the ask's agent is running in — with that folder's

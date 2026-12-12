@@ -382,106 +382,14 @@ pub async fn get_folder_conversation_with_text(
         .await
         .map_err(AppCommandError::from)?;
 
-    let (mut turns, session_stats, resolved_ext_id, parsed_title, parsed_model, transcript_watermark) =
-        if let Some(ref ext_id) = summary.external_id {
-        let at = summary.agent_type;
-        let eid = ext_id.clone();
-        let db_created_at = summary.created_at;
-        // Prefer the recorded origin cwd (set when a removed task worktree's
-        // conversations were re-parented, or the user moved the conversation to
-        // another project) over the current folder's path — the
-        // session file still carries the ORIGINAL cwd, so matching on the new
-        // parent folder would never find it.
-        let folder_path_for_fallback = match summary.origin_cwd.clone() {
-            Some(cwd) => Some(cwd),
-            None => folder_service::get_folder_by_id(conn, summary.folder_id)
-                .await
-                .ok()
-                .flatten()
-                .map(|f| f.path),
-        };
-        // The session file is wherever the agent's launch environment put it:
-        // a `CLAUDE_CONFIG_DIR`/`CODEX_HOME`/… in its settings moves it out of
-        // the default directory codeg's own environment names.
-        let agent_env = agent_setting_service::load_agent_env(conn, at).await;
-        tokio::task::spawn_blocking(move || -> Result<_, AppCommandError> {
-            let parser = crate::parsers::build_agent_parser_with_text(at, &agent_env, text);
-            // Only unchanged Claude Code transcripts can hit this cache;
-            // Codex's `text` mode always reaches the parser.
-            match super::detail_cache::get_conversation(at, &agent_env, &*parser, &eid) {
-                Ok(d) => {
-                    // Claude `/clear` (and similar on-disk id changes) make
-                    // the parser resolve a different uuid than we asked for.
-                    // Persist that so reopen/reconnect follow the live file.
-                    let resolved = (d.summary.id != eid).then(|| d.summary.id.clone());
-                    Ok((
-                        d.turns,
-                        d.session_stats,
-                        resolved,
-                        d.summary.title,
-                        d.summary.model,
-                        d.transcript_watermark,
-                    ))
-                }
-                Err(crate::parsers::ParseError::ConversationNotFound(_)) => {
-                    // The external_id may no longer match any local file —
-                    // e.g. an ACP session UUID (OpenClaw, Cline) or a stale
-                    // ID after session/new fallback overwrote the original
-                    // (Gemini CLI).  Fall back to matching by folder_path
-                    // and started_at from the parsed conversation list.
-                    if matches!(
-                        at,
-                        AgentType::OpenClaw | AgentType::Cline | AgentType::Gemini
-                    ) {
-                        if let Ok(all) = parser.list_conversations() {
-                            // Filter by folder_path first, then find the closest
-                            // started_at match within 300 seconds of db_created_at.
-                            let matched = all
-                                .into_iter()
-                                .filter(|c| {
-                                    c.folder_path
-                                        .as_ref()
-                                        .zip(folder_path_for_fallback.as_ref())
-                                        .is_some_and(|(a, b)| path_eq_for_matching(a, b))
-                                })
-                                .min_by_key(|c| {
-                                    (c.started_at - db_created_at).num_seconds().unsigned_abs()
-                                })
-                                .filter(|c| {
-                                    let diff =
-                                        (c.started_at - db_created_at).num_seconds().unsigned_abs();
-                                    diff < 300
-                                });
-                            if let Some(conv) = matched {
-                                let new_ext_id = conv.id.clone();
-                                if let Ok(d) = parser.get_conversation(&new_ext_id) {
-                                    return Ok((
-                                        d.turns,
-                                        d.session_stats,
-                                        Some(new_ext_id),
-                                        d.summary.title,
-                                        d.summary.model,
-                                        d.transcript_watermark,
-                                    ));
-                                }
-                            }
-                        }
-                    }
-                    Ok((vec![], None, None, None, None, None))
-                }
-                Err(e) => Err(parse_error_to_app_error(e)),
-            }
-        })
-        .await
-        .map_err(|e| {
-            AppCommandError::task_execution_failed(
-                "Failed to read conversation turns from session file",
-            )
-            .with_detail(e.to_string())
-        })??
-    } else {
-        (vec![], None, None, None, None, None)
-    };
+    let ParsedConversationTranscript {
+        mut turns,
+        session_stats,
+        resolved_ext_id,
+        parsed_title,
+        parsed_model,
+        transcript_watermark,
+    } = read_conversation_transcript(conn, &summary, text).await?;
 
     // If we resolved a different external_id (e.g. ACP UUID → parser branch ID,
     // or a Claude `/clear` transcript rollover), update the database so future
@@ -588,6 +496,131 @@ pub async fn get_folder_conversation_with_text(
         },
         parsed_title,
     ))
+}
+
+/// Read the recorded turns without changing the source conversation row.
+#[codeg_macros::boxed_async]
+pub async fn read_conversation_turns(
+    conn: &sea_orm::DatabaseConnection,
+    summary: &DbConversationSummary,
+) -> Result<Vec<MessageTurn>, AppCommandError> {
+    let transcript = read_conversation_transcript(conn, summary, CodexText::Display).await?;
+    Ok(transcript.turns)
+}
+
+#[derive(Default)]
+struct ParsedConversationTranscript {
+    turns: Vec<MessageTurn>,
+    session_stats: Option<SessionStats>,
+    resolved_ext_id: Option<String>,
+    parsed_title: Option<String>,
+    parsed_model: Option<String>,
+    transcript_watermark: Option<u64>,
+}
+
+async fn read_conversation_transcript(
+    conn: &sea_orm::DatabaseConnection,
+    summary: &DbConversationSummary,
+    text: CodexText,
+) -> Result<ParsedConversationTranscript, AppCommandError> {
+    let Some(ref ext_id) = summary.external_id else {
+        return Ok(ParsedConversationTranscript::default());
+    };
+    let at = summary.agent_type;
+    let eid = ext_id.clone();
+    let db_created_at = summary.created_at;
+    // Prefer the recorded origin cwd (set when a removed task worktree's
+    // conversations were re-parented, or the user moved the conversation to
+    // another project) over the current folder's path — the
+    // session file still carries the ORIGINAL cwd, so matching on the new
+    // parent folder would never find it.
+    let folder_path_for_fallback = match summary.origin_cwd.clone() {
+        Some(cwd) => Some(cwd),
+        None => folder_service::get_folder_by_id(conn, summary.folder_id)
+            .await
+            .ok()
+            .flatten()
+            .map(|f| f.path),
+    };
+    // The session file is wherever the agent's launch environment put it:
+    // a `CLAUDE_CONFIG_DIR`/`CODEX_HOME`/… in its settings moves it out of
+    // the default directory codeg's own environment names.
+    let agent_env = agent_setting_service::load_agent_env(conn, at).await;
+    tokio::task::spawn_blocking(move || -> Result<_, AppCommandError> {
+        let parser = crate::parsers::build_agent_parser_with_text(at, &agent_env, text);
+        // Only unchanged Claude Code transcripts can hit this cache;
+        // Codex's `text` mode always reaches the parser.
+        match super::detail_cache::get_conversation(at, &agent_env, &*parser, &eid) {
+            Ok(d) => {
+                // Claude `/clear` (and similar on-disk id changes) make
+                // the parser resolve a different uuid than we asked for.
+                // Persist that so reopen/reconnect follow the live file.
+                let resolved = (d.summary.id != eid).then(|| d.summary.id.clone());
+                Ok(ParsedConversationTranscript {
+                    turns: d.turns,
+                    session_stats: d.session_stats,
+                    resolved_ext_id: resolved,
+                    parsed_title: d.summary.title,
+                    parsed_model: d.summary.model,
+                    transcript_watermark: d.transcript_watermark,
+                })
+            }
+            Err(crate::parsers::ParseError::ConversationNotFound(_)) => {
+                // The external_id may no longer match any local file —
+                // e.g. an ACP session UUID (OpenClaw, Cline) or a stale
+                // ID after session/new fallback overwrote the original
+                // (Gemini CLI).  Fall back to matching by folder_path
+                // and started_at from the parsed conversation list.
+                if matches!(
+                    at,
+                    AgentType::OpenClaw | AgentType::Cline | AgentType::Gemini
+                ) {
+                    if let Ok(all) = parser.list_conversations() {
+                        // Filter by folder_path first, then find the closest
+                        // started_at match within 300 seconds of db_created_at.
+                        let matched = all
+                            .into_iter()
+                            .filter(|c| {
+                                c.folder_path
+                                    .as_ref()
+                                    .zip(folder_path_for_fallback.as_ref())
+                                    .is_some_and(|(a, b)| path_eq_for_matching(a, b))
+                            })
+                            .min_by_key(|c| {
+                                (c.started_at - db_created_at).num_seconds().unsigned_abs()
+                            })
+                            .filter(|c| {
+                                let diff =
+                                    (c.started_at - db_created_at).num_seconds().unsigned_abs();
+                                diff < 300
+                            });
+                        if let Some(conv) = matched {
+                            let new_ext_id = conv.id.clone();
+                            if let Ok(d) = parser.get_conversation(&new_ext_id) {
+                                return Ok(ParsedConversationTranscript {
+                                    turns: d.turns,
+                                    session_stats: d.session_stats,
+                                    resolved_ext_id: Some(new_ext_id),
+                                    parsed_title: d.summary.title,
+                                    parsed_model: d.summary.model,
+                                    transcript_watermark: d.transcript_watermark,
+                                });
+                            }
+                        }
+                    }
+                }
+                Ok(ParsedConversationTranscript::default())
+            }
+            Err(e) => Err(parse_error_to_app_error(e)),
+        }
+    })
+    .await
+    .map_err(|e| {
+        AppCommandError::task_execution_failed(
+            "Failed to read conversation turns from session file",
+        )
+        .with_detail(e.to_string())
+    })?
 }
 
 /// Emit a `conversation://changed` Upsert for `conversation_id` so every

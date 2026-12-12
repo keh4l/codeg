@@ -35,8 +35,8 @@ pub async fn create(
 
 /// Mirror of [`create`] for folderless chat-mode conversations: identical row
 /// shape but `kind = 'chat'`, so the sidebar routes the row to its flat "Chat"
-/// section. Callers must pair it with the hidden chat folder created in the
-/// same flow (`create_chat_conversation_core`).
+/// section. Ordinary creation provides a new hidden chat folder. Continuing a
+/// chat with another agent reuses its hidden folder and working directory.
 pub async fn create_chat(
     conn: &DatabaseConnection,
     folder_id: i32,
@@ -55,6 +55,35 @@ pub async fn create_chat(
         None,
     )
     .await
+}
+
+/// Save a handoff with its fork title while it awaits the first prompt.
+#[codeg_macros::boxed_async]
+pub async fn create_continuation(
+    conn: &DatabaseConnection,
+    folder_id: i32,
+    agent_type: AgentType,
+    title: Option<String>,
+    git_branch: Option<String>,
+    is_chat: bool,
+) -> Result<conversation::Model, DbError> {
+    let kind = if is_chat {
+        ConversationKind::Chat
+    } else {
+        ConversationKind::Regular
+    };
+    let lock_title = title.is_some();
+    let mut row =
+        new_conversation_model(folder_id, agent_type, title, git_branch, None, kind, None)?;
+    row.title_locked = Set(lock_title);
+    row.status = Set(conversation::ConversationStatus::PendingReview);
+    let row = row.insert(conn).await?;
+    if is_chat {
+        // Keep the scratch directory live if the source was deleted during
+        // creation, as on the ask path.
+        crate::db::service::folder_service::revive_chat_folder(conn, folder_id).await?;
+    }
+    Ok(row)
 }
 
 /// Create the conversation a check of a message ("is this right?") runs in:
@@ -299,10 +328,25 @@ async fn create_inner(
     git_branch: Option<String>,
     delegation: Option<crate::acp::delegation::link::DelegationLink>,
     kind: ConversationKind,
+    ask_parent_id: Option<i32>,
+) -> Result<conversation::Model, DbError> {
+    let model = new_conversation_model(
+        folder_id, agent_type, title, git_branch, delegation, kind, ask_parent_id,
+    )?;
+    Ok(model.insert(conn).await?)
+}
+
+fn new_conversation_model(
+    folder_id: i32,
+    agent_type: AgentType,
+    title: Option<String>,
+    git_branch: Option<String>,
+    delegation: Option<crate::acp::delegation::link::DelegationLink>,
+    kind: ConversationKind,
     // The row an ask (or check) conversation hangs off; ignored when
     // `delegation` is set (a delegation child's parent comes from its link).
     ask_parent_id: Option<i32>,
-) -> Result<conversation::Model, DbError> {
+) -> Result<conversation::ActiveModel, DbError> {
     let at_str = serde_json::to_value(agent_type)
         .ok()
         .and_then(|v| v.as_str().map(String::from))
@@ -328,7 +372,7 @@ async fn create_inner(
         ),
         None => (None, None, None),
     };
-    let model = conversation::ActiveModel {
+    Ok(conversation::ActiveModel {
         id: NotSet,
         folder_id: Set(folder_id),
         title: Set(title),
@@ -353,8 +397,7 @@ async fn create_inner(
         bot_uid: Set(bot_uid),
         source: Set(None),
         selector_state: Set(None),
-    };
-    Ok(model.insert(conn).await?)
+    })
 }
 
 pub async fn update_status(

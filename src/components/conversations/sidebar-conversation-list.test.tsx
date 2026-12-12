@@ -6,7 +6,14 @@ import {
   useImperativeHandle,
   useState,
 } from "react"
-import { act, fireEvent, render, screen, within } from "@testing-library/react"
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react"
 import { NextIntlClientProvider } from "next-intl"
 import { toast } from "sonner"
 import {
@@ -31,6 +38,11 @@ import {
   useAppWorkspaceStore,
 } from "@/stores/app-workspace-store"
 import enMessages from "@/i18n/messages/en.json"
+import {
+  buildConversationDraftStorageKey,
+  clearMessageInputDraftV2,
+  loadMessageInputDraftV2,
+} from "@/lib/message-input-draft"
 import { RECENT_GROUPING_MODE_KEY } from "@/lib/sidebar-view-mode-storage"
 import {
   resetFolderTabsStore,
@@ -86,6 +98,33 @@ const stableTabFns = vi.hoisted(() => ({
 }))
 
 const stableAgents = vi.hoisted(() => ({ sortedTypes: ["claude_code"] }))
+const continueConversation = vi.hoisted(() => vi.fn())
+const continuationTransport = vi.hoisted(() => ({}))
+
+vi.mock("@/lib/transport", async (original) => ({
+  ...(await original<typeof import("@/lib/transport")>()),
+  getTransport: () => continuationTransport,
+}))
+
+vi.mock("@/lib/api", async (original) => ({
+  ...(await original<typeof import("@/lib/api")>()),
+  continueConversationWithAgent: continueConversation,
+}))
+
+vi.mock("@/hooks/use-acp-agents", async (original) => ({
+  ...(await original<typeof import("@/hooks/use-acp-agents")>()),
+  useAcpAgents: () => ({
+    agents: [
+      {
+        agent_type: "claude_code",
+        installed_version: "1",
+        enabled: true,
+        available: true,
+      },
+    ],
+    fresh: true,
+  }),
+}))
 
 // Context functions are stable refs in production (useCallback values); the
 // mocks must be too, else the list's folder callbacks (which close over them)
@@ -241,22 +280,23 @@ vi.mock("@/contexts/active-folder-context", () => ({
   useActiveFolder: () => ({ activeFolder: null }),
 }))
 
-vi.mock("@/contexts/tab-context", () => ({
-  useTabActions: () => stableTabFns,
-  useTabStore: (
-    selector: (s: {
-      activeTabId: string | null
-      tabs: Array<Record<string, unknown>>
-    }) => unknown
-  ) =>
-    selector({
-      activeTabId: store.activeTabId,
-      // Fresh array + fresh objects every render → worst-case churn, exactly
-      // what the list's reuseSelected/reuseSet must absorb to keep folders
-      // memoized.
-      tabs: store.tabSpec.map((t) => ({ ...t })),
-    }),
-}))
+vi.mock("@/contexts/tab-context", () => {
+  const getState = () => ({
+    activeTabId: store.activeTabId,
+    // Fresh array + fresh objects every render → worst-case churn, exactly
+    // what the list's reuseSelected/reuseSet must absorb to keep folders
+    // memoized.
+    tabs: store.tabSpec.map((t) => ({ ...t })),
+  })
+  return {
+    useTabActions: () => stableTabFns,
+    useTabStore: Object.assign(
+      (selector: (state: ReturnType<typeof getState>) => unknown) =>
+        selector(getState()),
+      { getState }
+    ),
+  }
+})
 vi.mock("@/contexts/workbench-route-context", () => {
   // Stable singleton — the real provider memoizes these (useCallback([])), so a
   // fresh object per render would break the list's callback-identity memoization
@@ -399,6 +439,68 @@ beforeEach(() => {
   virtuaCtl.scrollOffset = 0
   virtuaCtl.onScroll = null
   virtuaCtl.scrollToIndex.mockClear()
+})
+
+it("opens a separate pinned conversation with the handoff saved as a draft", async () => {
+  const workspace = folder(1, "Project")
+  const source: DbConversationSummary = {
+    ...conv(91, workspace.id),
+    agent_type: "codex",
+    external_id: "old-codex-session",
+  }
+  const target: DbConversationSummary = {
+    ...conv(92, workspace.id),
+    agent_type: "claude_code",
+    title: "[Fork] Repair the runner",
+    external_id: null,
+  }
+  const key = buildConversationDraftStorageKey(target.id)
+  continueConversation.mockResolvedValueOnce({
+    conversation: target,
+    transcript: "User\nRepair the runner",
+    truncated: true,
+  })
+  useAppWorkspaceStore.setState({
+    folders: [workspace],
+    allFolders: [workspace],
+    conversations: [source],
+  })
+  const openTab = vi.spyOn(stableTabFns, "openTab")
+  try {
+    render(tree())
+    fireEvent.contextMenu(screen.getByText(source.title!))
+    fireEvent.keyDown(screen.getByText("Continue with another agent"), {
+      key: "ArrowRight",
+    })
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Claude Code" })
+    )
+    await waitFor(() =>
+      expect(openTab).toHaveBeenCalledWith(
+        1,
+        92,
+        "claude_code",
+        true,
+        target.title
+      )
+    )
+    expect(continueConversation).toHaveBeenLastCalledWith(91, "claude_code")
+    const draft = loadMessageInputDraftV2(key)
+    expect(draft?.kind).toBe("doc")
+    const serialized = JSON.stringify(draft)
+    expect(serialized).toContain("codeg://session/91")
+    expect(serialized).toContain("> Repair the runner")
+    expect(serialized).toContain("Some older or longer entries were omitted.")
+    expect(
+      useAppWorkspaceStore.getState().conversations.find((row) => row.id === 91)
+    ).toEqual(source)
+    expect(
+      loadMessageInputDraftV2(buildConversationDraftStorageKey(source.id))
+    ).toBeNull()
+  } finally {
+    openTab.mockRestore()
+    clearMessageInputDraftV2(key)
+  }
 })
 
 describe("SidebarConversationList — single status event re-render scope", () => {

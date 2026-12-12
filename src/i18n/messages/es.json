@@ -2641,6 +2641,18 @@
       "untitled": "Comprobación",
       "drawerDescription": "Las comprobaciones del agente personal sobre mensajes de esta conversación"
     },
+    "continueConversation": {
+      "menu": "Continuar con otro agente",
+      "loadingAgents": "Cargando agentes…",
+      "noAgents": "No hay otros agentes instalados y habilitados",
+      "preparing": "Preparando el traspaso a {agent}…",
+      "draftReady": "Revisa el borrador y envíalo a {agent} cuando esté listo.",
+      "failed": "No se pudo continuar con {agent}",
+      "instructions": "Continúa el trabajo pendiente de la conversación original. Revisa primero los archivos y los cambios actuales. Usa el historial citado como contexto y pide las autorizaciones que necesites en esta sesión.",
+      "source": "Conversación original",
+      "history": "Extracto de la conversación guardada",
+      "omitted": "Se omitieron algunas entradas antiguas o extensas."
+    },
     "conversationCard": {
       "untitledConversation": "Conversación sin título",
       "newConversation": "Nueva conversación",

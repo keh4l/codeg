@@ -34,7 +34,11 @@ import { useTranslations } from "next-intl"
 import { useImeGuard } from "@/hooks/use-ime-guard"
 import { useTabStore } from "@/contexts/tab-context"
 import { emitAttachSessionToSession } from "@/lib/session-attachment-events"
-import type { DbConversationSummary, ConversationStatus } from "@/lib/types"
+import type {
+  AgentType,
+  DbConversationSummary,
+  ConversationStatus,
+} from "@/lib/types"
 import { STATUS_ORDER } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { isWorkspaceFileApiAvailable } from "@/lib/api"
@@ -88,6 +92,7 @@ import {
   NewConversationTagDialog,
 } from "./conversation-tag-picker"
 import { MoveToFolderContextSubmenu } from "./move-to-folder-menu"
+import { ContinueWithAgentMenu } from "./continue-with-agent-menu"
 import { AgentIcon } from "@/components/agent-icon"
 import { useIdentityAssistant } from "@/components/message/delegation-identity"
 import { BotAvatar } from "@/components/personal-agent/bot-avatar"
@@ -247,6 +252,10 @@ interface SidebarConversationCardProps {
   onDelete: (id: number, agentType: string, folderId: number) => Promise<void>
   onStatusChange: (id: number, status: ConversationStatus) => Promise<void>
   onNewConversation?: (folderId: number) => void
+  onContinueWithAgent?: (
+    source: DbConversationSummary,
+    agent: AgentType
+  ) => void
   onTogglePin?: (id: number, nextPinned: boolean) => void
   /** A folder was picked in the "Move to folder" submenu — the caller asks for
    *  confirmation. Offered on root regular and chat conversations only (a
@@ -291,6 +300,7 @@ export const SidebarConversationCard = memo(function SidebarConversationCard({
   onDelete,
   onStatusChange,
   onNewConversation,
+  onContinueWithAgent,
   onTogglePin,
   onMoveToFolder,
   onManageConversations,
@@ -893,6 +903,12 @@ export const SidebarConversationCard = memo(function SidebarConversationCard({
               <Info className="h-4 w-4" />
               {tDetails("menuLabel")}
             </ContextMenuItem>
+            {onContinueWithAgent && conversation.kind !== "personal" && (
+              <ContinueWithAgentMenu
+                sourceAgent={conversation.agent_type}
+                onPick={(agent) => onContinueWithAgent(conversation, agent)}
+              />
+            )}
             {/* Mirrors the file tree's "add to session": inserts an `@`-style
               mention of THIS conversation into the active session's composer.
               Disabled only when no conversation tab is open — there is no

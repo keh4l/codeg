@@ -2641,6 +2641,18 @@
       "untitled": "Vérification",
       "drawerDescription": "Les vérifications de l’agent personnel sur des messages de cette conversation"
     },
+    "continueConversation": {
+      "menu": "Continuer avec un autre agent",
+      "loadingAgents": "Chargement des agents…",
+      "noAgents": "Aucun autre agent installé et activé",
+      "preparing": "Préparation de la reprise par {agent}…",
+      "draftReady": "Vérifiez le brouillon, puis envoyez-le à {agent} quand vous êtes prêt.",
+      "failed": "Impossible de continuer avec {agent}",
+      "instructions": "Reprenez le travail inachevé de la conversation d’origine. Vérifiez d’abord les fichiers et les modifications en cours. Utilisez l’historique cité comme contexte et demandez les autorisations nécessaires dans cette session.",
+      "source": "Conversation d’origine",
+      "history": "Extrait de la conversation enregistrée",
+      "omitted": "Certaines entrées anciennes ou longues ont été omises."
+    },
     "conversationCard": {
       "untitledConversation": "Conversation sans titre",
       "newConversation": "Nouvelle conversation",

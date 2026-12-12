@@ -25,7 +25,7 @@ import {
   ATTACH_SESSION_TO_SESSION_EVENT,
   type AttachSessionToSessionDetail,
 } from "@/lib/session-attachment-events"
-import type { DbConversationSummary } from "@/lib/types"
+import type { AcpAgentInfo, DbConversationSummary } from "@/lib/types"
 import type { BlockingPromptKind } from "@/lib/blocking-prompts"
 import enMessages from "@/i18n/messages/en.json"
 import {
@@ -57,6 +57,14 @@ vi.mock("@/stores/conversation-runtime-store", async (orig) => ({
 vi.mock("@/lib/api", async (orig) => ({
   ...(await orig<typeof import("@/lib/api")>()),
   isWorkspaceFileApiAvailable: () => prefetch.overNetwork,
+}))
+
+const agentCatalog = vi.hoisted(() => ({
+  agents: [] as Partial<AcpAgentInfo>[],
+  fresh: true,
+}))
+vi.mock("@/hooks/use-acp-agents", () => ({
+  useAcpAgents: () => agentCatalog,
 }))
 
 const MINUTE = 60_000
@@ -131,6 +139,46 @@ function renderWithIntl(ui: ReactElement) {
 }
 
 const BASE = [conv(1), conv(2), conv(3), conv(4), conv(5)]
+
+describe("Continue with another agent", () => {
+  it("passes the selected installed agent and leaves the source row openable", async () => {
+    const source = { ...conv(42), agent_type: "codex" }
+    const onContinueWithAgent = vi.fn()
+    const installed = { available: true, enabled: true, installed_version: "1" }
+    agentCatalog.agents = [
+      { ...installed, agent_type: "codex" },
+      { ...installed, agent_type: "claude_code" },
+      { ...installed, agent_type: "antigravity" },
+      { ...installed, agent_type: "opencode", enabled: false },
+      { ...installed, agent_type: "gemini", installed_version: null },
+      { ...installed, agent_type: "cursor", available: false },
+    ]
+    const view = renderWithIntl(
+      <SidebarConversationCard
+        conversation={source}
+        isSelected={false}
+        onSelect={onSelect}
+        onRename={onRename}
+        onDelete={onDelete}
+        onStatusChange={onStatusChange}
+        onContinueWithAgent={onContinueWithAgent}
+      />
+    )
+    fireEvent.contextMenu(view.getByText("conv-42"))
+    fireEvent.keyDown(screen.getByText("Continue with another agent"), {
+      key: "ArrowRight",
+    })
+    const target = await screen.findByRole("menuitem", { name: /Antigravity/ })
+    expect(screen.getByRole("menuitem", { name: "Claude Code" })).toBeVisible()
+    for (const name of ["Codex", "OpenCode", "Gemini", "Cursor"]) {
+      expect(screen.queryByRole("menuitem", { name })).toBeNull()
+    }
+    fireEvent.click(target)
+    expect(onContinueWithAgent).toHaveBeenCalledOnce()
+    expect(onContinueWithAgent).toHaveBeenCalledWith(source, "antigravity")
+    expect(view.getByText("conv-42")).toBeVisible()
+  })
+})
 
 describe("SidebarConversationCard memo (sidebar perf Phase 1 gate)", () => {
   beforeEach(() => {

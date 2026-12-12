@@ -320,6 +320,10 @@ pub fn build_router_with_srn(
             post(handlers::conversations::create_conversation),
         )
         .route(
+            "/continue_conversation_with_agent",
+            post(handlers::conversations::continue_conversation_with_agent),
+        )
+        .route(
             "/create_ask_conversation",
             post(handlers::conversations::create_ask_conversation),
         )

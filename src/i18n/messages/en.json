@@ -2641,6 +2641,18 @@
       "untitled": "Check",
       "drawerDescription": "The personal agent's checks of messages in this conversation"
     },
+    "continueConversation": {
+      "menu": "Continue with another agent",
+      "loadingAgents": "Loading agents…",
+      "noAgents": "No other installed and enabled agents",
+      "preparing": "Preparing the handoff for {agent}…",
+      "draftReady": "Review the draft and send it to {agent} when ready.",
+      "failed": "Could not continue with {agent}",
+      "instructions": "Continue the unfinished work from the source conversation. Check the current files and changes first. Use the quoted history as context and ask for any approvals needed in this session.",
+      "source": "Source conversation",
+      "history": "Recorded conversation excerpt",
+      "omitted": "Some older or longer entries were omitted."
+    },
     "conversationCard": {
       "untitledConversation": "Untitled conversation",
       "newConversation": "New Conversation",

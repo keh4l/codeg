@@ -5059,6 +5059,23 @@ export async function createConversation(
   )
 }
 
+export interface ConversationHandoff {
+  conversation: DbConversationSummary
+  transcript: string
+  truncated: boolean
+}
+
+export async function continueConversationWithAgent(
+  sourceId: number,
+  targetAgent: AgentType
+): Promise<ConversationHandoff> {
+  return getTransport().call(
+    "continue_conversation_with_agent",
+    { sourceId, targetAgent },
+    onceOnly(`continue_conversation_with_agent:${randomUUID()}`)
+  )
+}
+
 /** What {@link createAskConversation} created, and where. */
 export interface CreateAskConversationResult {
   conversationId: number
