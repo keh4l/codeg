@@ -2647,7 +2647,15 @@
       "noAgents": "Nenhum outro agente compatível está instalado e ativado",
       "preparing": "Criando ramificação em {agent}…",
       "forked": "Ramificação criada em {agent}",
-      "failed": "Não foi possível ramificar para {agent}"
+      "failed": "Não foi possível ramificar para {agent}",
+      "queued": "Ramificação para {agent} na fila…",
+      "reading": "Lendo o histórico…",
+      "writing": "Gravando a sessão de {agent}…",
+      "finalizing": "Salvando a ramificação…",
+      "progress": "Progresso da ramificação",
+      "cancel": "Cancelar",
+      "cancelled": "Ramificação cancelada",
+      "usedCompaction": "O agente usa o último resumo de compactação salvo. Todo o histórico continua disponível."
     },
     "conversationCard": {
       "untitledConversation": "Conversa sem título",

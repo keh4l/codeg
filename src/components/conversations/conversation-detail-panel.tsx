@@ -116,6 +116,7 @@ import {
   createChatDir,
   createConversation,
   getFolderConversation,
+  getFolderConversationTurns,
   openSettingsWindow,
   type PromptRewindTarget,
 } from "@/lib/api"
@@ -3602,9 +3603,30 @@ export function ConversationDetailPanel() {
     // must cover the whole transcript, so fetch the legacy full response on
     // demand. The window is full when it starts at offset 0.
     if (isWindowedDetail(detail) && detail.turns_offset > 0) {
-      detail = await getFolderConversation(
-        session.dbConversationId ?? activeConversationTab.conversationId
-      )
+      const id = session.dbConversationId ?? activeConversationTab.conversationId
+      detail = await getFolderConversation(id)
+      // Indexed histories may keep the response small even without a window.
+      // Export covers the older pages too. Require the same prefix on each
+      // read so a concurrent rewrite cannot silently create a partial export.
+      if (isWindowedDetail(detail) && detail.turns_offset > 0) {
+        const pages = [detail.turns]
+        let before = detail.turns_offset
+        let prefix = detail.prefix_hash
+        while (before > 0) {
+          const page = await getFolderConversationTurns(id, before, 250)
+          if (
+            page.turns_offset >= before ||
+            page.turns.length !== before - page.turns_offset ||
+            page.prefix_hash_before_index !== prefix
+          ) {
+            throw new Error("Conversation changed while exporting")
+          }
+          pages.push(page.turns)
+          before = page.turns_offset
+          prefix = page.prefix_hash
+        }
+        detail = { ...detail, turns: pages.reverse().flat() }
+      }
     }
     return {
       summary: detail.summary,

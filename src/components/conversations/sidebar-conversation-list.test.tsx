@@ -98,6 +98,7 @@ const stableTabFns = vi.hoisted(() => ({
 
 const stableAgents = vi.hoisted(() => ({ sortedTypes: ["claude_code"] }))
 const forkConversation = vi.hoisted(() => vi.fn())
+const getFork = vi.hoisted(() => vi.fn())
 const continuationTransport = vi.hoisted(() => ({}))
 
 vi.mock("@/lib/transport", async (original) => ({
@@ -108,6 +109,7 @@ vi.mock("@/lib/transport", async (original) => ({
 vi.mock("@/lib/api", async (original) => ({
   ...(await original<typeof import("@/lib/api")>()),
   forkConversationWithAgent: forkConversation,
+  getConversationFork: getFork,
 }))
 
 vi.mock("@/hooks/use-acp-agents", async (original) => ({
@@ -455,7 +457,31 @@ it("opens the native fork in a separate pinned tab without seeding an input draf
     message_count: 8,
   }
   const key = buildConversationDraftStorageKey(target.id)
-  forkConversation.mockResolvedValueOnce(target)
+  const initialJob = {
+    id: "native-fork-job",
+    sourceId: 91,
+    targetAgent: "claude_code",
+    phase: "queued",
+    messageCount: 0,
+    usedCompaction: false,
+    conversation: null,
+    total: 0,
+    processed: 0,
+    error: null,
+  }
+  forkConversation.mockResolvedValueOnce(initialJob)
+  getFork
+    .mockResolvedValueOnce({
+      ...initialJob,
+      phase: "reading",
+      total: 10,
+      processed: 4,
+    })
+    .mockResolvedValueOnce({
+      ...initialJob,
+      phase: "completed",
+      conversation: target,
+    })
   useAppWorkspaceStore.setState({
     folders: [workspace],
     allFolders: [workspace],
@@ -471,14 +497,18 @@ it("opens the native fork in a separate pinned tab without seeding an input draf
     fireEvent.click(
       await screen.findByRole("menuitem", { name: "Claude Code" })
     )
-    await waitFor(() =>
-      expect(openTab).toHaveBeenCalledWith(
-        1,
-        92,
-        "claude_code",
-        true,
-        target.title
-      )
+    await waitFor(() => expect(getFork).toHaveBeenCalledWith(initialJob.id))
+    expect(openTab).not.toHaveBeenCalled()
+    await waitFor(
+      () =>
+        expect(openTab).toHaveBeenCalledWith(
+          1,
+          92,
+          "claude_code",
+          true,
+          target.title
+        ),
+      { timeout: 3000 }
     )
     expect(forkConversation).toHaveBeenLastCalledWith(91, "claude_code")
     expect(loadMessageInputDraftV2(key)).toBeNull()

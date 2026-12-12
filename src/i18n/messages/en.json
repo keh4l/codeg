@@ -2647,7 +2647,15 @@
       "noAgents": "No other supported agent is installed and enabled",
       "preparing": "Creating a fork in {agent}…",
       "forked": "Forked to {agent}",
-      "failed": "Could not fork to {agent}"
+      "failed": "Could not fork to {agent}",
+      "queued": "Queued to fork to {agent}…",
+      "reading": "Reading conversation history…",
+      "writing": "Writing the {agent} session…",
+      "finalizing": "Saving the fork…",
+      "progress": "Conversation fork progress",
+      "cancel": "Cancel",
+      "cancelled": "Fork cancelled",
+      "usedCompaction": "The target uses the last saved compaction summary. All earlier messages are available in the timeline."
     },
     "conversationCard": {
       "untitledConversation": "Untitled conversation",

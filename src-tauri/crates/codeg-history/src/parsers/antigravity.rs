@@ -750,11 +750,14 @@ pub struct AntigravityAskQuestions {
 }
 
 /// The `CHECKPOINT` step (step type 23) a context compaction leaves: agy
-/// 1.5.20 stores one, `DONE`, when `/compact` summarized the conversation (the
-/// summary and the prompts it kept ride in fields this parser does not need).
-/// A failed summarization stores an `error_message` step instead.
+/// The CLI stores a completed checkpoint when /compact succeeds. Its saved
+/// summary is field 5, verified in a 1.5.28 trajectory. Failed compactions
+/// produce an error step instead.
 #[derive(Clone, PartialEq, ::prost::Message)]
-pub struct CheckpointStep {}
+pub struct CheckpointStep {
+    #[prost(string, tag = "5")]
+    pub summary: String,
+}
 
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ErrorMessageStep {
@@ -1320,7 +1323,7 @@ pub fn write_test_compaction_round(dir: &Path, session_id: &str, prompted_at: i6
         Step {
             status: STEP_STATUS_DONE,
             metadata: at(prompted_at + 1),
-            checkpoint: Some(CheckpointStep {}),
+            checkpoint: Some(CheckpointStep::default()),
             ..Default::default()
         },
     ];
@@ -2487,6 +2490,29 @@ pub fn project_steps_in(
     step_idx: Option<&[i64]>,
     parent: Option<&str>,
 ) -> SessionParse {
+    project_steps_with_limit(steps, step_idx, parent, Some(TEXT_CAP))
+}
+
+/// The immutable fork archive keeps complete message bodies, including long
+/// responses the regular trajectory viewer clips for display.
+pub(crate) fn project_fork_steps(
+    steps: &[Step],
+    step_idx: &[i64],
+    parent: Option<&str>,
+) -> SessionParse {
+    project_steps_with_limit(steps, Some(step_idx), parent, None)
+}
+
+fn project_steps_with_limit(
+    steps: &[Step],
+    step_idx: Option<&[i64]>,
+    parent: Option<&str>,
+    text_limit: Option<usize>,
+) -> SessionParse {
+    let keep_text = |text: &str| match text_limit {
+        Some(limit) => truncate_str(text, limit),
+        None => text.to_owned(),
+    };
     let step_idx = step_idx.filter(|idx| idx.len() == steps.len());
     let mut parsed = SessionParse::default();
     let mut pending = PendingAssistant::default();
@@ -2619,7 +2645,7 @@ pub fn project_steps_in(
                         .first_user_text
                         .get_or_insert_with(|| title_from_user_text(&text));
                     blocks.push(ContentBlock::Text {
-                        text: truncate_str(&text, TEXT_CAP),
+                        text: keep_text(&text),
                     });
                 }
                 for image in &user_input.media {
@@ -2636,7 +2662,7 @@ pub fn project_steps_in(
                     .first_user_text
                     .get_or_insert_with(|| title_from_user_text(task));
                 blocks.push(ContentBlock::Text {
-                    text: truncate_str(task, TEXT_CAP),
+                    text: keep_text(task),
                 });
             }
             if blocks.is_empty() {
@@ -2779,7 +2805,7 @@ pub fn project_steps_in(
             }
             if !planner.response.trim().is_empty() {
                 pending.blocks.push(ContentBlock::Text {
-                    text: truncate_str(&planner.response, TEXT_CAP),
+                    text: keep_text(&planner.response),
                 });
                 parsed.message_count = parsed.message_count.saturating_add(1);
             }
@@ -2790,13 +2816,15 @@ pub fn project_steps_in(
             continue;
         }
 
-        // A compaction (`/compact`) closes nothing and says nothing; it is
-        // shown as the shared compaction card, in the turn that made it.
-        if step.compacted() {
+        // A completed checkpoint can carry the summary the next request
+        // used. Keep it attached to the shared compaction divider.
+        if let Some(checkpoint) = step.checkpoint.as_ref().filter(|_| step.compacted()) {
             pending.last_step_idx = db_idx.or(pending.last_step_idx);
-            pending
-                .blocks
-                .extend(compaction_blocks(format!("agy-{idx}-compaction")));
+            let mut blocks = compaction_blocks(format!("agy-{idx}-compaction"));
+            if !checkpoint.summary.trim().is_empty() {
+                super::attach_compaction_summary(&mut blocks, checkpoint.summary.trim().to_owned());
+            }
+            pending.blocks.extend(blocks);
             continue;
         }
 
@@ -4691,7 +4719,7 @@ mod tests {
                 }),
                 ..Default::default()
             }),
-            checkpoint: Some(CheckpointStep {}),
+            checkpoint: Some(CheckpointStep::default()),
             ..Default::default()
         }
     }

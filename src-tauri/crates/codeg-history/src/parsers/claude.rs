@@ -1396,7 +1396,7 @@ fn find_file_below(dir: &Path, file_name: &str, depth: usize) -> Option<PathBuf>
 /// one transcript, so every session directory is a candidate. Two passes keep
 /// the common case to one stat per session: the direct location everywhere
 /// first, and the subdirectories only if that found nothing.
-fn find_subagent_transcript_in(base_dir: &Path, agent_id: &str) -> Option<PathBuf> {
+pub(crate) fn find_subagent_transcript_in(base_dir: &Path, agent_id: &str) -> Option<PathBuf> {
     if !is_safe_subagent_id(agent_id) {
         return None;
     }
@@ -3078,11 +3078,26 @@ impl ClaudeParser {
         // it, and neither does this (see `claude_rewind`).
         let pending_drop = super::claude_rewind::pending_rewind_drop(path);
         let rewound = super::claude_rewind::rewound_lines(&lines, pending_drop.as_deref());
-        let mut acc = ClaudeRecordAccumulator::new(path.clone());
-        for (idx, line) in lines.iter().enumerate() {
-            if rewound.as_ref().is_some_and(|mask| mask[idx]) {
-                continue;
-            }
+        self.parse_records(
+            path,
+            conversation_id,
+            lines.into_iter().enumerate().filter_map(|(idx, line)|
+                (!rewound.as_ref().is_some_and(|mask| mask[idx])).then_some(line)),
+            transcript_watermark,
+            true,
+        )
+    }
+
+    pub(crate) fn parse_records<'a>(
+        &self,
+        path: &Path,
+        conversation_id: &str,
+        lines: impl IntoIterator<Item = &'a str>,
+        transcript_watermark: u64,
+        with_usage: bool,
+    ) -> Result<ConversationDetail, ParseError> {
+        let mut acc = ClaudeRecordAccumulator::new(path.to_path_buf());
+        for line in lines {
             acc.feed_line(line);
         }
         acc.finalize_background_lifecycle();
@@ -3121,7 +3136,9 @@ impl ClaudeParser {
         let context_window_used_tokens = latest_claude_context_window_used_tokens(&turns);
         let context_window_max_tokens =
             claude_context_window_max_tokens_for_model(model.as_deref());
-        attribute_subagent_usage(path, &mut turns);
+        if with_usage {
+            attribute_subagent_usage(path, &mut turns);
+        }
         let session_stats = merge_claude_context_window_stats(
             super::compute_session_stats(&turns),
             context_window_used_tokens,

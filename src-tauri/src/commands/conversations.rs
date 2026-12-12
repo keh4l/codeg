@@ -1535,7 +1535,13 @@ pub async fn get_folder_conversation_with_live_core(
     conversation_id: i32,
     window: Option<crate::commands::turn_window::TurnWindowReq>,
 ) -> Result<DbConversationDetail, AppCommandError> {
-    let (mut detail, parsed_title) = get_folder_conversation_core(conn, conversation_id).await?;
+    let (mut detail, parsed_title, indexed) =
+        if let Some(view) = super::fork_history::load(conn, conversation_id).await? {
+            (super::fork_history::blocking(move || view.detail(window)).await?, None, true)
+        } else {
+            let (detail, title) = get_folder_conversation_core(conn, conversation_id).await?;
+            (detail, title, false)
+        };
 
     // Per-turn auto-title backfill. The parse `get_folder_conversation_core`
     // just did already produced the session-file title; adopt it (and broadcast
@@ -1606,7 +1612,7 @@ pub async fn get_folder_conversation_with_live_core(
     // turn carries one.
     crate::acp::prompt_admission::pair_prompt_rewrites(conn, conversation_id, &mut detail.turns)
         .await;
-    if let Some(req) = window {
+    if let Some(req) = window.filter(|_| !indexed) {
         apply_turn_window(&mut detail, req);
     }
     Ok(detail)
@@ -1635,6 +1641,9 @@ pub async fn get_folder_conversation_turns_budget_core(
     limit: usize,
     budget: Option<crate::commands::turn_window::WindowBudget>,
 ) -> Result<ConversationTurnsPage, AppCommandError> {
+    if let Some(view) = super::fork_history::load(conn, conversation_id).await? {
+        return super::fork_history::blocking(move || view.page(before_index, limit, budget)).await;
+    }
     use crate::commands::turn_window;
     let (detail, _parsed_title) = get_folder_conversation_core(conn, conversation_id).await?;
     let mut turns = detail.turns;
@@ -1672,6 +1681,9 @@ pub async fn get_folder_conversation_outline_core(
     before_index: usize,
 ) -> Result<ConversationOutline, AppCommandError> {
     use crate::commands::turn_window;
+    if let Some(view) = super::fork_history::load(conn, conversation_id).await? {
+        return super::fork_history::blocking(move || Ok(view.outline(before_index))).await;
+    }
     let (detail, _parsed_title) = get_folder_conversation_core(conn, conversation_id).await?;
     let turns = detail.turns;
     let end = before_index.min(turns.len());
@@ -1931,14 +1943,22 @@ pub async fn fork_conversation_with_agent(
     db: tauri::State<'_, AppDatabase>,
     source_id: i32,
     target_agent: AgentType,
-) -> Result<DbConversationSummary, AppCommandError> {
-    super::conversation_fork::fork_conversation_with_agent_core(
-        &db,
-        &EventEmitter::from_app(&app),
-        source_id,
-        target_agent,
+) -> Result<super::conversation_fork::ForkJob, AppCommandError> {
+    super::conversation_fork::start_fork(
+        &db, &EventEmitter::from_app(&app), source_id, target_agent,
     )
-    .await
+}
+
+#[cfg(feature = "tauri-runtime")]
+#[tauri::command]
+pub fn get_conversation_fork(job_id: String) -> Result<super::conversation_fork::ForkJob, AppCommandError> {
+    super::conversation_fork::get_fork_job(&job_id)
+}
+
+#[cfg(feature = "tauri-runtime")]
+#[tauri::command]
+pub fn cancel_conversation_fork(job_id: String) -> Result<super::conversation_fork::ForkJob, AppCommandError> {
+    super::conversation_fork::cancel_fork_job(&job_id)
 }
 
 /// Core of "ask about this selection": create an ask conversation under

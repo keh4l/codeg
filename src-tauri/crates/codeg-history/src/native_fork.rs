@@ -3,7 +3,10 @@
 //! reasoning and live tool state belong to the source session.
 
 mod antigravity;
+pub mod archive;
+pub mod source;
 
+use std::borrow::Cow;
 use std::fs;
 use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
@@ -34,9 +37,11 @@ pub enum NativeForkError {
     Io(#[from] io::Error),
     #[error("Could not serialize the target agent's session: {0}")]
     Json(#[from] serde_json::Error),
-    #[error("Could not write the Antigravity trajectory: {0}")]
+    #[error("Could not access the fork history: {0}")]
     Sqlite(#[from] rusqlite::Error),
-    #[error("The target agent's history parser could not read the new session: {0}")]
+    #[error("The fork was cancelled.")]
+    Cancelled,
+    #[error("Could not read the session history: {0}")]
     History(#[from] parsers::ParseError),
 }
 
@@ -66,6 +71,15 @@ impl NativeFork {
         self.message_count
     }
 
+    /// The first byte or SQLite step the agent can append after the seed.
+    pub fn cursor(&self, agent: AgentType) -> Result<u64, NativeForkError> {
+        if agent == AgentType::Antigravity {
+            Ok(u64::from(self.message_count))
+        } else {
+            Ok(fs::metadata(&self.path)?.len())
+        }
+    }
+
     pub fn keep(mut self) {
         self.keep = true;
     }
@@ -85,44 +99,58 @@ pub fn write_fork(
     cwd: &Path,
     turns: &[MessageTurn],
 ) -> Result<NativeFork, NativeForkError> {
+    write_fork_from(target, env, cwd, turns.iter().map(|t| Ok(Cow::Borrowed(t))))
+}
+
+/// The input is pulled one turn at a time. A native file is published only
+/// after its records have been encoded and the temporary file flushed.
+pub fn write_fork_from<'a>(
+    target: AgentType,
+    env: &AgentEnv,
+    cwd: &Path,
+    turns: impl Iterator<Item = Result<Cow<'a, MessageTurn>, NativeForkError>>,
+) -> Result<NativeFork, NativeForkError> {
     if !supports_target(target) {
         return Err(NativeForkError::UnsupportedAgent);
     }
     if !cwd.is_absolute() || cwd.to_str().is_none() {
         return Err(NativeForkError::InvalidWorkspace);
     }
-    let history = collect_messages(turns);
-    if history.is_empty() {
-        return Err(NativeForkError::Empty);
-    }
+    // Find the first portable turn before creating any target files.
+    let mut turns = turns;
+    let first = loop {
+        let turn = turns.next().ok_or(NativeForkError::Empty)??;
+        if collect_message(&turn).is_some() {
+            break turn;
+        }
+    };
     let id = Uuid::new_v4().to_string();
-    let path = match target {
+    let history = std::iter::once(Ok(first)).chain(turns);
+    let (path, message_count) = match target {
         AgentType::ClaudeCode => {
             let root = parsers::claude::resolve_claude_projects_dir_for_env(env);
             require_absolute(&root)?;
-            write_claude(&root, cwd, &id, &history)?
+            write_claude(&root, cwd, &id, history)?
         }
         AgentType::Codex => {
             let root = parsers::codex::resolve_codex_home_dir_for_env(env);
             require_absolute(&root)?;
-            write_codex(&root, cwd, &id, &history)?
+            write_codex(&root, cwd, &id, history)?
         }
         AgentType::Antigravity => {
             let root = parsers::antigravity::resolve_antigravity_sessions_dir_for_env(env);
             require_absolute(&root)?;
-            antigravity::write_trajectory(&root, cwd, &id, &history)?
+            antigravity::write_trajectory(&root, cwd, &id, history)?
         }
         _ => return Err(NativeForkError::UnsupportedAgent),
     };
-    let mut fork = NativeFork {
+    let fork = NativeFork {
         session_id: id,
         path,
-        message_count: 0,
+        message_count,
         keep: false,
     };
-    let converted = parsers::build_agent_parser(target, env).get_conversation(fork.session_id())?;
-    fork.message_count = parsers::message_turn_count(&converted.turns);
-    if fork.message_count == 0 {
+    if message_count == 0 {
         return Err(NativeForkError::Empty);
     }
     Ok(fork)
@@ -170,82 +198,110 @@ impl Message<'_> {
     }
 }
 
-fn collect_messages(turns: &[MessageTurn]) -> Vec<Message<'_>> {
-    let mut result: Vec<Message<'_>> = Vec::new();
-    for turn in turns {
-        let user = matches!(turn.role, TurnRole::User);
-        let mut parts = Vec::new();
-        for block in &turn.blocks {
-            match block {
-                ContentBlock::Text { text }
-                    if !matches!(turn.role, TurnRole::System) && !text.trim().is_empty() =>
-                {
-                    parts.push(Part::Text(text.as_str().into()));
-                }
-                ContentBlock::Image {
-                    data, mime_type, ..
-                } if user
-                    && !data.is_empty()
-                    && matches!(
-                        mime_type.as_str(),
-                        "image/jpeg" | "image/png" | "image/gif" | "image/webp"
-                    ) =>
-                {
-                    parts.push(Part::Image {
-                        mime: mime_type,
-                        data,
-                    });
-                }
-                ContentBlock::ToolUse {
-                    tool_name,
-                    input_preview,
-                    ..
-                } => {
-                    let mut record = format!("[Historical tool call: {tool_name}]");
-                    if let Some(input) = input_preview {
-                        record.push('\n');
-                        record.push_str(input);
-                    }
-                    parts.push(Part::Text(record.into()));
-                }
-                ContentBlock::ToolResult {
-                    output_preview: Some(output),
-                    is_error,
-                    ..
-                } => {
-                    let heading = if *is_error {
-                        "Historical tool error"
-                    } else {
-                        "Historical tool result"
-                    };
-                    parts.push(Part::Text(format!("[{heading}]\n{output}").into()));
-                }
-                ContentBlock::DelegationResults { tasks, .. } => {
-                    for task in tasks {
-                        if let Some(preview) = &task.preview {
-                            parts.push(Part::Text(
-                                format!(
-                                    "[Historical delegation result, session {}]\n{preview}",
-                                    task.child_conversation_id
-                                )
-                                .into(),
-                            ));
-                        }
-                    }
-                }
-                // Private reasoning and system diagnostics stay with the source.
-                _ => {}
+fn collect_message(turn: &MessageTurn) -> Option<Message<'_>> {
+    let user = matches!(turn.role, TurnRole::User);
+    let mut parts = Vec::new();
+    for block in &turn.blocks {
+        match block {
+            ContentBlock::Text { text }
+                if !matches!(turn.role, TurnRole::System) && !text.trim().is_empty() =>
+            {
+                parts.push(Part::Text(text.as_str().into()));
             }
-        }
-        if !parts.is_empty() {
-            result.push(Message {
-                user,
-                at: turn.timestamp,
-                parts,
-            });
+            ContentBlock::Image {
+                data, mime_type, ..
+            } if user
+                && !data.is_empty()
+                && matches!(
+                    mime_type.as_str(),
+                    "image/jpeg" | "image/png" | "image/gif" | "image/webp"
+                ) =>
+            {
+                parts.push(Part::Image {
+                    mime: mime_type,
+                    data,
+                });
+            }
+            ContentBlock::ToolUse {
+                tool_name,
+                input_preview,
+                ..
+            } => {
+                let mut record = format!("[Historical tool call: {tool_name}]");
+                if let Some(input) = input_preview {
+                    record.push('\n');
+                    record.push_str(input);
+                }
+                parts.push(Part::Text(record.into()));
+            }
+            ContentBlock::ToolResult {
+                output_preview: Some(output),
+                is_error,
+                ..
+            } => {
+                let heading = if *is_error {
+                    "Historical tool error"
+                } else {
+                    "Historical tool result"
+                };
+                parts.push(Part::Text(format!("[{heading}]\n{output}").into()));
+            }
+            ContentBlock::DelegationResults { tasks, .. } => {
+                for task in tasks {
+                    if let Some(preview) = &task.preview {
+                        parts.push(Part::Text(
+                            format!(
+                                "[Historical delegation result, session {}]\n{preview}",
+                                task.child_conversation_id
+                            )
+                            .into(),
+                        ));
+                    }
+                }
+            }
+            // Private reasoning and system diagnostics stay with the source.
+            _ => {}
         }
     }
-    result
+    (!parts.is_empty()).then_some(Message {
+        user,
+        at: turn.timestamp,
+        parts,
+    })
+}
+
+fn portable_turn(turn: &MessageTurn, id: String) -> Option<MessageTurn> {
+    let message = collect_message(turn)?;
+    Some(MessageTurn {
+        id,
+        role: if message.user {
+            TurnRole::User
+        } else {
+            TurnRole::Assistant
+        },
+        blocks: message
+            .parts
+            .into_iter()
+            .map(|part| match part {
+                Part::Text(text) => ContentBlock::Text {
+                    text: text.into_owned(),
+                },
+                Part::Image { mime, data } => ContentBlock::Image {
+                    data: data.to_owned(),
+                    mime_type: mime.to_owned(),
+                    uri: None,
+                },
+            })
+            .collect(),
+        timestamp: message.at,
+        usage: None,
+        model: None,
+        duration_ms: None,
+        completed_at: None,
+        agent_message_id: None,
+        send_id: None,
+        extension_appended: Vec::new(),
+    })
 }
 
 fn timestamp(at: DateTime<Utc>) -> String {
@@ -295,17 +351,23 @@ fn claude_project(cwd: &Path) -> Result<String, NativeForkError> {
     Ok(name)
 }
 
-fn write_claude(
+fn write_claude<'a>(
     root: &Path,
     cwd: &Path,
     id: &str,
-    history: &[Message<'_>],
-) -> Result<PathBuf, NativeForkError> {
-    write_jsonl(
+    history: impl Iterator<Item = Result<Cow<'a, MessageTurn>, NativeForkError>>,
+) -> Result<(PathBuf, u32), NativeForkError> {
+    let mut count = 0u32;
+    let path = write_jsonl(
         root.join(claude_project(cwd)?).join(format!("{id}.jsonl")),
         |writer| {
             let mut parent = None;
-            for message in history {
+            for turn in history {
+                let turn = turn?;
+                let Some(message) = collect_message(&turn) else {
+                    continue;
+                };
+                count = count.saturating_add(1);
                 let uuid = Uuid::new_v4().to_string();
                 let content = message.parts.iter().map(|part| match part {
                 Part::Text(text) => json!({"type":"text","text":text}),
@@ -335,7 +397,8 @@ fn write_claude(
             }
             Ok(())
         },
-    )
+    )?;
+    Ok((path, count))
 }
 
 fn codex_provider(root: &Path) -> Result<String, NativeForkError> {
@@ -354,12 +417,13 @@ fn codex_provider(root: &Path) -> Result<String, NativeForkError> {
         .to_owned())
 }
 
-fn write_codex(
+fn write_codex<'a>(
     root: &Path,
     cwd: &Path,
     id: &str,
-    history: &[Message<'_>],
-) -> Result<PathBuf, NativeForkError> {
+    history: impl Iterator<Item = Result<Cow<'a, MessageTurn>, NativeForkError>>,
+) -> Result<(PathBuf, u32), NativeForkError> {
+    let mut count = 0u32;
     let provider = codex_provider(root)?;
     let now = Local::now();
     let session = root
@@ -369,7 +433,7 @@ fn write_codex(
             "rollout-{}-{id}.jsonl",
             now.format("%Y-%m-%dT%H-%M-%S")
         ));
-    write_jsonl(session, |writer| {
+    let path = write_jsonl(session, |writer| {
         let created = timestamp(now.to_utc());
         write_json_record(
             writer,
@@ -381,7 +445,12 @@ fn write_codex(
                 }
             }),
         )?;
-        for message in history {
+        for turn in history {
+            let turn = turn?;
+            let Some(message) = collect_message(&turn) else {
+                continue;
+            };
+            count = count.saturating_add(1);
             let mut images = Vec::new();
             let blocks = message
                 .parts
@@ -416,7 +485,8 @@ fn write_codex(
             )?;
         }
         Ok(())
-    })
+    })?;
+    Ok((path, count))
 }
 
 #[cfg(test)]
@@ -601,5 +671,196 @@ mod tests {
             Err(NativeForkError::Empty)
         ));
         assert_eq!(fs::read_dir(cwd).unwrap().count(), 0);
+    }
+    #[test]
+    fn saved_compaction_changes_only_the_resumed_context_of_a_large_fork() {
+        use crate::parsers::attach_compaction_summary;
+
+        let root = tempfile::tempdir().unwrap();
+        let env = env_for(root.path());
+        let cwd = root.path().join("work");
+        fs::create_dir(&cwd).unwrap();
+        let mut archive = archive::ArchiveWriter::new(root.path()).unwrap();
+        let first = "full old reply ".repeat(96 * 1024);
+        let checkpoint = |summary: &str| {
+            let mut content = parsers::antigravity::compaction_blocks("checkpoint".into());
+            assert!(attach_compaction_summary(&mut content, summary.into()));
+            turn(TurnRole::System, content)
+        };
+        archive
+            .push(&turn(TurnRole::User, vec![text(&first)]))
+            .unwrap();
+        archive.push(&checkpoint("older summary")).unwrap();
+        archive
+            .push(&turn(
+                TurnRole::Assistant,
+                vec![text("Between checkpoints")],
+            ))
+            .unwrap();
+        archive.push(&checkpoint("latest saved summary")).unwrap();
+        archive
+            .push(&turn(
+                TurnRole::User,
+                vec![text("A post-compaction prompt")],
+            ))
+            .unwrap();
+        archive
+            .push(&turn(
+                TurnRole::Assistant,
+                vec![text("A post-compaction reply")],
+            ))
+            .unwrap();
+
+        let (native, pending) = archive
+            .finish(AgentType::ClaudeCode, &env, &cwd, |_, _, _| Ok(()))
+            .unwrap();
+        let archive_path = root.path().join("history.db");
+        let file = pending.publish(archive_path.clone()).unwrap();
+        let archive = archive::Archive::open(&archive_path).unwrap().unwrap();
+        assert!(archive.seed().used_compaction);
+        assert_eq!(archive.len(), 6);
+        let index = archive.index().unwrap();
+        assert_eq!(index.len(), 6);
+        assert!(index[0].1 > 1024 * 1024);
+        let mut copied_first = None;
+        archive
+            .visit(0..1, |turn| {
+                copied_first = Some(turn);
+                Ok(())
+            })
+            .unwrap();
+        let copy = copied_first.unwrap();
+        assert!(matches!(&copy.blocks[..], [ContentBlock::Text { text }] if text == &first));
+        let seed = parsers::build_agent_parser(AgentType::ClaudeCode, &env)
+            .get_conversation(native.session_id())
+            .unwrap();
+        let visible = serde_json::to_string(&seed.turns).unwrap();
+        assert_eq!(seed.turns.len(), 3);
+        assert!(visible.contains("latest saved summary"));
+        assert!(visible.contains("A post-compaction reply"));
+        assert!(!visible.contains("Between checkpoints"));
+        assert!(!visible.contains("older summary"));
+        assert!(!visible.contains("full old reply"));
+        assert!(source::read_tail(
+            AgentType::ClaudeCode,
+            &env,
+            native.session_id(),
+            archive.seed()
+        )
+        .unwrap()
+        .turns
+        .is_empty());
+        drop(archive);
+        drop(file);
+        assert!(!archive_path.exists());
+    }
+
+    #[test]
+    fn streamed_codex_batches_preserve_user_and_assistant_twins_once() {
+        let root = tempfile::tempdir().unwrap();
+        let env = env_for(root.path());
+        let cwd = root.path().join("work");
+        fs::create_dir(&cwd).unwrap();
+        let mut history = Vec::new();
+        for n in 0..96 {
+            history.push(turn(
+                TurnRole::User,
+                vec![text(&format!("User {n} {}", "a".repeat(100_000)))],
+            ));
+            history.push(turn(
+                TurnRole::Assistant,
+                vec![text(&format!("Assistant {n} {}", "b".repeat(100_000)))],
+            ));
+        }
+        let native = write_fork(AgentType::Codex, &env, &cwd, &history).unwrap();
+        let snapshot = source::Snapshot::open(AgentType::Codex, &env, native.session_id())
+            .unwrap()
+            .unwrap();
+        assert!(snapshot.bytes() > source::STREAM_AT_BYTES);
+        let mut total = 0;
+        let mut batches = 0;
+        snapshot
+            .visit(&env, |turns, _, _| {
+                batches += usize::from(!turns.is_empty());
+                for t in turns {
+                    assert_eq!(
+                        serde_json::to_string(&t.role)?,
+                        serde_json::to_string(&history[total].role)?
+                    );
+                    assert_eq!(
+                        serde_json::to_string(&t.blocks)?,
+                        serde_json::to_string(&history[total].blocks)?
+                    );
+                    total += 1;
+                }
+                Ok(())
+            })
+            .unwrap();
+        assert_eq!(total, history.len());
+        assert!(batches > 1);
+    }
+    #[test]
+    fn cancelling_native_write_removes_temporary_history() {
+        let root = tempfile::tempdir().unwrap();
+        let env = env_for(root.path());
+        let cwd = root.path().join("work");
+        fs::create_dir(&cwd).unwrap();
+        let mut archive = archive::ArchiveWriter::new(root.path()).unwrap();
+        for turn in fixture() {
+            archive.push(&turn).unwrap();
+        }
+        assert!(matches!(
+            archive.finish(AgentType::ClaudeCode, &env, &cwd, |written, _, _| {
+                if written > 1 {
+                    Err(NativeForkError::Cancelled)
+                } else {
+                    Ok(())
+                }
+            }),
+            Err(NativeForkError::Cancelled)
+        ));
+        let paths: Vec<_> = walkdir::WalkDir::new(root.path())
+            .into_iter()
+            .filter_map(Result::ok)
+            .filter(|p| p.file_type().is_file())
+            .collect();
+        assert!(paths.is_empty());
+    }
+    #[test]
+    fn antigravity_fork_reads_full_message_bodies() {
+        let root = tempfile::tempdir().unwrap();
+        let env = env_for(root.path());
+        let cwd = root.path().join("work");
+        fs::create_dir(&cwd).unwrap();
+        let prompt = "question ".repeat(30_000) + "end";
+        let answer = "answer ".repeat(40_000) + "end";
+        let history = [
+            turn(TurnRole::User, vec![text(&prompt)]),
+            turn(TurnRole::Assistant, vec![text(&answer)]),
+        ];
+        let fork = write_fork(AgentType::Antigravity, &env, &cwd, &history).unwrap();
+        let snapshot = source::Snapshot::open(AgentType::Antigravity, &env, fork.session_id())
+            .unwrap()
+            .unwrap();
+        let mut read = Vec::new();
+        snapshot
+            .visit(&env, |turns, _, _| {
+                read.extend(turns);
+                Ok(())
+            })
+            .unwrap();
+        assert_eq!(read.len(), 2);
+        for (i, expected) in [prompt.as_str(), answer.as_str()].into_iter().enumerate() {
+            let got = read[i]
+                .blocks
+                .iter()
+                .find_map(|block| match block {
+                    ContentBlock::Text { text } => Some(text.as_str()),
+                    _ => None,
+                })
+                .unwrap();
+            assert_eq!(got.len(), expected.len());
+            assert_eq!(got, expected);
+        }
     }
 }

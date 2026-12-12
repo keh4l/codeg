@@ -349,6 +349,7 @@
 
 - Öffne das Kontextmenü der Unterhaltung in der Seitenleiste und wähle „Zu einem anderen Agenten verzweigen“. Codeg erstellt eine eigene Sitzung im nativen Format des Zielagenten und öffnet sie mit den bisherigen Nachrichten. Das Eingabefeld bleibt leer und die nächste Nachricht setzt den Verlauf fort.
 - Die ursprüngliche Unterhaltung, das Arbeitsverzeichnis und die Änderungen ohne Commit bleiben erhalten. Die Abzweigung enthält gespeicherte Nachrichten von Benutzer und Assistent sowie übertragbare Bilder. Tool-Protokolle erscheinen als Verlaufstext. Signierte Schlussfolgerungen, laufende Aufgaben, Warteschlange und Freigaben bleiben beim Original.
+- Die Abzweigung läuft im Hintergrund mit Fortschritt und Abbruchmöglichkeit. Bei einer langen Sitzung mit lesbarer Verdichtungszusammenfassung setzt der Zielagent mit dieser und den späteren Nachrichten fort. Der vollständige Verlauf bleibt verfügbar.
 - [Anleitung zum Verzweigen zwischen Agenten auf Chinesisch](../cross-agent-forks.md)
 
 </details>

@@ -18,15 +18,224 @@ use crate::db::AppDatabase;
 use crate::models::{AgentType, DbConversationSummary};
 use crate::web::event_bridge::EventEmitter;
 
-/// Make a new native history file and register its external session ID in
-/// Codeg. Opening the new row uses the target agent's ordinary resume flow.
-pub async fn fork_conversation_with_agent_core(
+use std::collections::HashMap;
+use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, Instant};
+
+use codeg_history::native_fork::{
+    archive::{Archive, ArchiveWriter},
+    source::Snapshot,
+    NativeForkError,
+};
+use sea_orm::DatabaseConnection;
+use serde::Serialize;
+use tokio::sync::Semaphore;
+use uuid::Uuid;
+
+const MAX_QUEUED_JOBS: usize = 16;
+const MAX_FINISHED_JOBS: usize = 128;
+const FINISHED_TTL: Duration = Duration::from_secs(3600);
+
+#[derive(Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ForkPhase {
+    Queued,
+    Preparing,
+    Reading,
+    Writing,
+    Finalizing,
+    Completed,
+    Failed,
+    Cancelled,
+}
+
+impl ForkPhase {
+    fn terminal(self) -> bool {
+        matches!(self, Self::Completed | Self::Failed | Self::Cancelled)
+    }
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ForkJob {
+    id: String,
+    source_id: i32,
+    target_agent: AgentType,
+    phase: ForkPhase,
+    processed: u64,
+    total: u64,
+    message_count: usize,
+    used_compaction: bool,
+    conversation: Option<DbConversationSummary>,
+    error: Option<String>,
+}
+
+struct Job {
+    data: ForkJob,
+    changed: Instant,
+    cancelled: bool,
+}
+
+static JOBS: LazyLock<Mutex<HashMap<String, Job>>> = LazyLock::new(Mutex::default);
+static SLOT: Semaphore = Semaphore::const_new(1);
+
+fn with_job<T>(id: &str, f: impl FnOnce(&mut Job) -> T) -> Option<T> {
+    JOBS.lock()
+        .unwrap_or_else(|err| err.into_inner())
+        .get_mut(id)
+        .map(f)
+}
+
+pub fn get_fork_job(id: &str) -> Result<ForkJob, AppCommandError> {
+    with_job(id, |job| job.data.clone())
+        .ok_or_else(|| AppCommandError::not_found("The fork job does not exist."))
+}
+
+pub fn cancel_fork_job(id: &str) -> Result<ForkJob, AppCommandError> {
+    with_job(id, |job| {
+        if !job.data.phase.terminal() && job.data.phase != ForkPhase::Finalizing {
+            job.cancelled = true;
+            job.changed = Instant::now();
+            if job.data.phase == ForkPhase::Queued {
+                job.data.phase = ForkPhase::Cancelled;
+            }
+        }
+        job.data.clone()
+    })
+    .ok_or_else(|| AppCommandError::not_found("The fork job does not exist."))
+}
+
+fn update_job(
+    id: &str,
+    phase: ForkPhase,
+    processed: u64,
+    total: u64,
+    messages: usize,
+    compact: bool,
+) -> Result<(), NativeForkError> {
+    with_job(id, |job| {
+        if job.cancelled {
+            return Err(NativeForkError::Cancelled);
+        }
+        job.data.phase = phase;
+        job.data.processed = processed;
+        job.data.total = total;
+        job.data.message_count = messages;
+        job.data.used_compaction = compact;
+        job.changed = Instant::now();
+        Ok(())
+    })
+    .unwrap_or(Err(NativeForkError::Cancelled))
+}
+
+fn fork_error(err: NativeForkError) -> AppCommandError {
+    AppCommandError::task_execution_failed(err.to_string())
+}
+
+/// Return the job ID immediately. The job remains alive when its Web request,
+/// tab, or transport disconnects. At most one job scans or writes at a time.
+pub fn start_fork(
     db: &AppDatabase,
     emitter: &EventEmitter,
     source_id: i32,
     target: AgentType,
+) -> Result<ForkJob, AppCommandError> {
+    let mut jobs = JOBS.lock().unwrap_or_else(|err| err.into_inner());
+    jobs.retain(|_, job| !job.data.phase.terminal() || job.changed.elapsed() < FINISHED_TTL);
+    if let Some(active) = jobs.values().find(|job| {
+        !job.data.phase.terminal()
+            && job.data.source_id == source_id
+            && job.data.target_agent == target
+    }) {
+        return Ok(active.data.clone());
+    }
+    if jobs
+        .values()
+        .filter(|job| !job.data.phase.terminal())
+        .count()
+        >= MAX_QUEUED_JOBS
+    {
+        return Err(AppCommandError::task_execution_failed(
+            "Too many conversation forks are queued.",
+        ));
+    }
+    while jobs.len() >= MAX_FINISHED_JOBS {
+        let oldest = jobs
+            .iter()
+            .filter(|(_, job)| job.data.phase.terminal())
+            .min_by_key(|(_, job)| job.changed)
+            .map(|(id, _)| id.to_owned());
+        if let Some(oldest) = oldest {
+            jobs.remove(&oldest);
+        } else {
+            break;
+        }
+    }
+    let id = Uuid::new_v4().to_string();
+    let data = ForkJob {
+        id: id.clone(),
+        source_id,
+        target_agent: target,
+        phase: ForkPhase::Queued,
+        processed: 0,
+        total: 0,
+        message_count: 0,
+        used_compaction: false,
+        conversation: None,
+        error: None,
+    };
+    jobs.insert(
+        id.clone(),
+        Job {
+            data: data.clone(),
+            changed: Instant::now(),
+            cancelled: false,
+        },
+    );
+    drop(jobs);
+
+    let conn = db.conn.clone();
+    let emitter = emitter.clone();
+    let worker_id = id.clone();
+    let worker = tokio::spawn(async move {
+        let _permit = SLOT
+            .acquire()
+            .await
+            .map_err(|error| AppCommandError::task_execution_failed(error.to_string()))?;
+        update_job(&worker_id, ForkPhase::Preparing, 0, 0, 0, false).map_err(fork_error)?;
+        run_fork(&conn, &emitter, source_id, target, &worker_id).await
+    });
+    tokio::spawn(async move {
+        let result = worker
+            .await
+            .map_err(|err| AppCommandError::task_execution_failed(err.to_string()))
+            .and_then(|result| result);
+        with_job(&id, |job| {
+            job.changed = Instant::now();
+            match result {
+                Ok(summary) => {
+                    job.data.phase = ForkPhase::Completed;
+                    job.data.conversation = Some(summary);
+                }
+                Err(_) if job.cancelled => job.data.phase = ForkPhase::Cancelled,
+                Err(err) => {
+                    job.data.phase = ForkPhase::Failed;
+                    job.data.error = Some(err.to_string());
+                }
+            }
+        });
+    });
+    Ok(data)
+}
+
+async fn run_fork(
+    conn: &DatabaseConnection,
+    emitter: &EventEmitter,
+    source_id: i32,
+    target: AgentType,
+    job: &str,
 ) -> Result<DbConversationSummary, AppCommandError> {
-    let source = conversation_service::get_by_id(&db.conn, source_id).await?;
+    let source = conversation_service::get_by_id(conn, source_id).await?;
     if target == source.agent_type {
         return Err(AppCommandError::invalid_input("Choose a different agent."));
     }
@@ -35,7 +244,7 @@ pub async fn fork_conversation_with_agent_core(
             "This agent cannot import a native fork.",
         ));
     }
-    if agent_setting_service::get_by_agent_type(&db.conn, target)
+    if agent_setting_service::get_by_agent_type(conn, target)
         .await?
         .is_some_and(|setting| !setting.enabled)
     {
@@ -47,7 +256,7 @@ pub async fn fork_conversation_with_agent_core(
         .await
         .map_err(|err| AppCommandError::task_execution_failed(err.to_string()))?;
 
-    let folder = folder_service::get_folder_by_id(&db.conn, source.folder_id)
+    let folder = folder_service::get_folder_by_id(conn, source.folder_id)
         .await?
         .ok_or_else(|| AppCommandError::not_found("The source workspace no longer exists."))?;
     if folder.kind == FolderKind::Personal {
@@ -63,8 +272,36 @@ pub async fn fork_conversation_with_agent_core(
             "The source working directory is unavailable.",
         ));
     }
-    let turns = conversation_ops::read_conversation_turns(&db.conn, &source).await?;
-    let env = agent_setting_service::load_agent_env(&db.conn, target).await;
+    let source_env = agent_setting_service::load_agent_env(conn, source.agent_type).await;
+    let env = agent_setting_service::load_agent_env(conn, target).await;
+    let source_type = source.agent_type;
+    let external_id = source
+        .external_id
+        .clone()
+        .ok_or_else(|| fork_error(NativeForkError::Empty))?;
+    let archive_path = conversation_service::fork_history_path(&source);
+    let archived = source.source.as_deref()
+        == Some(crate::db::entities::conversation::SOURCE_CROSS_AGENT_FORK)
+        && tokio::fs::try_exists(&archive_path).await.unwrap_or(false);
+    let snapshot = if archived {
+        None
+    } else {
+        let source_env = source_env.clone();
+        let id = external_id.clone();
+        tokio::task::spawn_blocking(move || Snapshot::open(source_type, &source_env, &id))
+            .await
+            .map_err(|err| AppCommandError::task_execution_failed(err.to_string()))?
+            .map_err(fork_error)?
+    };
+    let snapshot = snapshot.filter(|snapshot| {
+        source_type == AgentType::Antigravity
+            || snapshot.bytes() >= native_fork::source::STREAM_AT_BYTES
+    });
+    let fallback = if snapshot.is_none() && !archived {
+        Some(conversation_ops::read_conversation_turns(conn, &source).await?)
+    } else {
+        None
+    };
     let is_chat = folder.kind == FolderKind::Chat;
     let git_branch = if is_chat {
         None
@@ -81,40 +318,92 @@ pub async fn fork_conversation_with_agent_core(
     )
     .await;
     let title = ext_workspace::title_to_write(ext_title.as_ref(), title);
-    let conn = db.conn.clone();
-    let emitter = emitter.clone();
     let cwd = PathBuf::from(&folder.path);
-    // Once writing starts, a lost client must not cancel between committing
-    // the DB row and telling the native file's guard to keep it.
-    tokio::spawn(async move {
-        let written = tokio::task::spawn_blocking(move || {
-            native_fork::write_fork(target, &env, &cwd, &turns)
-        })
-        .await
-        .map_err(|err| AppCommandError::task_execution_failed(err.to_string()))?
-        .map_err(|err| AppCommandError::task_execution_failed(err.to_string()))?;
-        let summary = conversation_service::create_cross_agent_fork(
-            &conn,
-            NewCrossAgentFork {
-                source_id,
-                folder_id: folder.id,
-                agent_type: target,
-                title,
-                git_branch,
-                is_chat,
-                external_id: written.session_id().to_owned(),
-                message_count: written.message_count(),
-            },
-        )
-        .await?;
-        written.keep();
-        drop(ext_title);
-        conversation_ops::emit_conversation_created(summary.id, origin);
-        conversation_ops::emit_conversation_upsert(&emitter, &conn, summary.id).await;
-        Ok(summary)
+    let job_id = job.to_owned();
+    let (written, archive, message_count) = tokio::task::spawn_blocking(move || {
+        let mut output = ArchiveWriter::new(&conversation_service::fork_history_root())?;
+        let report = |processed, total, messages| {
+            update_job(
+                &job_id,
+                ForkPhase::Reading,
+                processed,
+                total,
+                messages,
+                false,
+            )
+        };
+        report(0, snapshot.as_ref().map_or(0, Snapshot::bytes), 0)?;
+        if archived {
+            let old = Archive::open(&archive_path)?.ok_or(NativeForkError::Empty)?;
+            output.copy_from(&old, |count| report(count as u64, old.len() as u64, count))?;
+            native_fork::source::visit_appended(
+                source_type,
+                &source_env,
+                &external_id,
+                old.seed(),
+                |turns, processed, total| {
+                    report(processed, total, output.len())?;
+                    for turn in turns {
+                        output.push(&turn)?;
+                    }
+                    report(processed, total, output.len())
+                },
+            )?;
+        } else if let Some(snapshot) = snapshot {
+            snapshot.visit(&source_env, |turns, processed, total| {
+                report(processed, total, output.len())?;
+                for turn in turns {
+                    output.push(&turn)?;
+                }
+                report(processed, total, output.len())
+            })?;
+        } else if let Some(turns) = fallback {
+            let total = turns.len() as u64;
+            for (idx, turn) in turns.into_iter().enumerate() {
+                output.push(&turn)?;
+                report((idx + 1) as u64, total, output.len())?;
+            }
+        }
+        let count = output.len();
+        let mut used_compaction = false;
+        let (written, archive) =
+            output.finish(target, &env, &cwd, |processed, total, compact| {
+                used_compaction = compact;
+                update_job(
+                    &job_id,
+                    ForkPhase::Writing,
+                    processed as u64,
+                    total as u64,
+                    count,
+                    compact,
+                )
+            })?;
+        update_job(&job_id, ForkPhase::Finalizing, 1, 1, count, used_compaction)?;
+        Ok::<_, NativeForkError>((written, archive, u32::try_from(count).unwrap_or(u32::MAX)))
     })
     .await
     .map_err(|err| AppCommandError::task_execution_failed(err.to_string()))?
+    .map_err(fork_error)?;
+    let summary = conversation_service::create_cross_agent_fork(
+        conn,
+        NewCrossAgentFork {
+            source_id,
+            folder_id: folder.id,
+            agent_type: target,
+            title,
+            git_branch,
+            is_chat,
+            external_id: written.session_id().to_owned(),
+            message_count,
+        },
+        Some(archive),
+    )
+    .await?;
+    written.keep();
+    drop(ext_title);
+    conversation_ops::emit_conversation_created(summary.id, origin);
+    conversation_ops::emit_conversation_upsert(emitter, conn, summary.id).await;
+    Ok(summary)
 }
 
 fn fork_title(title: Option<&str>) -> Option<String> {
@@ -178,6 +467,7 @@ mod tests {
                 external_id: "new-native-session".into(),
                 message_count: 9,
             },
+            None,
         )
         .await
         .unwrap();

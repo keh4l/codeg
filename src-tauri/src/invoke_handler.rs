@@ -159,6 +159,8 @@ mod group_02 {
         crate::commands::conversations::get_sidebar_data,
         crate::commands::conversations::create_conversation,
         crate::commands::conversations::fork_conversation_with_agent,
+        crate::commands::conversations::get_conversation_fork,
+        crate::commands::conversations::cancel_conversation_fork,
         crate::commands::conversations::create_ask_conversation,
         crate::commands::conversations::list_ask_conversations,
         crate::commands::conversations::list_check_conversations,

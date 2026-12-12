@@ -381,15 +381,28 @@ pub struct ForkConversationWithAgentParams {
 pub async fn fork_conversation_with_agent(
     Extension(state): Extension<Arc<AppState>>,
     Json(params): Json<ForkConversationWithAgentParams>,
-) -> Result<Json<DbConversationSummary>, AppCommandError> {
-    conversation_fork::fork_conversation_with_agent_core(
-        &state.db,
-        &state.emitter,
-        params.source_id,
-        params.target_agent,
-    )
-    .await
-    .map(Json)
+) -> Result<Json<conversation_fork::ForkJob>, AppCommandError> {
+    conversation_fork::start_fork(
+        &state.db, &state.emitter, params.source_id, params.target_agent,
+    ).map(Json)
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConversationForkJobParams {
+    job_id: String,
+}
+
+pub async fn get_conversation_fork(
+    Json(params): Json<ConversationForkJobParams>,
+) -> Result<Json<conversation_fork::ForkJob>, AppCommandError> {
+    conversation_fork::get_fork_job(&params.job_id).map(Json)
+}
+
+pub async fn cancel_conversation_fork(
+    Json(params): Json<ConversationForkJobParams>,
+) -> Result<Json<conversation_fork::ForkJob>, AppCommandError> {
+    conversation_fork::cancel_fork_job(&params.job_id).map(Json)
 }
 
 #[derive(Deserialize)]

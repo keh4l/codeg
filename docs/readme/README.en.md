@@ -349,6 +349,7 @@
 
 - Right-click a conversation and choose “Fork to another agent”. Codeg writes an independent session in the target agent’s native format and opens it with the existing messages. The input stays empty. Your next message continues that history.
 - The source conversation, working directory, and uncommitted changes stay in place. The fork carries saved user and assistant messages and portable images. Tool records from the source appear as historical text. Signed reasoning, running jobs, queued messages, and permission decisions stay with the source.
+- Forking runs in the background with progress and cancellation. When a long session has a readable compaction summary, the target resumes with that summary and later messages. The full timeline stays available.
 - [Cross-agent fork guide in Chinese](../cross-agent-forks.md)
 
 </details>

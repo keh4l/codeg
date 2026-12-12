@@ -324,6 +324,14 @@ pub fn build_router_with_srn(
             post(handlers::conversations::fork_conversation_with_agent),
         )
         .route(
+            "/get_conversation_fork",
+            post(handlers::conversations::get_conversation_fork),
+        )
+        .route(
+            "/cancel_conversation_fork",
+            post(handlers::conversations::cancel_conversation_fork),
+        )
+        .route(
             "/create_ask_conversation",
             post(handlers::conversations::create_ask_conversation),
         )

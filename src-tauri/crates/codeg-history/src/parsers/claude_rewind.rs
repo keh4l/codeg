@@ -180,11 +180,33 @@ pub fn pending_rewind_drop(path: &Path) -> Option<String> {
 /// Which of `lines` belong to a rewound branch. `None` when nothing does —
 /// the overwhelmingly common case, which then costs one light scan.
 pub fn rewound_lines(lines: &[&str], pending_drop: Option<&str>) -> Option<Vec<bool>> {
-    let mut nodes: Vec<Option<Node<'_>>> = Vec::with_capacity(lines.len());
-    for line in lines {
-        nodes.push(parse_node(line));
-    }
+    let nodes: Vec<_> = lines.iter().map(|line| parse_node(line)).collect();
+    dropped_nodes(&nodes, pending_drop)
+}
 
+pub(crate) fn is_prompt(line: &str) -> bool {
+    parse_node(line).is_some_and(|node| node.is_prompt)
+}
+
+pub(crate) fn rewound_stream(
+    lines: impl Iterator<Item = std::io::Result<String>>,
+    pending_drop: Option<&str>,
+) -> std::io::Result<Option<Vec<bool>>> {
+    let mut nodes = Vec::new();
+    for line in lines {
+        let line = line?;
+        nodes.push(parse_node(&line).map(|node| Node {
+            uuid: Cow::Owned(node.uuid.into_owned()),
+            parent: node.parent.map(|s| Cow::Owned(s.into_owned())),
+            logical_parent: node.logical_parent.map(|s| Cow::Owned(s.into_owned())),
+            preserved_tail: node.preserved_tail,
+            is_prompt: node.is_prompt,
+        }));
+    }
+    Ok(dropped_nodes(&nodes, pending_drop))
+}
+
+fn dropped_nodes(nodes: &[Option<Node<'_>>], pending_drop: Option<&str>) -> Option<Vec<bool>> {
     // The last line of each uuid, as the adapter's `recordPositions`.
     let positions: HashMap<&str, usize> = nodes
         .iter()
@@ -260,7 +282,7 @@ pub fn rewound_lines(lines: &[&str], pending_drop: Option<&str>) -> Option<Vec<b
     if dropped.is_empty() {
         return None;
     }
-    let mut mask = vec![false; lines.len()];
+    let mut mask = vec![false; nodes.len()];
     for idx in dropped {
         mask[idx] = true;
     }

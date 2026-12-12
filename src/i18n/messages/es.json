@@ -2647,7 +2647,15 @@
       "noAgents": "No hay otro agente compatible instalado y habilitado",
       "preparing": "Creando una bifurcación en {agent}…",
       "forked": "Bifurcación creada en {agent}",
-      "failed": "No se pudo bifurcar a {agent}"
+      "failed": "No se pudo bifurcar a {agent}",
+      "queued": "Bifurcación a {agent} en espera…",
+      "reading": "Leyendo el historial…",
+      "writing": "Escribiendo la sesión de {agent}…",
+      "finalizing": "Guardando la bifurcación…",
+      "progress": "Progreso de la bifurcación",
+      "cancel": "Cancelar",
+      "cancelled": "Bifurcación cancelada",
+      "usedCompaction": "El agente usa el último resumen de compactación guardado. Todo el historial sigue disponible."
     },
     "conversationCard": {
       "untitledConversation": "Conversación sin título",

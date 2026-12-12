@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
   type Ref,
+  type MouseEvent as ReactMouseEvent,
 } from "react"
 import { useTranslations } from "next-intl"
 import { toast } from "sonner"
@@ -60,7 +61,9 @@ import { useSortedAvailableAgents } from "@/hooks/use-sorted-available-agents"
 import { useImeGuard } from "@/hooks/use-ime-guard"
 import { OpenInSubContent } from "@/components/layout/open-in-menu"
 import {
+  cancelConversationFork,
   forkConversationWithAgent,
+  getConversationFork,
   openImportSessionsWindow,
   openInCode,
   openProjectBootWindow,
@@ -2408,14 +2411,62 @@ export function SidebarConversationList({
       if (agentForksInFlight.current.get(source.id) === transport) return
       agentForksInFlight.current.set(source.id, transport)
       const agent = getAgentLabel(target)
-      const toastId = toast.loading(tAgentFork("preparing", { agent }))
+      const toastId = toast.loading(tAgentFork("preparing", { agent }), {
+        position: "top-right",
+      })
       try {
-        const conversation = await forkConversationWithAgent(source.id, target)
-        // A different backend can have the same numeric conversation id.
-        if (getTransport() !== transport) {
-          toast.dismiss(toastId)
-          return
+        let job = await forkConversationWithAgent(source.id, target)
+        for (;;) {
+          // A different backend can have the same conversation ID.
+          if (getTransport() !== transport) {
+            toast.dismiss(toastId)
+            return
+          }
+          const phase = job.phase
+          if (phase === "completed") break
+          if (phase === "failed")
+            throw new Error(job.error ?? tAgentFork("failed", { agent }))
+          if (phase === "cancelled") {
+            toast.dismiss(toastId)
+            toast.info(tAgentFork("cancelled"), { position: "top-right" })
+            return
+          }
+          const progress =
+            job.total > 0 ? Math.min(1, job.processed / job.total) : undefined
+          toast.loading(tAgentFork(phase, { agent }), {
+            id: toastId,
+            position: "top-right",
+            description: (
+              <progress
+                className="w-full"
+                max={1}
+                value={progress}
+                aria-label={tAgentFork("progress")}
+              />
+            ),
+            cancel:
+              phase === "finalizing"
+                ? undefined
+                : {
+                    label: tAgentFork("cancel"),
+                    onClick: (event: ReactMouseEvent) => {
+                      event.preventDefault()
+                      if (getTransport() !== transport) return
+                      void cancelConversationFork(job.id).catch((error) =>
+                        toast.error(toErrorMessage(error))
+                      )
+                    },
+                  },
+          })
+          await new Promise((resolve) => setTimeout(resolve, 500))
+          if (getTransport() !== transport) {
+            toast.dismiss(toastId)
+            return
+          }
+          job = await getConversationFork(job.id)
         }
+        const conversation = job.conversation
+        if (!conversation) throw new Error(tAgentFork("failed", { agent }))
         useAppWorkspaceStore.getState().applyConversationUpsert(conversation)
         openConversations()
         openTab(
@@ -2425,14 +2476,21 @@ export function SidebarConversationList({
           true,
           conversation.title ?? undefined
         )
-        toast.success(tAgentFork("forked", { agent }), { id: toastId })
+        toast.dismiss(toastId)
+        toast.success(tAgentFork("forked", { agent }), {
+          position: "top-right",
+          description: job.usedCompaction
+            ? tAgentFork("usedCompaction")
+            : undefined,
+        })
       } catch (error) {
         if (getTransport() !== transport) {
           toast.dismiss(toastId)
           return
         }
+        toast.dismiss(toastId)
         toast.error(tAgentFork("failed", { agent }), {
-          id: toastId,
+          position: "top-right",
           description: toErrorMessage(error),
         })
       } finally {

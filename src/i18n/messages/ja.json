@@ -2647,7 +2647,15 @@
       "noAgents": "インストール済みで有効な他の対応エージェントがありません",
       "preparing": "{agent} に分岐しています…",
       "forked": "{agent} に分岐しました",
-      "failed": "{agent} に分岐できませんでした"
+      "failed": "{agent} に分岐できませんでした",
+      "queued": "{agent} への分岐を待機中…",
+      "reading": "会話履歴を読み込み中…",
+      "writing": "{agent} のセッションを書き込み中…",
+      "finalizing": "分岐を保存中…",
+      "progress": "会話の分岐の進捗",
+      "cancel": "キャンセル",
+      "cancelled": "分岐をキャンセルしました",
+      "usedCompaction": "直近に保存された圧縮の要約から再開します。会話の履歴はすべて確認できます。"
     },
     "conversationCard": {
       "untitledConversation": "無題の会話",

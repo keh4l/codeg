@@ -2647,7 +2647,15 @@
       "noAgents": "Aucun autre agent compatible n’est installé et activé",
       "preparing": "Création de la branche dans {agent}…",
       "forked": "Branche créée dans {agent}",
-      "failed": "Impossible de bifurquer vers {agent}"
+      "failed": "Impossible de bifurquer vers {agent}",
+      "queued": "Bifurcation vers {agent} en attente…",
+      "reading": "Lecture de l’historique…",
+      "writing": "Écriture de la session {agent}…",
+      "finalizing": "Enregistrement de la bifurcation…",
+      "progress": "Progression de la bifurcation",
+      "cancel": "Annuler",
+      "cancelled": "Bifurcation annulée",
+      "usedCompaction": "L’agent utilise le dernier résumé de compression enregistré. Tout l’historique reste disponible."
     },
     "conversationCard": {
       "untitledConversation": "Conversation sans titre",

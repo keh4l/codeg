@@ -349,6 +349,7 @@
 
 - Clique com o botão direito na conversa da barra lateral e escolha «Ramificar para outro agente». O Codeg cria uma sessão independente no formato nativo do agente de destino e a abre com as mensagens existentes. O campo de entrada fica vazio e a próxima mensagem continua o histórico.
 - A conversa original, o diretório de trabalho e as alterações sem commit permanecem. A ramificação copia as mensagens salvas do usuário e do assistente e as imagens compatíveis. Os registros de ferramentas aparecem como texto histórico. Raciocínio assinado, tarefas em andamento, fila e permissões ficam no original.
+- A ramificação roda em segundo plano com progresso e cancelamento. Se uma sessão longa tiver um resumo de compactação legível, o agente continua com esse resumo e as mensagens seguintes. O histórico completo permanece disponível.
 - [Guia em chinês sobre ramificações entre agentes](../cross-agent-forks.md)
 
 </details>

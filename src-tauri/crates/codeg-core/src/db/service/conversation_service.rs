@@ -69,11 +69,31 @@ pub struct NewCrossAgentFork {
     pub message_count: u32,
 }
 
+/// The immutable imported turns are tied to the Codeg row, so they survive
+/// a native session ID changing after a later /clear or resume.
+pub fn fork_history_root() -> std::path::PathBuf {
+    let data = std::env::var_os("CODEG_DATA_DIR").filter(|p| !p.is_empty())
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(codeg_base::paths::codeg_home_dir);
+    fork_history_root_in(&data)
+}
+
+pub fn fork_history_root_in(data_dir: &std::path::Path) -> std::path::PathBuf {
+    data_dir.join(format!("{}-fork-history", crate::db::database_file_name()))
+}
+
+pub fn fork_history_path(row: &DbConversationSummary) -> std::path::PathBuf {
+    // Restoring an older database can reuse a numeric row ID. Do not open
+    // history from a later row that happened to use the same number.
+    fork_history_root().join(format!("{}-{}.db", row.id, row.created_at.timestamp_micros()))
+}
+
 /// Save a fork with its external session identity in the first insert.
 #[codeg_macros::boxed_async]
 pub async fn create_cross_agent_fork(
     conn: &DatabaseConnection,
     fork: NewCrossAgentFork,
+    archive: Option<codeg_history::native_fork::archive::PreparedArchive>,
 ) -> Result<DbConversationSummary, DbError> {
     use sea_orm::TransactionTrait;
     let kind = if fork.is_chat {
@@ -118,7 +138,11 @@ pub async fn create_cross_agent_fork(
         .await?
         .remove(&summary.id)
         .unwrap_or_default();
+    let archive = archive.map(|archive| archive.publish(fork_history_path(&summary))).transpose()?;
     txn.commit().await?;
+    if let Some(archive) = archive {
+        archive.keep();
+    }
     Ok(summary)
 }
 

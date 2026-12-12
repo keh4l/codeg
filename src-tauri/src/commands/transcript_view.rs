@@ -324,6 +324,22 @@ pub async fn search_conversation_core(
         return Ok(ConversationSearchResult::default());
     }
     let limit = resolve_search_limit(limit);
+    if let Some(view) = super::fork_history::load(conn, conversation_id).await? {
+        return super::fork_history::blocking(move || {
+            let mut result = ConversationSearchResult::default();
+            let mut index = 0usize;
+            view.visit(|turn| {
+                let mut one = search_turns(std::slice::from_ref(&turn), &query, case_sensitive,
+                    limit.saturating_sub(result.matches.len()));
+                for hit in &mut one.matches { hit.turn_index = index; }
+                result.matches.extend(one.matches);
+                result.total += one.total;
+                index += 1;
+            })?;
+            result.truncated = result.total > result.matches.len();
+            Ok(result)
+        }).await;
+    }
     let (detail, _parsed_title) = get_folder_conversation_core(conn, conversation_id).await?;
     let turns = detail.turns;
     tokio::task::spawn_blocking(move || search_turns(&turns, &query, case_sensitive, limit))
@@ -431,6 +447,9 @@ pub async fn get_conversation_minimap_core(
     conn: &sea_orm::DatabaseConnection,
     conversation_id: i32,
 ) -> Result<Vec<ConversationMinimapEntry>, AppCommandError> {
+    if let Some(view) = super::fork_history::load(conn, conversation_id).await? {
+        return super::fork_history::blocking(move || Ok(minimap_entries(view.index()))).await;
+    }
     let (detail, _parsed_title) = get_folder_conversation_core(conn, conversation_id).await?;
     Ok(minimap_entries(&detail.turns))
 }

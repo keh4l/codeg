@@ -96,7 +96,7 @@ impl<'a> RolloutFileName<'a> {
 /// fork's own earlier rollout — so it is read only when `history_base` is
 /// absent. Its id is a thread id, which is also the rollout id of that thread's
 /// original file.
-fn inherited_history_pointer(lines: &[String]) -> Option<(usize, String, u64)> {
+pub(crate) fn inherited_history_pointer(lines: &[String]) -> Option<(usize, String, u64)> {
     let (header_idx, header) = lines
         .iter()
         .take(FORK_HEADER_SCAN_LINES)
@@ -404,7 +404,7 @@ impl CodexParser {
     /// name encodes, never a substring: a revert's new file carries the thread
     /// id too, and a pointer to the thread's original rollout must not resolve
     /// to the file holding the pointer.
-    fn find_rollout_by_rollout_id(&self, rollout_id: &str) -> Option<PathBuf> {
+    pub(crate) fn find_rollout_by_rollout_id(&self, rollout_id: &str) -> Option<PathBuf> {
         self.rollout_paths().find(|path| {
             RolloutFileName::parse(path).is_some_and(|name| name.rollout_id == rollout_id)
         })
@@ -419,7 +419,7 @@ impl CodexParser {
     /// records the switch in its SQLite state; codeg reads only the rollouts, so
     /// this is codex's own rule for when that state is unavailable: the newest
     /// file.
-    fn find_current_rollout(&self, thread_id: &str) -> Option<PathBuf> {
+    pub(crate) fn find_current_rollout(&self, thread_id: &str) -> Option<PathBuf> {
         self.rollout_paths()
             .filter_map(|path| {
                 let name = RolloutFileName::parse(&path)?;
@@ -3206,7 +3206,7 @@ fn build_collab_list_input(output: &serde_json::Value) -> Option<(String, bool)>
 ///
 /// A present-but-blank id is treated as absent: it names no parent, and a
 /// whitespace `parent_id` would still read as "this is a child" downstream.
-fn codex_parent_thread_id(payload: &serde_json::Value) -> Option<String> {
+pub(crate) fn codex_parent_thread_id(payload: &serde_json::Value) -> Option<String> {
     payload
         .get("parent_thread_id")
         .and_then(serde_json::Value::as_str)
@@ -3515,7 +3515,15 @@ impl CodexParser {
         conversation_id: &str,
     ) -> Result<ConversationDetail, ParseError> {
         let lines = self.rollout_lines_tagged(path)?;
+        self.parse_records(path, conversation_id, lines)
+    }
 
+    pub(crate) fn parse_records(
+        &self,
+        path: &Path,
+        conversation_id: &str,
+        lines: impl IntoIterator<Item = (String, bool)>,
+    ) -> Result<ConversationDetail, ParseError> {
         let mut messages = Vec::new();
         let mut cwd: Option<String> = None;
         let mut parent_id: Option<String> = None;
@@ -7623,12 +7631,21 @@ const CODEX_COMPACTION_SUMMARY_PREFIX: &str = concat!(
 /// The handoff summary a `compacted` record restates, without codex's framing;
 /// `None` when it restates none.
 fn codex_compacted_summary(payload: Option<&serde_json::Value>) -> Option<&str> {
-    let message = payload?.get("message")?.as_str()?;
-    let summary = message
-        .strip_prefix(CODEX_COMPACTION_SUMMARY_PREFIX)
-        .unwrap_or(message)
-        .trim();
-    (!summary.is_empty()).then_some(summary)
+    let payload = payload?;
+    if let Some(message) = payload.get("message").and_then(serde_json::Value::as_str) {
+        let summary = message.strip_prefix(CODEX_COMPACTION_SUMMARY_PREFIX).unwrap_or(message).trim();
+        if !summary.is_empty() { return Some(summary); }
+    }
+    // Some rollouts keep the same summary only in their replacement window.
+    // Accept the provider's explicit summary envelope, not an arbitrary
+    // user message or an opaque server-side compaction item.
+    payload.get("replacement_history")?.as_array()?.iter()
+        .filter(|item| item.get("type").and_then(serde_json::Value::as_str) == Some("message")
+            && item.get("role").and_then(serde_json::Value::as_str) == Some("user"))
+        .flat_map(|item| item.get("content").and_then(serde_json::Value::as_array).into_iter().flatten())
+        .filter_map(|part| part.get("text")?.as_str()?.strip_prefix(CODEX_COMPACTION_SUMMARY_PREFIX))
+        .map(str::trim)
+        .find(|s| !s.is_empty())
 }
 
 /// Identity of a handoff summary's text, whitespace at its ends aside — what a
@@ -8033,9 +8050,12 @@ fn normalize_user_text(raw: &str) -> String {
 }
 
 fn strip_blocked_resource_mentions(input: &str) -> String {
-    let blocked_re = Regex::new(r"@([^\s@]+)\s*\[blocked[^\]]*\]").expect("valid blocked regex");
-    let image_tag_re = Regex::new(r"(?i)</?image\s*/?>").expect("valid image tag regex");
-    let collapsed_ws_re = Regex::new(r"[ \t]{2,}").expect("valid whitespace regex");
+    static BLOCKED: OnceLock<Regex> = OnceLock::new();
+    static IMAGE_TAG: OnceLock<Regex> = OnceLock::new();
+    static COLLAPSED_WS: OnceLock<Regex> = OnceLock::new();
+    let blocked_re = BLOCKED.get_or_init(|| Regex::new(r"@([^\s@]+)\s*\[blocked[^\]]*\]").expect("valid blocked regex"));
+    let image_tag_re = IMAGE_TAG.get_or_init(|| Regex::new(r"(?i)</?image\s*/?>").expect("valid image tag regex"));
+    let collapsed_ws_re = COLLAPSED_WS.get_or_init(|| Regex::new(r"[ 	]{2,}").expect("valid whitespace regex"));
     let visible = strip_internal_frames(input);
     let text = blocked_re.replace_all(&visible, "").to_string();
     let text = image_tag_re.replace_all(&text, "").to_string();

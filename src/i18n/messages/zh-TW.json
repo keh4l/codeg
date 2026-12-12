@@ -2647,7 +2647,15 @@
       "noAgents": "沒有其他已安裝且啟用的受支援 Agent",
       "preparing": "正在分叉到 {agent}…",
       "forked": "已分叉到 {agent}",
-      "failed": "無法分叉到 {agent}"
+      "failed": "無法分叉到 {agent}",
+      "queued": "正在排隊分叉到 {agent}…",
+      "reading": "正在讀取對話記錄…",
+      "writing": "正在寫入 {agent} 對話…",
+      "finalizing": "正在儲存分叉…",
+      "progress": "對話分叉進度",
+      "cancel": "取消",
+      "cancelled": "已取消分叉",
+      "usedCompaction": "續聊會使用來源對話最近一次壓縮的摘要。仍可翻閱完整記錄。"
     },
     "conversationCard": {
       "untitledConversation": "未命名會話",

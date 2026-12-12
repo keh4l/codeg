@@ -2647,7 +2647,15 @@
       "noAgents": "설치되고 활성화된 다른 지원 에이전트가 없습니다",
       "preparing": "{agent}로 분기하는 중…",
       "forked": "{agent}로 분기했습니다",
-      "failed": "{agent}로 분기할 수 없습니다"
+      "failed": "{agent}로 분기할 수 없습니다",
+      "queued": "{agent}(으)로 분기 대기 중…",
+      "reading": "대화 기록을 읽는 중…",
+      "writing": "{agent} 세션을 쓰는 중…",
+      "finalizing": "분기를 저장하는 중…",
+      "progress": "대화 분기 진행률",
+      "cancel": "취소",
+      "cancelled": "분기가 취소되었습니다",
+      "usedCompaction": "대화는 마지막으로 저장된 압축 요약에서 이어집니다. 전체 기록은 계속 볼 수 있습니다."
     },
     "conversationCard": {
       "untitledConversation": "제목 없는 대화",

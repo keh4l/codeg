@@ -2647,7 +2647,15 @@
       "noAgents": "Kein weiterer unterstützter Agent ist installiert und aktiviert",
       "preparing": "Abzweigung in {agent} wird erstellt…",
       "forked": "Zu {agent} verzweigt",
-      "failed": "Abzweigung zu {agent} fehlgeschlagen"
+      "failed": "Abzweigung zu {agent} fehlgeschlagen",
+      "queued": "Abzweigung zu {agent} wartet…",
+      "reading": "Unterhaltungsverlauf wird gelesen…",
+      "writing": "Sitzung für {agent} wird geschrieben…",
+      "finalizing": "Abzweigung wird gespeichert…",
+      "progress": "Fortschritt der Abzweigung",
+      "cancel": "Abbrechen",
+      "cancelled": "Abzweigung abgebrochen",
+      "usedCompaction": "Der Zielagent verwendet die letzte gespeicherte Zusammenfassung. Der vollständige Verlauf bleibt verfügbar."
     },
     "conversationCard": {
       "untitledConversation": "Unbenannte Konversation",

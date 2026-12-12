@@ -2,6 +2,7 @@
 //! these user/planner steps with the native CLI and inspecting the next turn.
 
 use std::{
+    borrow::Cow,
     fs,
     path::{Path, PathBuf},
 };
@@ -11,7 +12,7 @@ use rusqlite::{params, Connection, OpenFlags};
 use tempfile::NamedTempFile;
 use uuid::Uuid;
 
-use super::{Engine, Message, NativeForkError, Part, STANDARD};
+use super::{collect_message, Engine, MessageTurn, NativeForkError, Part, STANDARD};
 use crate::parsers::antigravity::{TextOrScopeItem, Timestamp, UserInput, UserMedia};
 
 const USER_INPUT: i32 = 14;
@@ -118,18 +119,20 @@ fn proto_time(at: chrono::DateTime<chrono::Utc>) -> Timestamp {
     }
 }
 
-pub(super) fn write_trajectory(
+pub(super) fn write_trajectory<'a>(
     root: &Path,
     cwd: &Path,
     session: &str,
-    history: &[Message<'_>],
-) -> Result<PathBuf, NativeForkError> {
+    history: impl Iterator<Item = Result<Cow<'a, MessageTurn>, NativeForkError>>,
+) -> Result<(PathBuf, u32), NativeForkError> {
+    let mut count = 0u32;
     let uri = url::Url::from_file_path(cwd)
         .map_err(|_| NativeForkError::InvalidWorkspace)?
         .to_string();
     fs::create_dir_all(root)?;
     let file = NamedTempFile::new_in(root)?;
     let mut conn = Connection::open_with_flags(file.path(), OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    conn.execute_batch("PRAGMA journal_mode=OFF; PRAGMA cache_size=-8192;")?;
     let txn = conn.transaction()?;
     txn.execute_batch(SCHEMA)?;
     let trajectory = Uuid::new_v4().to_string();
@@ -158,9 +161,14 @@ pub(super) fn write_trajectory(
             "INSERT INTO steps (idx, step_type, status, metadata, step_payload) VALUES (?1, ?2, ?3, ?4, ?5)"
         )?;
         let mut execution_id = Uuid::new_v4().to_string();
-        for (idx, message) in history.iter().enumerate() {
-            let index = i32::try_from(idx)
+        for turn in history {
+            let turn = turn?;
+            let Some(message) = collect_message(&turn) else {
+                continue;
+            };
+            let index = i32::try_from(count)
                 .map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidData, err))?;
+            count += 1;
             let kind = if message.user {
                 USER_INPUT
             } else {
@@ -218,5 +226,5 @@ pub(super) fn write_trajectory(
     file.as_file().sync_all()?;
     let path = root.join(format!("{session}.db"));
     file.persist_noclobber(&path).map_err(|err| err.error)?;
-    Ok(path)
+    Ok((path, count))
 }

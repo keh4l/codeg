@@ -78,6 +78,14 @@ pub const MANAGED_SECTIONS: &[ManagedSection] = &[
         live_path: |_| crate::paths::codeg_acp_transcripts_root(),
     },
     ManagedSection {
+        // A compacted native fork can keep its earlier messages exclusively
+        // here. Back it up with the Codeg row even when CLI data is excluded.
+        id: "fork-history",
+        kind: SectionKind::Dir,
+        policy: SectionPolicy::AlwaysReplace,
+        live_path: crate::db::service::conversation_service::fork_history_root_in,
+    },
+    ManagedSection {
         // Per-turn wall-clock spans for agents whose native store has no
         // timestamps (Cursor). Without it a restored history shows no durations.
         id: "turn-timings",

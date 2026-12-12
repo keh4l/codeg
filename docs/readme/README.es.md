@@ -349,6 +349,7 @@
 
 - Haz clic derecho en una conversación de la barra lateral y elige «Bifurcar a otro agente». Codeg crea una sesión independiente en el formato nativo del agente de destino y la abre con los mensajes guardados. El campo de entrada queda vacío y el siguiente mensaje continúa el historial.
 - La conversación original, el directorio de trabajo y los cambios sin confirmar se mantienen. Se copian los mensajes guardados de usuario y asistente y las imágenes compatibles. Los registros de herramientas se conservan como texto del historial. El razonamiento firmado, las tareas en curso, la cola y las autorizaciones quedan en el original.
+- La bifurcación se ejecuta en segundo plano con progreso y cancelación. Si una sesión larga tiene un resumen de compactación legible, el agente continúa con ese resumen y los mensajes siguientes. El historial completo sigue disponible.
 - [Guía en chino para bifurcar entre agentes](../cross-agent-forks.md)
 
 </details>

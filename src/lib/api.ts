@@ -5059,15 +5059,48 @@ export async function createConversation(
   )
 }
 
+export interface ConversationForkJob {
+  id: string
+  sourceId: number
+  targetAgent: AgentType
+  phase:
+    | "queued"
+    | "preparing"
+    | "reading"
+    | "writing"
+    | "finalizing"
+    | "completed"
+    | "failed"
+    | "cancelled"
+  processed: number
+  total: number
+  messageCount: number
+  usedCompaction: boolean
+  conversation: DbConversationSummary | null
+  error: string | null
+}
+
 export async function forkConversationWithAgent(
   sourceId: number,
   targetAgent: AgentType
-): Promise<DbConversationSummary> {
+): Promise<ConversationForkJob> {
   return getTransport().call(
     "fork_conversation_with_agent",
     { sourceId, targetAgent },
     onceOnly(`fork_conversation_with_agent:${randomUUID()}`)
   )
+}
+
+export function getConversationFork(
+  jobId: string
+): Promise<ConversationForkJob> {
+  return getTransport().call("get_conversation_fork", { jobId })
+}
+
+export function cancelConversationFork(
+  jobId: string
+): Promise<ConversationForkJob> {
+  return getTransport().call("cancel_conversation_fork", { jobId })
 }
 
 /** What {@link createAskConversation} created, and where. */
