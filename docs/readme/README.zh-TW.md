@@ -69,7 +69,7 @@
     <td colspan="2" valign="top">🔐 <strong>更新 Mac 版不用反覆輸入鑰匙圈密碼</strong><br/>Codeg 自己管理的權杖、金鑰和登入憑證會在本機加密儲存。首次搬完舊憑證後，更新不再為它們讀取系統鑰匙圈。</td>
   </tr>
   <tr>
-    <td colspan="2" valign="top">🔀 <strong>換個 Agent 繼續</strong><br/>在側欄右鍵點選對話，挑選 Claude Code、Codex、Antigravity 或其他已安裝且啟用的 Agent。新對話沿用同一個工作目錄，也可以隨時回看原對話。</td>
+    <td colspan="2" valign="top">🔀 <strong>分叉到其他 Agent</strong><br/>右鍵點選對話，將記錄直接分叉到 Claude Code、Codex 或 Google Antigravity。新對話沿用工作目錄，開啟時便能看到先前的訊息。</td>
   </tr>
   <tr>
     <td colspan="2" valign="top">🛠️ <strong>獨立維護</strong><br/>本儲存庫在 <code>main</code> 上獨立開發與發行，不再定期合併上游。以下是獨立前的功能沿革：客製版最早加入的內建 Kiro CLI，0.36.0 起已併入官方版。Claude Code 的思考摘要 0.41.3-1 起改用官方版的開關：「設定 → 智能體 → Claude Code」裡的「顯示 Claude 的思考摘要」，預設關閉。輸入框裡建議的下一句 0.46.0-1 起改用官方版的填入方式：電腦上按 Tab，手機上點傳送按鈕旁的燈泡按鈕。「讓智慧體幫你加 @助手」0.49.0 起改用官方版的個人助手（內建自然語言建立與修改助手，帶確認卡片和復原）。手機上的開啟分頁切換器和行動端自動固定分頁 0.50.2 起已併入官方版（標題列新增帶數量的切換按鈕，支援會話和檔案分頁）。Codex 自主輪次的即時顯示 0.51.0 起已併入官方版，客製版繼續補齊 Claude Code 的自主輪次和側邊欄狀態同步。</td>
@@ -344,11 +344,12 @@
 </details>
 
 <details>
-<summary><strong>換個 Agent 繼續</strong></summary>
+<summary><strong>分叉到其他 Agent</strong></summary>
 <br/>
 
-- 右鍵點選對話，在「換個 Agent 繼續」選擇目標 Agent。Codeg 會開啟新分頁，將原對話連結、第一則含文字的使用者請求、近期已儲存的對話與工具輸出放入草稿。可以先修改再傳送。
-- 檔案與未提交的變更留在工作目錄。原生對話記錄、圖片、執行中的工作、佇列訊息和權限決定留在原對話。過長的記錄會截取並標示。原本的 Agent 可以離線或用完額度。
+- 右鍵點選側欄對話，選擇「分叉到其他 Agent」。Codeg 以目標 Agent 的原生格式建立獨立對話，並直接開啟既有訊息。輸入框保持空白，下一則訊息會接續原有記錄。
+- 原對話、工作目錄與未提交的變更會保留。分叉會複製已儲存的使用者和助手訊息，以及可移植的圖片。來源的工具記錄會保留為歷史文字。已簽章的推理、執行中的工作、佇列及權限決定留在原對話。
+- [跨 Agent 分叉說明（簡體中文）](../cross-agent-forks.md)
 
 </details>
 

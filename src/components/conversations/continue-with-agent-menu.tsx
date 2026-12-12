@@ -13,6 +13,13 @@ import { useAcpAgents } from "@/hooks/use-acp-agents"
 import { getAgentLabel } from "@/lib/custom-agents"
 import type { AgentType } from "@/lib/types"
 
+// The backend writes these agents' native session formats.
+const NATIVE_FORK_AGENTS = new Set<AgentType>([
+  "codex",
+  "claude_code",
+  "antigravity",
+])
+
 export function ContinueWithAgentMenu({
   sourceAgent,
   onPick,
@@ -28,9 +35,10 @@ export function ContinueWithAgentMenu({
     ? agents.filter(
         (agent) =>
           agent.agent_type !== sourceAgent &&
+          NATIVE_FORK_AGENTS.has(agent.agent_type) &&
           agent.available &&
           agent.enabled &&
-          (agent.installed_version != null || agent.extension != null)
+          agent.installed_version != null
       )
     : []
   return (
@@ -47,7 +55,9 @@ export function ContinueWithAgentMenu({
         )}
         {targets.map(({ agent_type: agent }) => (
           <ContextMenuItem key={agent} onSelect={() => onPick(agent)}>
-            <AgentIcon agentType={agent} className="size-4" />
+            <span aria-hidden="true">
+              <AgentIcon agentType={agent} className="size-4" />
+            </span>
             {getAgentLabel(agent)}
           </ContextMenuItem>
         ))}

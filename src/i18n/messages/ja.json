@@ -2642,16 +2642,12 @@
       "drawerDescription": "この会話のメッセージをパーソナルエージェントが確認した過程"
     },
     "continueConversation": {
-      "menu": "別のエージェントで続ける",
+      "menu": "別のエージェントに分岐",
       "loadingAgents": "エージェントを読み込み中…",
-      "noAgents": "インストール済みで有効な他のエージェントがありません",
-      "preparing": "{agent} への引き継ぎを準備中…",
-      "draftReady": "下書きを確認し、準備ができたら {agent} に送信してください。",
-      "failed": "{agent} で続けられませんでした",
-      "instructions": "元の会話で未完了の作業を続けてください。まず現在のファイルと変更を確認し、引用された履歴を参考にしてください。必要な承認はこの会話で改めて求めてください。",
-      "source": "元の会話",
-      "history": "保存された会話の抜粋",
-      "omitted": "古い記録や長い記録の一部を省略しました。"
+      "noAgents": "インストール済みで有効な他の対応エージェントがありません",
+      "preparing": "{agent} に分岐しています…",
+      "forked": "{agent} に分岐しました",
+      "failed": "{agent} に分岐できませんでした"
     },
     "conversationCard": {
       "untitledConversation": "無題の会話",

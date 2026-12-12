@@ -5,7 +5,7 @@ use serde::Deserialize;
 
 use crate::app_error::AppCommandError;
 use crate::app_state::AppState;
-use crate::commands::conversation_handoff::{self, ConversationHandoff};
+use crate::commands::conversation_fork;
 use crate::commands::conversations as conv_commands;
 use crate::models::*;
 
@@ -373,16 +373,16 @@ pub async fn create_conversation(
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ContinueConversationWithAgentParams {
+pub struct ForkConversationWithAgentParams {
     pub source_id: i32,
     pub target_agent: AgentType,
 }
 
-pub async fn continue_conversation_with_agent(
+pub async fn fork_conversation_with_agent(
     Extension(state): Extension<Arc<AppState>>,
-    Json(params): Json<ContinueConversationWithAgentParams>,
-) -> Result<Json<ConversationHandoff>, AppCommandError> {
-    conversation_handoff::continue_conversation_with_agent_core(
+    Json(params): Json<ForkConversationWithAgentParams>,
+) -> Result<Json<DbConversationSummary>, AppCommandError> {
+    conversation_fork::fork_conversation_with_agent_core(
         &state.db,
         &state.emitter,
         params.source_id,

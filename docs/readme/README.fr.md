@@ -69,7 +69,7 @@
     <td colspan="2" valign="top">🔐 <strong>Mises à jour Mac sans demandes répétées du trousseau</strong><br/>Codeg chiffre sur ce Mac les jetons, les clés et les identifiants qu’il gère. Après le premier import, les mises à jour ne consultent plus le trousseau pour les lire.</td>
   </tr>
   <tr>
-    <td colspan="2" valign="top">🔀 <strong>Continuer avec un autre agent</strong><br/>Faites un clic droit sur une conversation pour la poursuivre avec Claude Code, Codex, Antigravity ou un autre agent installé et activé. La nouvelle conversation utilise le même dossier de travail et l’original reste disponible.</td>
+    <td colspan="2" valign="top">🔀 <strong>Bifurquer vers un autre agent</strong><br/>Par un clic droit, bifurquez l’historique d’une conversation vers Claude Code, Codex ou Google Antigravity. La nouvelle conversation s’ouvre avec les messages précédents dans le même dossier de travail.</td>
   </tr>
   <tr>
     <td colspan="2" valign="top">🛠️ <strong>Maintenance indépendante</strong><br/>Le développement et les versions sont gérés de façon indépendante sur <code>main</code>. Les changements du projet d’origine ne sont plus intégrés régulièrement. Quelques changements antérieurs : Kiro CLI intégré, le premier ajout de cette version, fait partie de la version officielle depuis la 0.36.0. Les résumés de réflexion de Claude Code passent dès la 0.41.3-1 par l'interrupteur de la version officielle : « Afficher les résumés de réflexion de Claude » dans Réglages → Agents IA → Claude Code, désactivé par défaut. Depuis la 0.46.0-1, le message suivant suggéré se remplit comme dans la version officielle : Tab sur ordinateur, bouton ampoule à côté d’Envoyer sur téléphone. Depuis la 0.49.0, la création et la modification d'assistants passent par les assistants personnels de la version officielle (en langage naturel avec carte de confirmation et annulation). Le sélecteur d’onglets ouverts sur mobile et l’épinglage automatique des onglets sur téléphone ont intégré la version officielle en 0.50.2 (le bouton compteur dans la barre de titre bascule conversations et fichiers). Les tours autonomes de Codex en direct ont rejoint la version officielle en 0.51.0 ; cette version conserve les tours autonomes de Claude Code et la synchronisation de l’état en cours dans la barre latérale.</td>
@@ -344,11 +344,12 @@
 </details>
 
 <details>
-<summary><strong>Continuer avec un autre agent</strong></summary>
+<summary><strong>Bifurquer vers un autre agent</strong></summary>
 <br/>
 
-- Faites un clic droit sur la conversation et choisissez la cible dans « Continuer avec un autre agent ». Codeg ouvre un onglet avec un brouillon contenant un lien vers l’original, la première demande avec du texte et les messages et résultats d’outils enregistrés récemment. Vous pouvez le modifier avant de l’envoyer.
-- Les fichiers et les changements non validés restent dans le dossier de travail. L’historique natif, les images, les tâches en cours, les messages en attente et les autorisations restent dans la conversation d’origine. Les extraits raccourcis sont signalés. L’agent d’origine peut être hors ligne ou avoir épuisé son quota.
+- Faites un clic droit sur la conversation dans la barre latérale et choisissez « Bifurquer vers un autre agent ». Codeg crée une session indépendante au format natif de l’agent cible et l’ouvre avec les messages existants. La zone de saisie reste vide et le prochain message poursuit l’historique.
+- La conversation d’origine, le dossier de travail et les changements non validés restent en place. La branche copie les messages enregistrés de l’utilisateur et de l’assistant ainsi que les images compatibles. Les traces des outils apparaissent comme texte de l’historique. Le raisonnement signé, les tâches en cours, la file d’attente et les autorisations restent dans l’original.
+- [Guide en chinois sur les bifurcations entre agents](../cross-agent-forks.md)
 
 </details>
 

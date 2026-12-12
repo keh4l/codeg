@@ -1102,6 +1102,7 @@ impl ConnectionManager {
         preferred_config_values: BTreeMap<String, String>,
         conversation_id: Option<i32>,
         folder_id: Option<i32>,
+        require_existing_session: bool,
     ) -> Result<SpawnOutcome, AcpError> {
         self.spawn_agent_seeded(
             crate::acp::ext_launch::LaunchPurpose::Session,
@@ -1116,6 +1117,7 @@ impl ConnectionManager {
             crate::acp::connection::SpawnSeed {
                 conversation_id,
                 folder_id,
+                require_existing_session,
                 ..Default::default()
             },
             true,
@@ -1142,6 +1144,7 @@ impl ConnectionManager {
         preferred_config_values: BTreeMap<String, String>,
         conversation_id: Option<i32>,
         folder_id: Option<i32>,
+        require_existing_session: bool,
     ) -> Result<String, AcpError> {
         self.spawn_agent_seeded(
             purpose,
@@ -1156,6 +1159,7 @@ impl ConnectionManager {
             crate::acp::connection::SpawnSeed {
                 conversation_id,
                 folder_id,
+                require_existing_session,
                 ..Default::default()
             },
             false,

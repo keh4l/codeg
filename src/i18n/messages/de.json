@@ -2642,16 +2642,12 @@
       "drawerDescription": "Die Prüfungen des persönlichen Agenten zu Nachrichten dieser Unterhaltung"
     },
     "continueConversation": {
-      "menu": "Mit einem anderen Agenten fortfahren",
+      "menu": "Zu einem anderen Agenten verzweigen",
       "loadingAgents": "Agenten werden geladen…",
-      "noAgents": "Keine weiteren installierten und aktivierten Agenten",
-      "preparing": "Übergabe an {agent} wird vorbereitet…",
-      "draftReady": "Prüfe den Entwurf und sende ihn an {agent}, sobald er bereit ist.",
-      "failed": "Fortfahren mit {agent} fehlgeschlagen",
-      "instructions": "Setze die noch offene Arbeit aus der ursprünglichen Unterhaltung fort. Prüfe zuerst die aktuellen Dateien und Änderungen. Verwende den zitierten Verlauf als Kontext und bitte in dieser Sitzung um die nötigen Freigaben.",
-      "source": "Ursprüngliche Unterhaltung",
-      "history": "Auszug aus der gespeicherten Unterhaltung",
-      "omitted": "Einige ältere oder längere Einträge wurden ausgelassen."
+      "noAgents": "Kein weiterer unterstützter Agent ist installiert und aktiviert",
+      "preparing": "Abzweigung in {agent} wird erstellt…",
+      "forked": "Zu {agent} verzweigt",
+      "failed": "Abzweigung zu {agent} fehlgeschlagen"
     },
     "conversationCard": {
       "untitledConversation": "Unbenannte Konversation",

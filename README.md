@@ -69,7 +69,7 @@
     <td colspan="2" valign="top">🔐 <strong>更新 Mac 版不用反复输钥匙串密码</strong><br/>Codeg 自己管理的令牌、密钥和登录凭据在本机加密保存。首次搬完旧凭据后，更新不再为它们读取系统钥匙串。</td>
   </tr>
   <tr>
-    <td colspan="2" valign="top">🔀 <strong>换个 Agent 继续</strong><br/>在侧栏右键会话，选 Claude Code、Codex、Antigravity 或其他已安装且启用的 Agent。新会话沿用同一工作目录，原会话随时可回看。</td>
+    <td colspan="2" valign="top">🔀 <strong>分叉到其他 Agent</strong><br/>右键会话，将历史直接分叉到 Claude Code、Codex 或 Google Antigravity。新会话沿用工作目录，打开时就能看到之前的消息。</td>
   </tr>
   <tr>
     <td colspan="2" valign="top">🛠️ <strong>独立维护</strong><br/>本仓库在 <code>main</code> 上独立开发和发版，不再定期合并上游。以下是独立前的功能沿革：定制版最早加的内置 Kiro CLI，0.36.0 起已并入官方版。Claude Code 的思考摘要 0.41.3-1 起改用官方版的开关：「设置 → 智能体 → Claude Code」里的「显示 Claude 的思考摘要」，默认关闭。输入框里建议的下一句 0.46.0-1 起改用官方版的填入方式：电脑上按 Tab，手机上点发送按钮旁的灯泡按钮。「让智能体帮你加 @助手」0.49.0 起改用官方版的个人助手（内置自然语言创建与修改助手，带确认卡片和撤销）。手机上的打开标签切换器和移动端自动固定标签 0.50.2 起已并入官方版（标题栏新增带数量的切换按钮，支持会话和文件标签）。Codex 自主轮次的实时显示 0.51.0 起已并入官方版，定制版继续补齐 Claude Code 的自主轮次和侧边栏状态同步。</td>
@@ -344,11 +344,12 @@
 </details>
 
 <details>
-<summary><strong>换个 Agent 继续</strong></summary>
+<summary><strong>分叉到其他 Agent</strong></summary>
 <br/>
 
-- 右键会话，选择「换个 Agent 继续」和目标 Agent。Codeg 会打开新标签，把原会话链接、第一条有文字的用户请求、近期已保存的对话和工具结果放进草稿。可先修改，再发送。
-- 工作目录里的文件和未提交改动会留在原处。原生会话记录、图片、运行中的任务、排队消息和权限决定仍留在原会话。长记录会截取并标注。源 Agent 无需在线或有剩余额度。
+- 右键侧栏会话，选择「分叉到其他 Agent」。Codeg 用目标 Agent 的原生格式创建独立会话，并直接打开已有消息。输入框保持空白，下一条消息会接着原有历史发送。
+- 原会话、工作目录和未提交改动保持原样。分叉会复制已保存的用户和助手消息以及可移植的图片。其他 Agent 的工具记录作为历史文本保留。签名思考、运行中的任务、队列和权限决定仍留在源会话。
+- [跨 Agent 分叉说明](./docs/cross-agent-forks.md)
 
 </details>
 

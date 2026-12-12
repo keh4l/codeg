@@ -38,7 +38,7 @@ pub mod computer;
 /// the shared codeg-mcp plumbing reads them.
 pub mod computer_tools;
 pub mod config_sync;
-pub mod conversation_handoff;
+pub mod conversation_fork;
 pub use codeg_core::commands::conversation_ops;
 pub mod conversation_tags;
 pub mod conversations;

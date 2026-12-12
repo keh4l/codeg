@@ -2912,6 +2912,8 @@ pub struct SpawnSeed {
     pub conversation_id: Option<i32>,
     /// See `conversation_id`.
     pub folder_id: Option<i32>,
+    /// The native history must load before this connection can accept prompts.
+    pub require_existing_session: bool,
 }
 
 /// Spawn an ACP agent process and run the connection loop in a background task.
@@ -2994,6 +2996,7 @@ pub async fn spawn_agent_connection(
     // the row (resuming a saved conversation).
     initial_state.opened_conversation_id = seed.conversation_id;
     initial_state.opened_folder_id = seed.folder_id;
+    initial_state.require_existing_session = seed.require_existing_session;
     if agent_type == AgentType::Pi {
         initial_state.pi_enabled_model_patterns =
             crate::commands::acp::pi_enabled_model_patterns_for_env(&runtime_env, &launch_cwd);
@@ -11609,7 +11612,11 @@ async fn run_connection(
                         let forgotten_session = classify_session_load_error(&e);
                         let recovers_locally =
                             recovers_load_failure_locally(agent_type, forgotten_session);
-                        if let Some(code) = forgotten_session.filter(|_| !recovers_locally) {
+                        let require_existing_session = state.read().await.require_existing_session;
+                        let failure = forgotten_session
+                            .filter(|_| !recovers_locally)
+                            .or(require_existing_session.then_some("session_load_failed"));
+                        if let Some(code) = failure {
                             tracing::warn!(target: "codeg_lib::acp::connection", 
                                 "[ACP] session/load failed ({err_str}); surfacing as session_load_failed={code}"
                             );

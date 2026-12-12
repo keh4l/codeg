@@ -69,7 +69,7 @@
     <td colspan="2" valign="top">🔐 <strong>Mac-Updates ohne wiederholte Schlüsselbundabfragen</strong><br/>Codeg speichert die von ihm verwalteten Tokens, Schlüssel und Anmeldungen verschlüsselt auf diesem Mac. Nach dem einmaligen Import greift ein Update dafür nicht mehr auf den Schlüsselbund zu.</td>
   </tr>
   <tr>
-    <td colspan="2" valign="top">🔀 <strong>Mit einem anderen Agenten fortfahren</strong><br/>Öffne das Kontextmenü einer Unterhaltung, um sie mit Claude Code, Codex, Antigravity oder einem anderen installierten und aktivierten Agenten fortzusetzen. Beide Unterhaltungen bleiben verfügbar und verwenden dasselbe Arbeitsverzeichnis.</td>
+    <td colspan="2" valign="top">🔀 <strong>Zu einem anderen Agenten verzweigen</strong><br/>Per Rechtsklick lässt sich der Verlauf einer Unterhaltung zu Claude Code, Codex oder Google Antigravity verzweigen. Die neue Unterhaltung öffnet sich mit den bisherigen Nachrichten im selben Arbeitsverzeichnis.</td>
   </tr>
   <tr>
     <td colspan="2" valign="top">🛠️ <strong>Eigenständige Pflege</strong><br/>Entwicklung und Releases laufen eigenständig auf <code>main</code>. Änderungen aus dem Ursprungsprojekt werden nicht mehr regelmäßig übernommen. Zur bisherigen Entwicklung: Das eingebaute Kiro CLI, das diese Version als Erstes hinzugefügt hat, ist seit 0.36.0 Teil der offiziellen Version. Die Zusammenfassungen von Claudes Denken nutzen seit 0.41.3-1 den Schalter der offiziellen Version: „Zusammenfassungen von Claudes Denken anzeigen“ unter Einstellungen → Agenten → Claude Code, standardmäßig aus. Seit 0.46.0-1 wird die vorgeschlagene nächste Nachricht wie in der offiziellen Version übernommen: am Computer mit Tab, am Handy mit der Glühbirnen-Schaltfläche neben „Senden“. Seit 0.49.0 läuft das Anlegen und Ändern von Assistenten über die persönlichen Assistenten der offiziellen Version (per natürlicher Sprache mit Bestätigungskarte und Rückgängig). Der mobile Tab-Umschalter und das automatische Anheften geöffneter Tabs auf dem Handy sind seit 0.50.2 Teil der offiziellen Version (der Zähler-Button in der Titelleiste wechselt Gespräche und Dateien). Das Live-Streaming selbst gestarteter Codex-Durchgänge kam 0.51.0 in die offizielle Version; dieser Build behält Claude-Code-Eigendurchgänge und den „In Arbeit“-Status in der Seitenleiste.</td>
@@ -344,11 +344,12 @@
 </details>
 
 <details>
-<summary><strong>Mit einem anderen Agenten fortfahren</strong></summary>
+<summary><strong>Zu einem anderen Agenten verzweigen</strong></summary>
 <br/>
 
-- Klicke mit der rechten Maustaste auf die Unterhaltung und wähle unter „Mit einem anderen Agenten fortfahren“ das Ziel. Codeg öffnet einen Tab mit einem bearbeitbaren Entwurf. Er enthält einen Link zur ursprünglichen Unterhaltung, die erste Textanfrage und kürzlich gespeicherte Nachrichten und Tool-Ausgaben.
-- Dateien und Änderungen ohne Commit bleiben im Arbeitsverzeichnis. Nativer Verlauf, Bilder, laufende Aufgaben, Nachrichten in der Warteschlange und Freigaben bleiben in der ursprünglichen Unterhaltung. Kürzungen werden gekennzeichnet. Der ursprüngliche Agent kann offline sein oder sein Kontingent aufgebraucht haben.
+- Öffne das Kontextmenü der Unterhaltung in der Seitenleiste und wähle „Zu einem anderen Agenten verzweigen“. Codeg erstellt eine eigene Sitzung im nativen Format des Zielagenten und öffnet sie mit den bisherigen Nachrichten. Das Eingabefeld bleibt leer und die nächste Nachricht setzt den Verlauf fort.
+- Die ursprüngliche Unterhaltung, das Arbeitsverzeichnis und die Änderungen ohne Commit bleiben erhalten. Die Abzweigung enthält gespeicherte Nachrichten von Benutzer und Assistent sowie übertragbare Bilder. Tool-Protokolle erscheinen als Verlaufstext. Signierte Schlussfolgerungen, laufende Aufgaben, Warteschlange und Freigaben bleiben beim Original.
+- [Anleitung zum Verzweigen zwischen Agenten auf Chinesisch](../cross-agent-forks.md)
 
 </details>
 

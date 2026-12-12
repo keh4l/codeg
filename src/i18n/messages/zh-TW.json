@@ -2642,16 +2642,12 @@
       "drawerDescription": "個人助手核查此會話中訊息的過程"
     },
     "continueConversation": {
-      "menu": "換個 Agent 繼續",
+      "menu": "分叉到其他 Agent",
       "loadingAgents": "正在載入 Agent…",
-      "noAgents": "沒有其他已安裝且啟用的 Agent",
-      "preparing": "正在為 {agent} 準備交接…",
-      "draftReady": "請確認交接草稿，準備好後傳給 {agent}。",
-      "failed": "無法換成 {agent} 繼續",
-      "instructions": "請接著完成原對話中尚未完成的工作。先檢查目前的檔案與既有變更，再依下方引用的記錄繼續。需要授權時，請在這個對話中重新確認。",
-      "source": "原對話",
-      "history": "已儲存的對話摘錄",
-      "omitted": "已省略部分較早或較長的記錄。"
+      "noAgents": "沒有其他已安裝且啟用的受支援 Agent",
+      "preparing": "正在分叉到 {agent}…",
+      "forked": "已分叉到 {agent}",
+      "failed": "無法分叉到 {agent}"
     },
     "conversationCard": {
       "untitledConversation": "未命名會話",

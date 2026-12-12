@@ -69,7 +69,7 @@
     <td colspan="2" valign="top">🔐 <strong>Atualizações no Mac sem avisos repetidos do chaveiro</strong><br/>O Codeg criptografa nesse Mac os tokens, as chaves e os logins que gerencia. Após a primeira importação, as atualizações já não recorrem ao chaveiro para lê-los.</td>
   </tr>
   <tr>
-    <td colspan="2" valign="top">🔀 <strong>Continuar com outro agente</strong><br/>Clique com o botão direito em uma conversa para continuar com Claude Code, Codex, Antigravity ou outro agente instalado e ativado. A nova conversa usa o mesmo diretório de trabalho e a original continua disponível.</td>
+    <td colspan="2" valign="top">🔀 <strong>Ramificar para outro agente</strong><br/>Clique com o botão direito para ramificar uma conversa para Claude Code, Codex ou Google Antigravity. A nova conversa abre no mesmo diretório de trabalho com as mensagens anteriores.</td>
   </tr>
   <tr>
     <td colspan="2" valign="top">🛠️ <strong>Manutenção independente</strong><br/>O desenvolvimento e os lançamentos são feitos de forma independente na branch <code>main</code>. As mudanças do projeto original não são mais incorporadas regularmente. Algumas mudanças anteriores: O Kiro CLI integrado, a primeira coisa que esta versão adicionou, faz parte da versão oficial desde a 0.36.0. Os resumos do raciocínio do Claude Code usam, desde a 0.41.3-1, o interruptor da versão oficial: “Mostrar resumos do raciocínio do Claude” em Configurações → Agentes → Claude Code, desativado por padrão. A partir da 0.46.0-1, a próxima mensagem sugerida é preenchida como na versão oficial: Tab no computador e o botão de lâmpada ao lado de Enviar no celular. A partir da 0.49.0, criar e editar assistentes usa os assistentes pessoais da versão oficial (em linguagem natural, com cartão de confirmação e desfazer). O alternador de abas abertas no celular e a fixação automática de abas no modo móvel entraram na versão oficial na 0.50.2 (o botão com contador na barra de título alterna conversas e arquivos). Os turnos autônomos do Codex ao vivo entraram na versão oficial na 0.51.0; esta versão mantém os turnos autônomos do Claude Code e a sincronização do status Em andamento na barra lateral.</td>
@@ -344,11 +344,12 @@
 </details>
 
 <details>
-<summary><strong>Continuar com outro agente</strong></summary>
+<summary><strong>Ramificar para outro agente</strong></summary>
 <br/>
 
-- Clique com o botão direito na conversa e escolha o destino em «Continuar com outro agente». O Codeg abre uma aba com um rascunho editável contendo um link para a conversa original, o primeiro pedido com texto e as mensagens e saídas de ferramentas salvas recentemente. Revise o rascunho antes de enviar.
-- Os arquivos e as alterações sem commit ficam no diretório de trabalho. O histórico nativo, as imagens, as tarefas em execução, as mensagens na fila e as permissões ficam na conversa original. Trechos cortados são sinalizados. O agente original pode estar offline ou ter esgotado a cota.
+- Clique com o botão direito na conversa da barra lateral e escolha «Ramificar para outro agente». O Codeg cria uma sessão independente no formato nativo do agente de destino e a abre com as mensagens existentes. O campo de entrada fica vazio e a próxima mensagem continua o histórico.
+- A conversa original, o diretório de trabalho e as alterações sem commit permanecem. A ramificação copia as mensagens salvas do usuário e do assistente e as imagens compatíveis. Os registros de ferramentas aparecem como texto histórico. Raciocínio assinado, tarefas em andamento, fila e permissões ficam no original.
+- [Guia em chinês sobre ramificações entre agentes](../cross-agent-forks.md)
 
 </details>
 

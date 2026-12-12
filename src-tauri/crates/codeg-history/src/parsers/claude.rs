@@ -1106,6 +1106,17 @@ pub fn is_synthetic_assistant(value: &serde_json::Value) -> bool {
         .unwrap_or(false)
 }
 
+/// A copied reply keeps Claude Code's synthetic model marker so that the
+/// target adapter treats it as historical context with no billed usage.
+/// Codeg still renders the reply in the new transcript.
+fn is_cross_agent_fork_reply(value: &serde_json::Value) -> bool {
+    value
+        .get("codegCrossAgentFork")
+        .and_then(serde_json::Value::as_bool)
+        == Some(true)
+        && is_synthetic_assistant(value)
+}
+
 /// What a request that FAILED for good died of. Claude Code then writes an
 /// assistant record flagged `isApiErrorMessage`, on the `<synthetic>` model,
 /// whose text is the error (`API Error: 503 …`, `Failed to authenticate. …`);
@@ -1718,14 +1729,15 @@ impl ClaudeParser {
 
             if msg_type == "user" || msg_type == "assistant" {
                 // Skip synthetic assistant placeholders for local commands
-                if msg_type == "assistant" && is_synthetic_assistant(&value) {
+                let imported = msg_type == "assistant" && is_cross_agent_fork_reply(&value);
+                if msg_type == "assistant" && is_synthetic_assistant(&value) && !imported {
                     continue;
                 }
 
                 message_count += 1;
 
                 // Extract model from assistant messages
-                if msg_type == "assistant" && model.is_none() {
+                if msg_type == "assistant" && model.is_none() && !imported {
                     model = value
                         .get("message")
                         .and_then(|m| m.get("model"))
@@ -2339,7 +2351,7 @@ impl ClaudeRecordAccumulator {
         }
 
         match msg_type {
-            "assistant" if is_synthetic_assistant(&value) => {
+            "assistant" if is_synthetic_assistant(&value) && !is_cross_agent_fork_reply(&value) => {
                 // Skip synthetic assistant placeholders for local commands —
                 // all but the one recording a request that FAILED, which
                 // closes its round as the failure line.
@@ -2554,10 +2566,12 @@ impl ClaudeRecordAccumulator {
                     .unwrap_or("")
                     .to_string();
 
+                let imported = is_cross_agent_fork_reply(&value);
                 let msg_model = value
                     .get("message")
                     .and_then(|m| m.get("model"))
                     .and_then(|m| m.as_str())
+                    .filter(|_| !imported)
                     .map(|s| s.to_string());
 
                 if model.is_none() {
@@ -2594,7 +2608,7 @@ impl ClaudeRecordAccumulator {
                     messages,
                     usage_owner_by_message_id,
                     message_id,
-                    extract_usage(&value),
+                    if imported { None } else { extract_usage(&value) },
                     owner_index,
                 );
 

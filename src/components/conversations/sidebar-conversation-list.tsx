@@ -60,7 +60,7 @@ import { useSortedAvailableAgents } from "@/hooks/use-sorted-available-agents"
 import { useImeGuard } from "@/hooks/use-ime-guard"
 import { OpenInSubContent } from "@/components/layout/open-in-menu"
 import {
-  continueConversationWithAgent,
+  forkConversationWithAgent,
   openImportSessionsWindow,
   openInCode,
   openProjectBootWindow,
@@ -77,11 +77,6 @@ import {
   setConversationPinned,
   setConversationStatus,
 } from "@/lib/conversation-actions"
-import { buildHandoffDraft } from "@/lib/conversation-handoff"
-import {
-  buildConversationDraftStorageKey,
-  saveMessageInputDraftV2,
-} from "@/lib/message-input-draft"
 import { isDesktop, revealItemInDir } from "@/lib/platform"
 import { getTransport } from "@/lib/transport"
 import type {
@@ -1115,8 +1110,8 @@ export function SidebarConversationList({
     openChatModeTab,
   } = useTabActions()
   const { openConversations } = useWorkbenchRoute()
-  const tHandoff = useTranslations("Folder.continueConversation")
-  const handoffsInFlight = useRef(
+  const tAgentFork = useTranslations("Folder.continueConversation")
+  const agentForksInFlight = useRef(
     new Map<number, ReturnType<typeof getTransport>>()
   )
 
@@ -2410,27 +2405,17 @@ export function SidebarConversationList({
   const handleContinueWithAgent = useCallback(
     async (source: DbConversationSummary, target: AgentType) => {
       const transport = getTransport()
-      if (handoffsInFlight.current.get(source.id) === transport) return
-      handoffsInFlight.current.set(source.id, transport)
+      if (agentForksInFlight.current.get(source.id) === transport) return
+      agentForksInFlight.current.set(source.id, transport)
       const agent = getAgentLabel(target)
-      const toastId = toast.loading(tHandoff("preparing", { agent }))
+      const toastId = toast.loading(tAgentFork("preparing", { agent }))
       try {
-        const handoff = await continueConversationWithAgent(source.id, target)
+        const conversation = await forkConversationWithAgent(source.id, target)
         // A different backend can have the same numeric conversation id.
         if (getTransport() !== transport) {
           toast.dismiss(toastId)
           return
         }
-        const { conversation, transcript, truncated } = handoff
-        saveMessageInputDraftV2(
-          buildConversationDraftStorageKey(conversation.id),
-          buildHandoffDraft(source, transcript, {
-            instructions: tHandoff("instructions"),
-            source: tHandoff("source"),
-            history: tHandoff("history"),
-            omitted: truncated ? tHandoff("omitted") : undefined,
-          })
-        )
         useAppWorkspaceStore.getState().applyConversationUpsert(conversation)
         openConversations()
         openTab(
@@ -2440,23 +2425,23 @@ export function SidebarConversationList({
           true,
           conversation.title ?? undefined
         )
-        toast.success(tHandoff("draftReady", { agent }), { id: toastId })
+        toast.success(tAgentFork("forked", { agent }), { id: toastId })
       } catch (error) {
         if (getTransport() !== transport) {
           toast.dismiss(toastId)
           return
         }
-        toast.error(tHandoff("failed", { agent }), {
+        toast.error(tAgentFork("failed", { agent }), {
           id: toastId,
           description: toErrorMessage(error),
         })
       } finally {
-        if (handoffsInFlight.current.get(source.id) === transport) {
-          handoffsInFlight.current.delete(source.id)
+        if (agentForksInFlight.current.get(source.id) === transport) {
+          agentForksInFlight.current.delete(source.id)
         }
       }
     },
-    [openTab, openConversations, tHandoff]
+    [openTab, openConversations, tAgentFork]
   )
 
   // keh4l build: rename, delete, status and pin change the row at once and

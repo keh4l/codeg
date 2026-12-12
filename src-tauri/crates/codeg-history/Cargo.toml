@@ -36,6 +36,7 @@ serde_json = { workspace = true }
 sha1 = { workspace = true }
 sha2 = { workspace = true }
 similar = { workspace = true }
+tempfile = { workspace = true }
 thiserror = { workspace = true }
 # The Hermes and OpenCode parsers block on their sea-orm reads.
 tokio = { workspace = true }
@@ -64,5 +65,4 @@ required-features = ["test-utils"]
 
 [dev-dependencies]
 insta = { workspace = true }
-tempfile = { workspace = true }
 tokio = { workspace = true, features = ["time"] }

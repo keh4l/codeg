@@ -140,7 +140,7 @@ function renderWithIntl(ui: ReactElement) {
 
 const BASE = [conv(1), conv(2), conv(3), conv(4), conv(5)]
 
-describe("Continue with another agent", () => {
+describe("Fork to another agent", () => {
   it("passes the selected installed agent and leaves the source row openable", async () => {
     const source = { ...conv(42), agent_type: "codex" }
     const onContinueWithAgent = vi.fn()
@@ -149,7 +149,7 @@ describe("Continue with another agent", () => {
       { ...installed, agent_type: "codex" },
       { ...installed, agent_type: "claude_code" },
       { ...installed, agent_type: "antigravity" },
-      { ...installed, agent_type: "opencode", enabled: false },
+      { ...installed, agent_type: "opencode" },
       { ...installed, agent_type: "gemini", installed_version: null },
       { ...installed, agent_type: "cursor", available: false },
     ]
@@ -165,7 +165,7 @@ describe("Continue with another agent", () => {
       />
     )
     fireEvent.contextMenu(view.getByText("conv-42"))
-    fireEvent.keyDown(screen.getByText("Continue with another agent"), {
+    fireEvent.keyDown(screen.getByText("Fork to another agent"), {
       key: "ArrowRight",
     })
     const target = await screen.findByRole("menuitem", { name: /Antigravity/ })

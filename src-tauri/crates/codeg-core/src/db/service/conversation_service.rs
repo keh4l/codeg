@@ -57,33 +57,69 @@ pub async fn create_chat(
     .await
 }
 
-/// Save a handoff with its fork title while it awaits the first prompt.
+/// The persisted identity of an already written native cross-agent fork.
+pub struct NewCrossAgentFork {
+    pub source_id: i32,
+    pub folder_id: i32,
+    pub agent_type: AgentType,
+    pub title: Option<String>,
+    pub git_branch: Option<String>,
+    pub is_chat: bool,
+    pub external_id: String,
+    pub message_count: u32,
+}
+
+/// Save a fork with its external session identity in the first insert.
 #[codeg_macros::boxed_async]
-pub async fn create_continuation(
+pub async fn create_cross_agent_fork(
     conn: &DatabaseConnection,
-    folder_id: i32,
-    agent_type: AgentType,
-    title: Option<String>,
-    git_branch: Option<String>,
-    is_chat: bool,
-) -> Result<conversation::Model, DbError> {
-    let kind = if is_chat {
+    fork: NewCrossAgentFork,
+) -> Result<DbConversationSummary, DbError> {
+    use sea_orm::TransactionTrait;
+    let kind = if fork.is_chat {
         ConversationKind::Chat
     } else {
         ConversationKind::Regular
     };
-    let lock_title = title.is_some();
-    let mut row =
-        new_conversation_model(folder_id, agent_type, title, git_branch, None, kind, None)?;
+    let lock_title = fork.title.is_some();
+    let mut row = new_conversation_model(
+        fork.folder_id,
+        fork.agent_type,
+        fork.title,
+        fork.git_branch,
+        None,
+        kind,
+        None,
+    )?;
     row.title_locked = Set(lock_title);
     row.status = Set(conversation::ConversationStatus::PendingReview);
-    let row = row.insert(conn).await?;
-    if is_chat {
-        // Keep the scratch directory live if the source was deleted during
-        // creation, as on the ask path.
-        crate::db::service::folder_service::revive_chat_folder(conn, folder_id).await?;
+    row.external_id = Set(Some(fork.external_id));
+    row.message_count = Set(i32::try_from(fork.message_count).unwrap_or(i32::MAX));
+    row.source = Set(Some(conversation::SOURCE_CROSS_AGENT_FORK.into()));
+    let txn = conn.begin().await?;
+    let row = row.insert(&txn).await?;
+    let source = conversation::Entity::find_by_id(fork.source_id)
+        .filter(conversation::Column::FolderId.eq(fork.folder_id))
+        .filter(conversation::Column::DeletedAt.is_null())
+        .one(&txn)
+        .await?;
+    let target_folder = folder::Entity::find_by_id(fork.folder_id)
+        .filter(folder::Column::DeletedAt.is_null())
+        .one(&txn)
+        .await?;
+    if source.is_none() || target_folder.is_none() {
+        return Err(DbError::Validation(
+            "The source conversation or workspace changed. Try the fork again.".into(),
+        ));
     }
-    Ok(row)
+    conversation_tag_service::copy_conversation_tags(&txn, fork.source_id, row.id).await?;
+    let mut summary = conv_to_summary(row);
+    summary.tag_ids = conversation_tag_service::tag_ids_by_conversation(&txn, &[summary.id])
+        .await?
+        .remove(&summary.id)
+        .unwrap_or_default();
+    txn.commit().await?;
+    Ok(summary)
 }
 
 /// Create the conversation a check of a message ("is this right?") runs in:

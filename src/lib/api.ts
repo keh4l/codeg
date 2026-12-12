@@ -5059,20 +5059,14 @@ export async function createConversation(
   )
 }
 
-export interface ConversationHandoff {
-  conversation: DbConversationSummary
-  transcript: string
-  truncated: boolean
-}
-
-export async function continueConversationWithAgent(
+export async function forkConversationWithAgent(
   sourceId: number,
   targetAgent: AgentType
-): Promise<ConversationHandoff> {
+): Promise<DbConversationSummary> {
   return getTransport().call(
-    "continue_conversation_with_agent",
+    "fork_conversation_with_agent",
     { sourceId, targetAgent },
-    onceOnly(`continue_conversation_with_agent:${randomUUID()}`)
+    onceOnly(`fork_conversation_with_agent:${randomUUID()}`)
   )
 }
 

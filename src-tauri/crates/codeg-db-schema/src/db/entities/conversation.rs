@@ -134,6 +134,10 @@ pub const SOURCE_CLI: &str = "cli";
 /// assistant (a chat or a work conversation).
 pub const SOURCE_PERSONAL_AGENT: &str = "personal_agent";
 
+/// The row opens an imported native session. A failed resume must leave it
+/// bound to that session so the user can retry with the original history.
+pub const SOURCE_CROSS_AGENT_FORK: &str = "cross_agent_fork";
+
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
     #[sea_orm(

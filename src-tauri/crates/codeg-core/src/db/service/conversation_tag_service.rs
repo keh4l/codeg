@@ -479,8 +479,8 @@ pub async fn update_conversation_tags(
 /// Tag ids per conversation for `conversation_ids`, each list ascending. One
 /// query over the whole set — never one per row. Conversations without tags
 /// are simply absent from the map.
-pub async fn tag_ids_by_conversation(
-    conn: &DatabaseConnection,
+pub async fn tag_ids_by_conversation<C: ConnectionTrait>(
+    conn: &C,
     conversation_ids: &[i32],
 ) -> Result<HashMap<i32, Vec<i32>>, DbErr> {
     let mut map: HashMap<i32, Vec<i32>> = HashMap::new();

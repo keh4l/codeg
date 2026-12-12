@@ -584,6 +584,8 @@ pub struct SessionState {
     pub opened_conversation_id: Option<i32>,
     /// See `opened_conversation_id`.
     pub opened_folder_id: Option<i32>,
+    /// Refuse a fresh session if a native cross-agent fork fails to resume.
+    pub require_existing_session: bool,
     /// How often the connection was stopped (`ConnectionManager::cancel`,
     /// `stop_work`). A prompt whose extension admission began before a stop
     /// is void (extensions plan §7.1, §7.3: stopped while admitted, nothing
@@ -1125,6 +1127,7 @@ impl SessionState {
             selection_conversation_id: None,
             opened_conversation_id: None,
             opened_folder_id: None,
+            require_existing_session: false,
             admission_cancels: 0,
             admission_stopped: Arc::new(tokio::sync::Notify::new()),
             composer_mode_id: None,

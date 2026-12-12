@@ -136,11 +136,13 @@ pub(crate) async fn acp_open_session_core(
     };
     // A resumed session comes back while its agent is still loading it, so
     // the client's attach overlaps the load.
+    let require_existing_session = selection.native_fork_session_id.is_some();
+    let session_id = selection.native_fork_session_id.clone().or(params.session_id);
     let outcome = manager
         .spawn_agent_returning_early(
             params.agent_type,
             params.working_dir,
-            params.session_id,
+            session_id,
             runtime_env,
             owner_window_label.to_string(),
             emitter,
@@ -148,6 +150,7 @@ pub(crate) async fn acp_open_session_core(
             selection.config_values.clone(),
             selection.row_id,
             folder_id,
+            require_existing_session,
         )
         .await?;
     if let Some(row_id) = selection.row_id {

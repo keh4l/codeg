@@ -13090,6 +13090,8 @@ pub struct ConnectSelection {
     pub folder_id: Option<i32>,
     /// The row's pending composer mode, restored onto the connection.
     pub composer_mode_id: Option<String>,
+    /// A fork must open its registered native external id, even on an early connect.
+    pub native_fork_session_id: Option<String>,
 }
 
 /// Resolve the selection a connect replays (codeg#1179).
@@ -13126,6 +13128,7 @@ pub async fn resolve_connect_selection(
         row_id: None,
         folder_id: None,
         composer_mode_id: None,
+        native_fork_session_id: None,
     };
     let _guard = manager.selection.lock().await;
     match resolve_connect_selection_tx(db, agent_type, conversation_id, session_id, &client).await
@@ -13175,6 +13178,10 @@ async fn resolve_connect_selection_tx(
         txn.commit().await?;
         return Ok(client.clone());
     };
+    let native_fork_session_id = row
+        .external_id
+        .clone()
+        .filter(|_| row.source.as_deref() == Some(conversation::SOURCE_CROSS_AGENT_FORK));
     if let Some(stored) =
         crate::models::ConversationSelection::parse(row.selector_state.as_deref())
     {
@@ -13185,6 +13192,7 @@ async fn resolve_connect_selection_tx(
             row_id: Some(row.id),
             folder_id: Some(row.folder_id),
             composer_mode_id: stored.composer_mode_id,
+            native_fork_session_id,
         });
     }
     // Legacy row: no selection recorded yet.
@@ -13205,6 +13213,7 @@ async fn resolve_connect_selection_tx(
                 row_id: Some(row.id),
                 folder_id: Some(row.folder_id),
                 composer_mode_id: None,
+                native_fork_session_id: None,
             }
         } else {
             ConnectSelection {
@@ -13233,7 +13242,10 @@ async fn resolve_connect_selection_tx(
         }
     };
     txn.commit().await?;
-    Ok(selection)
+    Ok(ConnectSelection {
+        native_fork_session_id,
+        ..selection
+    })
 }
 
 /// [`resolve_connect_selection`] + spawn + bind: the connect path every
@@ -13326,6 +13338,8 @@ pub async fn spawn_and_bind_conversation_selection(
         Some(folder_id) => Some(folder_id),
         None => draft_folder_id(db, working_dir.as_deref()).await,
     };
+    let require_existing_session = selection.native_fork_session_id.is_some();
+    let session_id = selection.native_fork_session_id.clone().or(session_id);
     let connection_id = manager
         .spawn_agent_for_conversation(
             crate::acp::ext_launch::LaunchPurpose::Session,
@@ -13339,6 +13353,7 @@ pub async fn spawn_and_bind_conversation_selection(
             selection.config_values.clone(),
             selection.row_id,
             folder_id,
+            require_existing_session,
         )
         .await?;
     // Before returning, so a setter right after connect finds the binding.

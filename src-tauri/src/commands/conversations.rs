@@ -1926,13 +1926,13 @@ pub async fn create_conversation(
 
 #[cfg(feature = "tauri-runtime")]
 #[tauri::command]
-pub async fn continue_conversation_with_agent(
+pub async fn fork_conversation_with_agent(
     app: tauri::AppHandle,
     db: tauri::State<'_, AppDatabase>,
     source_id: i32,
     target_agent: AgentType,
-) -> Result<super::conversation_handoff::ConversationHandoff, AppCommandError> {
-    super::conversation_handoff::continue_conversation_with_agent_core(
+) -> Result<DbConversationSummary, AppCommandError> {
+    super::conversation_fork::fork_conversation_with_agent_core(
         &db,
         &EventEmitter::from_app(&app),
         source_id,

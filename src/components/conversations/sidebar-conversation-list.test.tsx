@@ -40,7 +40,6 @@ import {
 import enMessages from "@/i18n/messages/en.json"
 import {
   buildConversationDraftStorageKey,
-  clearMessageInputDraftV2,
   loadMessageInputDraftV2,
 } from "@/lib/message-input-draft"
 import { RECENT_GROUPING_MODE_KEY } from "@/lib/sidebar-view-mode-storage"
@@ -98,7 +97,7 @@ const stableTabFns = vi.hoisted(() => ({
 }))
 
 const stableAgents = vi.hoisted(() => ({ sortedTypes: ["claude_code"] }))
-const continueConversation = vi.hoisted(() => vi.fn())
+const forkConversation = vi.hoisted(() => vi.fn())
 const continuationTransport = vi.hoisted(() => ({}))
 
 vi.mock("@/lib/transport", async (original) => ({
@@ -108,7 +107,7 @@ vi.mock("@/lib/transport", async (original) => ({
 
 vi.mock("@/lib/api", async (original) => ({
   ...(await original<typeof import("@/lib/api")>()),
-  continueConversationWithAgent: continueConversation,
+  forkConversationWithAgent: forkConversation,
 }))
 
 vi.mock("@/hooks/use-acp-agents", async (original) => ({
@@ -441,7 +440,7 @@ beforeEach(() => {
   virtuaCtl.scrollToIndex.mockClear()
 })
 
-it("opens a separate pinned conversation with the handoff saved as a draft", async () => {
+it("opens the native fork in a separate pinned tab without seeding an input draft", async () => {
   const workspace = folder(1, "Project")
   const source: DbConversationSummary = {
     ...conv(91, workspace.id),
@@ -452,14 +451,11 @@ it("opens a separate pinned conversation with the handoff saved as a draft", asy
     ...conv(92, workspace.id),
     agent_type: "claude_code",
     title: "[Fork] Repair the runner",
-    external_id: null,
+    external_id: "new-native-claude-session",
+    message_count: 8,
   }
   const key = buildConversationDraftStorageKey(target.id)
-  continueConversation.mockResolvedValueOnce({
-    conversation: target,
-    transcript: "User\nRepair the runner",
-    truncated: true,
-  })
+  forkConversation.mockResolvedValueOnce(target)
   useAppWorkspaceStore.setState({
     folders: [workspace],
     allFolders: [workspace],
@@ -469,7 +465,7 @@ it("opens a separate pinned conversation with the handoff saved as a draft", asy
   try {
     render(tree())
     fireEvent.contextMenu(screen.getByText(source.title!))
-    fireEvent.keyDown(screen.getByText("Continue with another agent"), {
+    fireEvent.keyDown(screen.getByText("Fork to another agent"), {
       key: "ArrowRight",
     })
     fireEvent.click(
@@ -484,13 +480,14 @@ it("opens a separate pinned conversation with the handoff saved as a draft", asy
         target.title
       )
     )
-    expect(continueConversation).toHaveBeenLastCalledWith(91, "claude_code")
-    const draft = loadMessageInputDraftV2(key)
-    expect(draft?.kind).toBe("doc")
-    const serialized = JSON.stringify(draft)
-    expect(serialized).toContain("codeg://session/91")
-    expect(serialized).toContain("> Repair the runner")
-    expect(serialized).toContain("Some older or longer entries were omitted.")
+    expect(forkConversation).toHaveBeenLastCalledWith(91, "claude_code")
+    expect(loadMessageInputDraftV2(key)).toBeNull()
+    expect(
+      useAppWorkspaceStore.getState().conversations.find((row) => row.id === 92)
+    ).toMatchObject({
+      external_id: "new-native-claude-session",
+      message_count: 8,
+    })
     expect(
       useAppWorkspaceStore.getState().conversations.find((row) => row.id === 91)
     ).toEqual(source)
@@ -499,7 +496,6 @@ it("opens a separate pinned conversation with the handoff saved as a draft", asy
     ).toBeNull()
   } finally {
     openTab.mockRestore()
-    clearMessageInputDraftV2(key)
   }
 })
 
