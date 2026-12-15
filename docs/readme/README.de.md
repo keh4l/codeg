@@ -186,7 +186,7 @@
 - Diese Version ergänzt „codeg neu starten“ unter „Softwareupdate“ in Einstellungen → Systemeinstellungen. „Neu starten“ fragt zuerst nach, und der Dialog sagt, wie viele Konversationen laufen und unterbrochen werden; danach zählt es herunter, wartet, bis der Dienst zurück ist, und lädt die Seite neu. Andere offene Fenster zeigen in ihrer Statusleiste ebenfalls „Neustart …“.
 - Der Neustart läuft wie bei einem In-Place-Update: Unter Docker oder dem Supervisor (`--supervise`) startet der Supervisor ihn nach `CODEG_RESTART_DELAY_MS` neu; läuft er für sich allein, startet sich der Prozess an Ort und Stelle neu (systemd und Ähnliche sehen weiterhin denselben Prozess). Ein normaler Neustart kommt nicht in die Probezeit des Updates und löst nie dessen automatisches Zurücksetzen aus. Während ein Update heruntergeladen oder installiert wird, ist kein Neustart möglich.
 - Nach dem Wiederherstellen einer Sicherung auf einem Server nutzt „Jetzt neu starten“ im Ergebnisbereich denselben Neustart, sodass die Wiederherstellung von selbst wirksam wird.
-- Nur in Server-Versionen: nicht in der Desktop-App und nicht in einem Browser, der mit dem eingebauten Webdienst einer Desktop-App verbunden ist; wie das In-Place-Update noch nicht auf Windows-Servern.
+- Nur in Server-Versionen: nicht in der Desktop-App und nicht in einem Browser, der mit dem eingebauten Webdienst einer Desktop-App verbunden ist; der Neustart über das Web ist auf Windows-Servern noch nicht verfügbar.
 
 </details>
 
@@ -328,7 +328,7 @@
 
 - Die offizielle Version streamt selbst gestartete Durchgänge von Codex (seit 0.51.0, z. B. `/goal`-Fortsetzungen), Kimi Code (seit 0.52.0) und Grok, aber ein Durchgang, den Claude Code nach einem Hintergrundbefehl (`run_in_background`), einem Monitor oder einem Hintergrund-Sub-Agent startet, ließ die Unterhaltung weiter als abgeschlossen (Prüfung) erscheinen — ohne Stopp-Button und ohne Abschlussmeldung.
 - Dieser Build behandelt selbst gestartete Claude-Code-Durchgänge wie reguläre Durchgänge: Die Unterhaltung wechselt auf „In Arbeit“, Tab und Seitenleiste zeigen sie als laufend und das Eingabefeld bietet Stopp; am Ende folgen Prüfstatus, Benachrichtigung und das Absenden wartender Nachrichten.
-- Der Inhalt wird wie bisher live aus dem Claude-Code-Transkript gelesen. Der Stopp-Button in der Hintergrundaufgaben-Zeile wirkt wie der im Eingabefeld. Erfordert claude-agent-acp 0.97.0 oder neuer (0.115.0 enthalten).
+- Der Inhalt wird wie bisher live aus dem Claude-Code-Transkript gelesen. Der Stopp-Button in der Hintergrundaufgaben-Zeile wirkt wie der im Eingabefeld. Erfordert claude-agent-acp 0.97.0 oder neuer (0.117.1 enthalten).
 - Eine Nachricht während dieses Durchgangs beendet ihn zuerst und übergibt sie an Claude Code, das sie in den laufenden Durchgang übernimmt.
 - Bei selbst gestarteten Codex-, Grok- und Kimi-Code-Durchgängen setzt die offizielle Version nur die Verbindung auf laufend; dieser Build schaltet zusätzlich den Unterhaltungsstatus auf „In Arbeit“, damit Seitenleiste und Tableiste synchron bleiben.
 
@@ -386,7 +386,7 @@ Assistenten mit eigenen Einstellungen und Gedächtnis können Aufgaben delegiere
 <details>
 <summary><strong>Agentenupdates und Korrekturen</strong></summary>
 
-Der Claude-Code-Adapter 0.117.0 meldet Kontingente an die Nutzungsseite. Mit Antigravity 1.5.28 kannst du von einer ausgewählten Antwort abzweigen. OpenCode 2.5.1 verbessert die Anzeige von Skriptstatus und Kontextnutzung. Die Diagnose von Kimi Code 2.10.0 setzt Node.js 24.15.0 voraus.
+Der Claude-Code-Adapter 0.117.1 meldet eine fehlgeschlagene delegierte Teilaufgabe als fehlgeschlagen und zeigt ein HTTP 403 als wiederholbaren Dienstfehler. Der Codex-Adapter 2.15.0 nutzt GPT-6.3 Astra als Standardmodell, zeigt Codex-Kontingente auf der Seite „Abonnementlimits“ und senkt die Node.js-Mindestversion wieder auf 20.3.0. Antigravity 1.5.31 stellt Gemini Enterprise auf Google-Anmeldung um, und Cursor zeigt für einen nicht vertrauenswürdigen Arbeitsbereich eine Schaltfläche „Ordner vertrauen“. Pi 0.0.36 wird unterstützt, ebenso Hermes 1.0.4, CodeBuddy 2.191.1, Grok 1.0.112, Qoder 1.1.112 (erfordert Node.js 20.9.0), ZCode 0.116.5 und Command Code 1.96.2.
 
 </details>
 

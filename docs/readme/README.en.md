@@ -186,7 +186,7 @@
 - This build adds “Restart codeg” under “Software Update” in Settings → System. “Restart” asks first, and the dialog says how many conversations are running and will be interrupted; after that it counts down, waits for the service to come back and reloads the page. Other open windows show “Restarting” in their status bar too.
 - It restarts the way an in-place update does: under Docker or the supervisor (`--supervise`), the supervisor starts it again after `CODEG_RESTART_DELAY_MS`; run on its own, the process restarts in place (systemd and the like still see the same process). A plain restart doesn't enter the update's trial period and never triggers its automatic rollback. It can't restart while an update is downloading or installing.
 - After restoring a backup on a server, “Restart now” in the result panel uses the same restart, so the restore applies by itself.
-- Server builds only: not in the desktop app, nor in a browser connected to a desktop's built-in web service; like the in-place update, not on Windows servers yet.
+- Server builds only: not in the desktop app, nor in a browser connected to a desktop's built-in web service; restarting from the web is not available on Windows servers yet.
 
 </details>
 
@@ -328,7 +328,7 @@
 
 - The official build streams self-started turns from Codex (since 0.51.0, such as `/goal` continuations), Kimi Code (since 0.52.0) and Grok, but a turn Claude Code starts itself after a background command (`run_in_background`), a Monitor or a background sub-agent finishes still leaves the conversation looking finished (Review): the composer shows Send, nothing stops the turn, and no notification comes when it ends.
 - This build runs Claude Code's self-started turn like any other: the conversation turns In Progress, its tab and sidebar entry show it running, and the composer offers Stop; when it ends it is marked Review and notified like any turn, and queued messages go out.
-- The turn's content is still read from Claude Code's transcript and shown live, as before. The Stop on the “Claude Code is working” row in the background task list does the same as the composer's Stop. Needs claude-agent-acp 0.97.0 or later (this build ships 0.115.0).
+- The turn's content is still read from Claude Code's transcript and shown live, as before. The Stop on the “Claude Code is working” row in the background task list does the same as the composer's Stop. Needs claude-agent-acp 0.97.0 or later (this build ships 0.117.1).
 - A message you send while such a turn runs ends that turn first, then goes to Claude Code (which folds it into the running turn and answers it there).
 - For self-started turns from Codex, Grok and Kimi Code, the official build switches the connection to running without updating the conversation row; this build also moves the row to In Progress so the sidebar and tab strip reflect it.
 
@@ -386,7 +386,7 @@ Give an assistant its own settings and memory so it can delegate work, follow pu
 <details>
 <summary><strong>Agent updates and fixes</strong></summary>
 
-The Claude Code 0.117.0 adapter pushes quota updates to the usage page. Antigravity 1.5.28 can fork from a selected reply. OpenCode 2.5.1 improves script status and context usage reporting. Kimi Code 2.10.0 diagnostics require Node.js 24.15.0.
+The Claude Code 0.117.1 adapter reports a failed delegated subtask as failed and shows an HTTP 403 as a retryable service error. The Codex 2.15.0 adapter defaults to GPT-6.3 Astra, shows Codex quotas on the subscription limits page, and lowers the Node.js floor back to 20.3.0. Antigravity 1.5.31 moves Gemini Enterprise to Google sign-in, and Cursor shows a Trust folder button for an untrusted workspace. Pi 0.0.36 is supported, along with Hermes 1.0.4, CodeBuddy 2.191.1, Grok 1.0.112, Qoder 1.1.112 (requires Node.js 20.9.0), ZCode 0.116.5 and Command Code 1.96.2.
 
 </details>
 

@@ -186,7 +186,7 @@
 - Cette version ajoute « Redémarrer codeg » sous « Mise à jour logicielle » dans Réglages → Système. « Redémarrer » demande d'abord confirmation, et la boîte de dialogue indique combien de conversations sont en cours et seront interrompues ; ensuite il fait un décompte, attend le retour du service et recharge la page. Les autres fenêtres ouvertes affichent aussi « Redémarrage » dans leur barre d'état.
 - Il redémarre comme une mise à jour sur place : sous Docker ou le superviseur (`--supervise`), le superviseur le relance après `CODEG_RESTART_DELAY_MS` ; lancé seul, le processus redémarre sur place (systemd et consorts voient toujours le même processus). Un redémarrage simple n'entre pas dans la période d'essai de la mise à jour et ne déclenche jamais son retour automatique en arrière. Impossible de redémarrer pendant qu'une mise à jour se télécharge ou s'installe.
 - Après la restauration d'une sauvegarde sur un serveur, « Redémarrer maintenant » dans le panneau de résultat utilise le même redémarrage, si bien que la restauration s'applique d'elle-même.
-- Versions serveur uniquement : absent de l'application de bureau et d'un navigateur connecté au service web intégré d'une application de bureau ; comme la mise à jour sur place, pas encore sur les serveurs Windows.
+- Versions serveur uniquement : absent de l'application de bureau et d'un navigateur connecté au service web intégré d'une application de bureau ; le redémarrage depuis le web n'est pas encore disponible sur les serveurs Windows.
 
 </details>
 
@@ -328,7 +328,7 @@
 
 - La version officielle diffuse en direct les tours lancés par Codex (depuis la 0.51.0, comme les suites de `/goal`), Kimi Code (depuis la 0.52.0) et Grok, mais un tour que Claude Code reprend seul après une commande en arrière-plan (`run_in_background`), un Monitor ou un sous-agent d’arrière-plan laissait encore la conversation à l’état terminé (À réviser), sans bouton Arrêter ni notification.
 - Cette version traite ces tours de Claude Code comme un tour normal : la conversation passe en cours dans la barre latérale et l’onglet, le champ propose Arrêter, et à la fin le statut, la notification et la file d’attente suivent normalement.
-- Le contenu reste lu en direct depuis la transcription de Claude Code. Le bouton Arrêter de la ligne de tâche en arrière-plan agit comme celui du champ de saisie. Nécessite claude-agent-acp 0.97.0 ou plus récent (0.115.0 inclus).
+- Le contenu reste lu en direct depuis la transcription de Claude Code. Le bouton Arrêter de la ligne de tâche en arrière-plan agit comme celui du champ de saisie. Nécessite claude-agent-acp 0.97.0 ou plus récent (0.117.1 inclus).
 - Un message envoyé pendant ce tour y met d’abord fin puis est transmis à Claude Code, qui l’intègre au tour en cours pour répondre.
 - Pour les tours autonomes de Codex, Grok et Kimi Code, la version officielle ne met à jour que la connexion ; cette version fait aussi passer l’état de la conversation en cours dans la barre latérale et l’onglet.
 
@@ -386,7 +386,7 @@ Un assistant qui dispose de ses propres réglages et de sa mémoire peut répart
 <details>
 <summary><strong>Mises à jour et correctifs des agents</strong></summary>
 
-L’adaptateur Claude Code 0.117.0 transmet les quotas à la page d’utilisation. Antigravity 1.5.28 permet de bifurquer depuis une réponse choisie. OpenCode 2.5.1 améliore l’affichage de l’état des scripts et de l’utilisation du contexte. Le diagnostic de Kimi Code 2.10.0 exige Node.js 24.15.0.
+L’adaptateur Claude Code 0.117.1 signale une sous-tâche déléguée échouée comme échouée et affiche un HTTP 403 comme une erreur de service réessayable. L’adaptateur Codex 2.15.0 utilise GPT-6.3 Astra par défaut, affiche les quotas Codex sur la page des limites d’abonnement et abaisse à nouveau le minimum Node.js à 20.3.0. Antigravity 1.5.31 fait passer Gemini Enterprise à la connexion Google, et Cursor affiche un bouton « Faire confiance au dossier » pour un espace de travail non approuvé. Pi 0.0.36 est pris en charge, ainsi que Hermes 1.0.4, CodeBuddy 2.191.1, Grok 1.0.112, Qoder 1.1.112 (nécessite Node.js 20.9.0), ZCode 0.116.5 et Command Code 1.96.2.
 
 </details>
 

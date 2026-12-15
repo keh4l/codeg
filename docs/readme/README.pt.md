@@ -186,7 +186,7 @@
 - Esta versão adiciona “Reiniciar o codeg” sob “Atualização de software” em Configurações → Sistema. “Reiniciar” pede confirmação, e a caixa de diálogo diz quantas conversas estão em andamento e serão interrompidas; depois faz uma contagem regressiva, espera o serviço voltar e recarrega a página. As outras janelas abertas também mostram “Reiniciando” na barra de status.
 - Reinicia do mesmo jeito que uma atualização no local: com Docker ou o supervisor (`--supervise`), o supervisor o inicia de novo após `CODEG_RESTART_DELAY_MS`; rodando sozinho, o processo reinicia no mesmo lugar (systemd e afins continuam vendo o mesmo processo). Um reinício comum não entra no período de teste da atualização nem dispara a reversão automática dela. Não é possível reiniciar enquanto uma atualização está sendo baixada ou instalada.
 - Depois de restaurar um backup num servidor, “Reiniciar agora” no painel de resultado usa o mesmo reinício, então a restauração passa a valer sozinha.
-- Só nas versões de servidor: não aparece no app de desktop nem num navegador conectado ao serviço web integrado de um desktop; como a atualização no local, ainda não em servidores Windows.
+- Só nas versões de servidor: não aparece no app de desktop nem num navegador conectado ao serviço web integrado de um desktop; reiniciar pela web ainda não está disponível em servidores Windows.
 
 </details>
 
@@ -328,7 +328,7 @@
 
 - A versão oficial transmite ao vivo os turnos iniciados pelo Codex (desde a 0.51.0, como continuações de `/goal`), Kimi Code (desde a 0.52.0) e Grok, mas um turno que o Claude Code retoma sozinho após um comando em segundo plano (`run_in_background`), um Monitor ou um subagente em segundo plano ainda deixava a conversa como encerrada (Revisão), sem botão de parar nem notificação.
 - Esta versão trata esse turno do Claude Code como qualquer outro: a conversa vai para Em andamento, a aba e a barra lateral mostram que está rodando e o campo oferece Parar; ao terminar marca para revisão, notifica e envia a fila.
-- O conteúdo continua sendo lido ao vivo da transcrição do Claude Code. O botão Parar na linha da tarefa em segundo plano faz o mesmo que o do campo de mensagem. Requer claude-agent-acp 0.97.0 ou mais recente (inclui 0.115.0).
+- O conteúdo continua sendo lido ao vivo da transcrição do Claude Code. O botão Parar na linha da tarefa em segundo plano faz o mesmo que o do campo de mensagem. Requer claude-agent-acp 0.97.0 ou mais recente (inclui 0.117.1).
 - Uma mensagem enviada durante esse turno encerra o turno primeiro e segue para o Claude Code, que a incorpora ao turno em execução para responder.
 - Nos turnos autônomos do Codex, Grok e Kimi Code, a versão oficial muda apenas a conexão para ativa; esta versão também muda o status da conversa para Em andamento na barra lateral e na aba.
 
@@ -386,7 +386,7 @@ Um assistente com configuração e memória próprias pode delegar tarefas, acom
 <details>
 <summary><strong>Atualizações e correções de agentes</strong></summary>
 
-O adaptador do Claude Code 0.117.0 envia as cotas à página de uso. O Antigravity 1.5.28 permite ramificar uma conversa a partir de uma resposta. O OpenCode 2.5.1 melhora a exibição do estado dos scripts e do uso de contexto. O diagnóstico do Kimi Code 2.10.0 exige Node.js 24.15.0.
+O adaptador do Claude Code 0.117.1 mostra uma subtarefa delegada com falha como falha e exibe um HTTP 403 como erro de serviço repetível. O adaptador do Codex 2.15.0 usa o GPT-6.3 Astra por padrão, mostra as cotas do Codex na página de limites de assinatura e reduz novamente o requisito mínimo de Node.js para 20.3.0. O Antigravity 1.5.31 passa o Gemini Enterprise para o login do Google, e o Cursor mostra um botão «Confiar na pasta» para um espaço de trabalho não confiável. O Pi 0.0.36 é suportado, assim como Hermes 1.0.4, CodeBuddy 2.191.1, Grok 1.0.112, Qoder 1.1.112 (requer Node.js 20.9.0), ZCode 0.116.5 e Command Code 1.96.2.
 
 </details>
 
