@@ -548,6 +548,39 @@ impl GrokParser {
     }
 }
 
+impl GrokParser {
+    /// The turns recorded after byte `from` of `conversation_id`'s
+    /// `updates.jsonl` — what the agent added to a cross-agent fork after its
+    /// seed — and the file's length. `None` when the session is not there.
+    pub fn turns_from(
+        &self,
+        conversation_id: &str,
+        from: u64,
+    ) -> Option<(Vec<MessageTurn>, u64)> {
+        if !is_safe_subagent_id(conversation_id) {
+            return None;
+        }
+        let session_dir = self.find_session_dir(conversation_id)?;
+        let path = session_dir.join("updates.jsonl");
+        let len = fs::metadata(&path).ok()?.len();
+        let mut parsed = parse_updates_from(&path, from.min(len));
+        relocate_orphaned_tool_results(&mut parsed.turns);
+        structurize_read_tool_output(&mut parsed.turns);
+        inject_grok_ask_answers(
+            &mut parsed.turns,
+            &session_dir.join("chat_history.jsonl"),
+        );
+        let model = read_summary_json(&session_dir).model.or(parsed.model);
+        for turn in &mut parsed.turns {
+            if matches!(turn.role, TurnRole::Assistant) && turn.model.is_none() {
+                turn.model.clone_from(&model);
+            }
+        }
+        backfill_turn_durations(&mut parsed.turns, &[]);
+        Some((parsed.turns, len))
+    }
+}
+
 impl Default for GrokParser {
     fn default() -> Self {
         Self::new()
@@ -707,9 +740,18 @@ struct GrokSubagentLifecycle {
 }
 
 fn parse_updates(path: &Path) -> ParsedUpdates {
-    let Ok(file) = fs::File::open(path) else {
+    parse_updates_from(path, 0)
+}
+
+/// [`parse_updates`] of the lines after byte `from`.
+fn parse_updates_from(path: &Path, from: u64) -> ParsedUpdates {
+    use std::io::{Seek, SeekFrom};
+    let Ok(mut file) = fs::File::open(path) else {
         return ParsedUpdates::default();
     };
+    if from > 0 && file.seek(SeekFrom::Start(from)).is_err() {
+        return ParsedUpdates::default();
+    }
 
     let mut out = ParsedUpdates::default();
     // The in-flight assistant turn, plus a `toolCallId → index-of-its-ToolResult`

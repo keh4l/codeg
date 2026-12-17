@@ -1,18 +1,16 @@
 //! The Antigravity CLI's v1 SQLite trajectory format. Verified by resuming
 //! these user/planner steps with the native CLI and inspecting the next turn.
 
-use std::{
-    borrow::Cow,
-    fs,
-    path::{Path, PathBuf},
-};
+use std::{fs, path::Path};
 
 use prost::Message as _;
 use rusqlite::{params, Connection, OpenFlags};
 use tempfile::NamedTempFile;
 use uuid::Uuid;
 
-use super::{collect_message, Engine, MessageTurn, NativeForkError, Part, STANDARD};
+use base64::{engine::general_purpose::STANDARD, Engine};
+
+use super::{seed::SeedMessage, NativeForkError, Written};
 use crate::parsers::antigravity::{TextOrScopeItem, Timestamp, UserInput, UserMedia};
 
 const USER_INPUT: i32 = 14;
@@ -119,12 +117,12 @@ fn proto_time(at: chrono::DateTime<chrono::Utc>) -> Timestamp {
     }
 }
 
-pub(super) fn write_trajectory<'a>(
+pub(super) fn write_trajectory(
     root: &Path,
     cwd: &Path,
     session: &str,
-    history: impl Iterator<Item = Result<Cow<'a, MessageTurn>, NativeForkError>>,
-) -> Result<(PathBuf, u32), NativeForkError> {
+    history: impl Iterator<Item = Result<SeedMessage, NativeForkError>>,
+) -> Result<Written, NativeForkError> {
     let mut count = 0u32;
     let uri = url::Url::from_file_path(cwd)
         .map_err(|_| NativeForkError::InvalidWorkspace)?
@@ -161,11 +159,8 @@ pub(super) fn write_trajectory<'a>(
             "INSERT INTO steps (idx, step_type, status, metadata, step_payload) VALUES (?1, ?2, ?3, ?4, ?5)"
         )?;
         let mut execution_id = Uuid::new_v4().to_string();
-        for turn in history {
-            let turn = turn?;
-            let Some(message) = collect_message(&turn) else {
-                continue;
-            };
+        for message in history {
+            let message = message?;
             let index = i32::try_from(count)
                 .map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidData, err))?;
             count += 1;
@@ -193,14 +188,12 @@ pub(super) fn write_trajectory<'a>(
                 user_response: text.clone(),
                 items: vec![TextOrScopeItem { text: text.clone() }],
                 media: message
-                    .parts
-                    .iter()
-                    .filter_map(|part| match part {
-                        Part::Image { mime, data } => Some(UserMedia {
-                            mime_type: (*mime).to_owned(),
+                    .images()
+                    .filter_map(|(mime, data)| {
+                        Some(UserMedia {
+                            mime_type: mime.to_owned(),
                             data: STANDARD.decode(data).ok()?,
-                        }),
-                        _ => None,
+                        })
                     })
                     .collect(),
                 ..Default::default()
@@ -226,5 +219,11 @@ pub(super) fn write_trajectory<'a>(
     file.as_file().sync_all()?;
     let path = root.join(format!("{session}.db"));
     file.persist_noclobber(&path).map_err(|err| err.error)?;
-    Ok((path, count))
+    // The next step the agent appends.
+    Ok(Written {
+        path,
+        extra: Vec::new(),
+        count,
+        cursor: u64::from(count),
+    })
 }

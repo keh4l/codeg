@@ -18,6 +18,7 @@ codeg-protocol = { workspace = true }
 # Tool-call content and prompt blocks on the ACP wire (`acp::connection`).
 agent-client-protocol = { workspace = true }
 base64 = { workspace = true }
+blake3 = { workspace = true }
 chrono = { workspace = true }
 dirs = { workspace = true }
 # OpenCode 2.4.6+ caches its models.dev catalog gzipped (`opencode_context_window`).

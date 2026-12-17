@@ -11,7 +11,9 @@ use serde::Deserialize;
 use super::{archive::Seed, NativeForkError};
 use crate::models::message::MessageTurn;
 use crate::models::AgentType;
-use crate::parsers::{self, antigravity, claude, claude_rewind, codex, AgentEnv};
+use crate::parsers::{
+    self, antigravity, claude, claude_rewind, codex, cursor, grok, kiro, AgentEnv,
+};
 
 const BATCH_BYTES: usize = 4 * 1024 * 1024;
 const MAX_BATCH_BYTES: usize = 24 * 1024 * 1024;
@@ -438,13 +440,48 @@ pub struct NativeTail {
     pub watermark: Option<u64>,
 }
 
+/// What Kiro, Cursor or Grok added to `session` after `cursor` (a byte offset,
+/// or a turn index for Cursor), read with the agent's own parser, and the end
+/// of what was read. These sessions are read whole; their histories are kept
+/// small by the seed.
+fn parsed_tail(
+    agent: AgentType,
+    env: &AgentEnv,
+    session: &str,
+    cursor: u64,
+) -> Option<(Vec<MessageTurn>, u64)> {
+    let (mut turns, end) = match agent {
+        AgentType::Kiro => kiro::KiroParser::for_env(env).turns_from(session, cursor)?,
+        AgentType::Cursor => cursor::CursorParser::for_env(env).turns_from(session, cursor)?,
+        AgentType::Grok => grok::GrokParser::for_env(env).turns_from(session, cursor)?,
+        _ => return None,
+    };
+    parsers::sanitize_turns(&mut turns);
+    Some((turns, end))
+}
+
+fn reads_parsed_tail(agent: AgentType) -> bool {
+    matches!(agent, AgentType::Kiro | AgentType::Cursor | AgentType::Grok)
+}
+
 pub fn visit_appended(
     agent: AgentType,
     env: &AgentEnv,
     session: &str,
     seed: &Seed,
-    visit: impl FnMut(Vec<MessageTurn>, u64, u64) -> Result<(), NativeForkError>,
+    mut visit: impl FnMut(Vec<MessageTurn>, u64, u64) -> Result<(), NativeForkError>,
 ) -> Result<(), NativeForkError> {
+    if reads_parsed_tail(agent) {
+        let cursor = if session == seed.session_id {
+            seed.cursor
+        } else {
+            0
+        };
+        if let Some((turns, end)) = parsed_tail(agent, env, session, cursor) {
+            visit(turns, end, end)?;
+        }
+        return Ok(());
+    }
     if let Some(snapshot) = Snapshot::open(agent, env, session)? {
         let cursor = if session == seed.session_id {
             seed.cursor
@@ -466,6 +503,23 @@ pub fn read_tail(
     session: &str,
     seed: &Seed,
 ) -> Result<NativeTail, NativeForkError> {
+    if reads_parsed_tail(agent) {
+        let cursor = if session == seed.session_id {
+            seed.cursor
+        } else {
+            0
+        };
+        let mut turns = parsed_tail(agent, env, session, cursor)
+            .map(|(turns, _)| turns)
+            .unwrap_or_default();
+        for (idx, turn) in turns.iter_mut().enumerate() {
+            turn.id = format!("fork-live-{idx}");
+        }
+        return Ok(NativeTail {
+            turns,
+            watermark: None,
+        });
+    }
     let Some(snapshot) = Snapshot::open(agent, env, session)? else {
         return Ok(NativeTail::default());
     };

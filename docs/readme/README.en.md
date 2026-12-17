@@ -69,7 +69,7 @@
     <td colspan="2" valign="top">🔐 <strong>Mac updates without repeated Keychain prompts</strong><br/>Codeg encrypts the tokens, keys, and sign-ins it manages on this Mac. After the one-time import, updates no longer access the Keychain for them.</td>
   </tr>
   <tr>
-    <td colspan="2" valign="top">🔀 <strong>Fork to another agent</strong><br/>Right-click a conversation to fork its history into Claude Code, Codex, or Google Antigravity. The new conversation opens with the previous messages in the same working directory.</td>
+    <td colspan="2" valign="top">🔀 <strong>Fork to another agent</strong><br/>Right-click a conversation to fork its history into Claude Code, Codex, Google Antigravity, Kiro CLI, Cursor, or Grok. The new conversation opens with the previous messages in the same working directory.</td>
   </tr>
   <tr>
     <td colspan="2" valign="top">🛠️ <strong>Maintained independently</strong><br/>Development and releases now use this repository’s <code>main</code>. Upstream changes are no longer merged on a schedule. Some changes from before the transition: The built-in Kiro CLI, the first thing this build added, has been part of the official build since 0.36.0. Claude Code thinking summaries use the official build's switch from 0.41.3-1 on: “Show Claude's thinking summaries” in Settings → Agents → Claude Code, off by default. From 0.46.0-1 the suggested next message is filled in the official way: Tab on a computer, the lightbulb button beside Send on a phone. From 0.49.0 on, creating and editing assistants uses the official build's Personal Assistants (built-in natural-language creation and updates with confirmation cards and undo). The mobile open-tabs switcher and automatic mobile tab pinning have been part of the official build since 0.50.2 (the title bar's count button switches open conversations and files). Live streaming for Codex self-started turns joined the official build in 0.51.0; this build keeps Claude Code self-started turns and sidebar In Progress syncing.</td>
@@ -348,7 +348,7 @@
 <br/>
 
 - Right-click a conversation and choose “Fork to another agent”. Codeg writes an independent session in the target agent’s native format and opens it with the existing messages. The input stays empty. Your next message continues that history.
-- The source conversation, working directory, and uncommitted changes stay in place. The fork carries saved user and assistant messages and portable images. Tool records from the source appear as historical text. Signed reasoning, running jobs, queued messages, and permission decisions stay with the source.
+- The source conversation, working directory, and uncommitted changes stay in place. The fork carries saved user and assistant messages and portable images. Its timeline keeps the source’s tool cards. The target agent receives tool records as text, with older ones cut to their start and end. Signed reasoning, running jobs, queued messages, and permission decisions stay with the source.
 - Forking runs in the background with progress and cancellation. When a long session has a readable compaction summary, the target resumes with that summary and later messages. The full timeline stays available.
 - [Cross-agent fork guide in Chinese](../cross-agent-forks.md)
 

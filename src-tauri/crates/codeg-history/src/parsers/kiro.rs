@@ -918,6 +918,38 @@ fn parse_summary(log_path: &Path) -> Option<ConversationSummary> {
     session.summary(id)
 }
 
+impl KiroParser {
+    /// The turns logged after byte `from` of `conversation_id`'s log — what
+    /// the agent added to a cross-agent fork after its seed. `None` when the
+    /// session is not there.
+    pub fn turns_from(
+        &self,
+        conversation_id: &str,
+        from: u64,
+    ) -> Option<(Vec<crate::models::MessageTurn>, u64)> {
+        if !is_safe_subagent_id(conversation_id) {
+            return None;
+        }
+        let log_path = self.sessions_dir.join(format!("{conversation_id}.jsonl"));
+        let log = fs::read(&log_path).ok()?;
+        let mut meta = parse_meta(fs::read(log_path.with_extension("json")).ok().as_deref());
+        let start = usize::try_from(from).ok()?.min(log.len());
+        // A record logged before the next prompt (a `/clear`) happened after
+        // the seed, not when the copied conversation began.
+        meta.created_at = fs::metadata(&log_path)
+            .and_then(|m| m.modified())
+            .ok()
+            .map(DateTime::<Utc>::from)
+            .or(meta.updated_at)
+            .or(meta.created_at);
+        let transcript = parse_transcript(&log[start..], &meta);
+        let mut turns = group_into_turns(transcript.messages);
+        relocate_orphaned_tool_results(&mut turns);
+        backfill_turn_durations(&mut turns, &[]);
+        Some((turns, log.len() as u64))
+    }
+}
+
 impl AgentParser for KiroParser {
     fn list_conversations(&self) -> Result<Vec<ConversationSummary>, ParseError> {
         let mut conversations = Vec::new();

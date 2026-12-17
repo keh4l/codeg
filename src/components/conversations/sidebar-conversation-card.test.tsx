@@ -152,6 +152,8 @@ describe("Fork to another agent", () => {
       { ...installed, agent_type: "opencode" },
       { ...installed, agent_type: "gemini", installed_version: null },
       { ...installed, agent_type: "cursor", available: false },
+      { ...installed, agent_type: "kiro" },
+      { ...installed, agent_type: "grok", enabled: false },
     ]
     const view = renderWithIntl(
       <SidebarConversationCard
@@ -170,7 +172,8 @@ describe("Fork to another agent", () => {
     })
     const target = await screen.findByRole("menuitem", { name: /Antigravity/ })
     expect(screen.getByRole("menuitem", { name: "Claude Code" })).toBeVisible()
-    for (const name of ["Codex", "OpenCode", "Gemini", "Cursor"]) {
+    expect(screen.getByRole("menuitem", { name: /Kiro/ })).toBeVisible()
+    for (const name of ["Codex", "OpenCode", "Gemini", "Cursor", "Grok"]) {
       expect(screen.queryByRole("menuitem", { name })).toBeNull()
     }
     fireEvent.click(target)

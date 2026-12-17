@@ -2321,6 +2321,7 @@ async fn build_agent(
     stderr_tail: &Arc<StderrTail>,
     scratch: Option<&Path>,
     prompt_suggestions: bool,
+    native_fork: bool,
 ) -> Result<(AcpAgent, crate::acp::reported_usage::PromptUsageMode), AcpError> {
     // Extension seam (§3.3): an extension's agent starts from the command its
     // declaration was prepared into (`ext_agent`), never through the registry
@@ -2848,6 +2849,15 @@ async fn build_agent(
             {
                 cmd_args.push("--trust-all-tools".to_string());
             }
+            // A cross-agent fork is written in the `sessions/cli` format of
+            // Kiro's v2 engine. Kiro 3.x otherwise starts its v3 engine, which
+            // copies the session into its own store, where neither the history
+            // parser nor the fork's timeline sees the new turns, and drops the
+            // copied prompts that carry images. 2.24.1 already defaults to v2
+            // and accepts the same flag.
+            if agent_type == AgentType::Kiro && native_fork {
+                cmd_args.extend(["--agent-engine".to_string(), "v2".to_string()]);
+            }
             let mut merged_env = merge_agent_env(env, runtime_env, scratch);
             prepend_agent_install_dirs_path(&mut merged_env, agent_type);
             // Antigravity's panel choice decides which credential the CLI is
@@ -3134,6 +3144,7 @@ pub async fn spawn_agent_connection(
         &stderr_tail,
         scratch.as_ref().map(|s| s.path()),
         wants_prompt_suggestions,
+        seed.require_existing_session,
     )
     .await
     {
@@ -53845,6 +53856,7 @@ mod tests {
             &tail,
             None,
             false,
+            false,
         )
         .await
         .expect("Qoder's launch builds");
@@ -53854,6 +53866,38 @@ mod tests {
             "--acp", "--settings", QODER_LAUNCH_SETTINGS
         );
         assert!(launch.contains(&expected), "{launch}");
+    }
+
+    /// A Kiro fork opens on the v2 engine whose session format it was written
+    /// in; any other Kiro session keeps the CLI's own engine choice.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn kiro_forks_launch_on_the_v2_engine() {
+        use std::os::unix::fs::PermissionsExt;
+        let bin = tempfile::tempdir().unwrap();
+        let kiro = bin.path().join("kiro-cli");
+        std::fs::write(&kiro, "#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(&kiro, std::fs::Permissions::from_mode(0o755)).unwrap();
+        temp_env::async_with_vars([("PATH", Some(bin.path().as_os_str()))], async {
+            for fork in [true, false] {
+                let tail = Arc::new(StderrTail::new());
+                let (agent, _) = build_agent(
+                    AgentType::Kiro,
+                    &BTreeMap::new(),
+                    bin.path(),
+                    &tail,
+                    None,
+                    false,
+                    fork,
+                )
+                .await
+                .expect("Kiro's launch builds");
+                let launch = format!("{agent:?}");
+                let engine = format!("{:?}, {:?}", "--agent-engine", "v2");
+                assert_eq!(launch.contains(&engine), fork, "{launch}");
+            }
+        })
+        .await;
     }
 
     #[cfg(windows)]
@@ -53894,7 +53938,7 @@ mod tests {
             temp_env::async_with_vars([("PATH", Some(path.as_os_str()))], async {
                 let tail = Arc::new(StderrTail::new());
                 let (agent, _) =
-                    build_agent(AgentType::Qoder, &env, &workspace, &tail, None, false)
+                    build_agent(AgentType::Qoder, &env, &workspace, &tail, None, false, false)
                         .await
                         .unwrap();
                 let (stdin, mut stdout, mut stderr, mut child) = agent.spawn_process().unwrap();

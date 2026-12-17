@@ -18,6 +18,9 @@ const NATIVE_FORK_AGENTS = new Set<AgentType>([
   "codex",
   "claude_code",
   "antigravity",
+  "kiro",
+  "cursor",
+  "grok",
 ])
 
 export function ContinueWithAgentMenu({

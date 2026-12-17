@@ -267,6 +267,51 @@ impl CursorParser {
     }
 }
 
+impl CursorParser {
+    /// The turns after the first `from` Cursor turns of `conversation_id` —
+    /// what the agent added to a cross-agent fork after its seed — and the
+    /// session's turn count. `None` when the session is not there.
+    pub fn turns_from(
+        &self,
+        conversation_id: &str,
+        from: u64,
+    ) -> Option<(Vec<MessageTurn>, u64)> {
+        if !crate::parsers::is_safe_subagent_id(conversation_id) {
+            return None;
+        }
+        let chat_dir = self.find_chat_dir(conversation_id)?;
+        let conn = open_store(&chat_dir.join("store.db"))?;
+        let meta = read_chat_meta(&conn)?;
+        let mut state = meta
+            .latest_root_blob_id
+            .as_deref()
+            .and_then(|id| read_blob(&conn, id))
+            .map(|bytes| decode_state(&bytes))?;
+        let total = state.turn_blob_ids.len() as u64;
+        let skip = usize::try_from(from)
+            .unwrap_or(usize::MAX)
+            .min(state.turn_blob_ids.len());
+        state.turn_blob_ids.drain(..skip);
+        state.timings.drain(..skip.min(state.timings.len()));
+        let (mut turns, store_clocked) = build_turns(&conn, &state, &meta);
+        // Turns Cursor writes over ACP carry no root timings; codeg's own
+        // journal dates them, matched from the newest turn back.
+        apply_turn_timing_journal(
+            &mut turns,
+            &crate::turn_timings::read_turn_timings_in(
+                &self.turn_timings_root,
+                crate::turn_timings::CURSOR_JOURNAL_AGENT,
+                conversation_id,
+            ),
+            &store_clocked,
+        );
+        relocate_orphaned_tool_results(&mut turns);
+        structurize_read_tool_output(&mut turns);
+        backfill_turn_durations(&mut turns, &[]);
+        Some((turns, total))
+    }
+}
+
 impl Default for CursorParser {
     fn default() -> Self {
         Self::new()
@@ -874,31 +919,32 @@ fn decode_user_text(conn: &Connection, msg: &[u8]) -> Option<String> {
 
 /// User-attached images from a decoded `UserMessage`.
 ///
-/// Each attachment is a repeated field-3 entry wrapping an image variant at
-/// field 1: `{1: image blob id (32 bytes), 2: attachment uuid, 7: mime}`; the
-/// referenced blob holds the raw encoded bytes (PNG/JPEG/…), verified against
-/// a real ACP session (`89504e47…` magic under `blobs`). Re-encoded as base64
-/// for the `ContentBlock::Image` wire shape the frontend renders. Non-image
-/// mimes, unresolvable blob ids, and malformed entries are skipped — an
-/// attachment we can't decode must not sink the turn's text.
+/// Field 3 is the message's `selected_context`, whose repeated field 1 holds
+/// the images: `{1: image blob id (32 bytes), 2: attachment uuid, 7: mime}`.
+/// A prompt with several images has them all in one context (a real store
+/// has a turn with three). The referenced blob holds the raw encoded bytes
+/// (PNG/JPEG/…), verified against a real ACP session (`89504e47…` magic under
+/// `blobs`). Re-encoded as base64 for the `ContentBlock::Image` wire shape the
+/// frontend renders. Non-image mimes, unresolvable blob ids, and malformed
+/// entries are skipped — an attachment we can't decode must not sink the
+/// turn's text.
 fn decode_user_images(conn: &Connection, msg: &[u8]) -> Vec<ContentBlock> {
     use base64::{engine::general_purpose::STANDARD, Engine as _};
     let mut out = Vec::new();
-    for (no, val) in wire::Fields::new(msg) {
-        if no != 3 {
-            continue;
-        }
-        let Some(attachment) = val.bytes() else {
-            continue;
-        };
-        let Some(image) = wire::first_message(attachment, 1) else {
-            continue;
-        };
-        let Some(mime_type) = wire::first_str(&image, 7).filter(|m| m.starts_with("image/"))
+    let images = wire::Fields::new(msg)
+        .filter(|(no, _)| *no == 3)
+        .filter_map(|(_, val)| val.bytes())
+        .flat_map(|context| {
+            wire::Fields::new(context)
+                .filter(|(no, _)| *no == 1)
+                .filter_map(|(_, val)| val.bytes())
+        });
+    for image in images {
+        let Some(mime_type) = wire::first_str(image, 7).filter(|m| m.starts_with("image/"))
         else {
             continue;
         };
-        let Some(bytes) = wire::first_bytes(&image, 1).and_then(|id| read_blob(conn, &id))
+        let Some(bytes) = wire::first_bytes(image, 1).and_then(|id| read_blob(conn, &id))
         else {
             continue;
         };
@@ -3895,6 +3941,49 @@ mod tests {
         assert!(matches!(image_only.role, TurnRole::User));
         assert_eq!(image_only.blocks.len(), 1);
         assert!(matches!(&image_only.blocks[0], ContentBlock::Image { .. }));
+    }
+
+    /// One `selected_context` holds every image of a prompt; all of them show.
+    #[test]
+    fn decodes_every_image_of_one_selected_context() {
+        let tmp = tempfile::tempdir().unwrap();
+        let session_dir = tmp.path().join("acp-sessions").join("acp-img-3");
+        std::fs::create_dir_all(&session_dir).unwrap();
+        let mut store = StoreBuilder::create(&session_dir.join("store.db"));
+        let mut context = Vec::new();
+        for n in 0..3u8 {
+            let blob = store.put_blob(&[0x89, b'P', b'N', b'G', n]);
+            let mut image = Vec::new();
+            field_bytes(1, &blob, &mut image);
+            field_str(7, "image/png", &mut image);
+            field_bytes(1, &image, &mut context);
+        }
+        let mut user_msg = Vec::new();
+        field_str(1, "three images", &mut user_msg);
+        field_bytes(3, &context, &mut user_msg);
+        let user_id = store.put_blob(&user_msg);
+        let mut agent_turn = Vec::new();
+        field_bytes(1, &user_id, &mut agent_turn);
+        let mut turn = Vec::new();
+        field_bytes(1, &agent_turn, &mut turn);
+        let turn_id = store.put_blob(&turn);
+        let mut state = Vec::new();
+        field_bytes(8, &turn_id, &mut state);
+        let root_id = store.put_blob(&state);
+        store.put_meta(&serde_json::json!({
+            "agentId": "acp-img-3",
+            "latestRootBlobId": hex_encode(&root_id),
+            "createdAt": 1_784_000_000_000_u64,
+        }));
+        let detail = CursorParser::with_base_dir(tmp.path().join("chats"))
+            .get_conversation("acp-img-3")
+            .unwrap();
+        let images = detail.turns[0]
+            .blocks
+            .iter()
+            .filter(|b| matches!(b, ContentBlock::Image { .. }))
+            .count();
+        assert_eq!(images, 3);
     }
 
     /// #948: built with an agent's launch env, the parser reads where THAT
