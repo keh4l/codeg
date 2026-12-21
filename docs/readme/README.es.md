@@ -72,7 +72,7 @@
     <td colspan="2" valign="top">🔀 <strong>Bifurcar a otro agente</strong><br/>Haz clic derecho en una conversación para bifurcar su historial a Claude Code, Codex, Google Antigravity, Kiro CLI, Cursor o Grok. La nueva conversación muestra los mensajes anteriores y usa el mismo directorio de trabajo.</td>
   </tr>
   <tr>
-    <td colspan="2" valign="top">🛠️ <strong>Mantenimiento independiente</strong><br/>El desarrollo y las publicaciones se gestionan de forma independiente en <code>main</code>. Ya no se incorporan periódicamente cambios del proyecto original. Algunos cambios anteriores: Kiro CLI integrado, lo primero que añadió esta versión, forma parte de la versión oficial desde la 0.36.0. Los resúmenes del razonamiento de Claude Code usan desde la 0.41.3-1 el interruptor de la versión oficial: «Mostrar resúmenes del razonamiento de Claude» en Ajustes → Agentes → Claude Code, desactivado por defecto. Desde la 0.46.0-1, el siguiente mensaje sugerido se rellena como en la versión oficial: con Tab en el ordenador y con el botón de la bombilla junto a Enviar en el móvil. Desde la 0.49.0, la creación y edición de asistentes usa los asistentes personales de la versión oficial (creación y cambios en lenguaje natural con tarjeta de confirmación y deshacer). El selector de pestañas abiertas en móvil y el fijado automático de pestañas en teléfono se integraron en la versión oficial en 0.50.2 (el botón con contador en la barra de título cambia entre conversaciones y archivos). Los turnos autónomos de Codex en vivo llegaron a la versión oficial en 0.51.0; esta versión mantiene los turnos autónomos de Claude Code y la sincronización del estado En curso en la barra lateral.</td>
+    <td colspan="2" valign="top">🛠️ <strong>Mantenimiento independiente</strong><br/>El desarrollo y las publicaciones se gestionan de forma independiente en <code>main</code>. Ya no se incorporan periódicamente cambios del proyecto original. Algunos cambios anteriores: Kiro CLI integrado, lo primero que añadió esta versión, forma parte de la versión oficial desde la 0.36.0. Los resúmenes del razonamiento de Claude Code usan desde la 0.41.3-1 el interruptor de la versión oficial: «Mostrar resúmenes del razonamiento de Claude» en Ajustes → Agentes → Claude Code, desactivado por defecto. Desde la 0.46.0-1, el siguiente mensaje sugerido se rellena como en la versión oficial, ahora con Espacio o Tab. Desde la 0.49.0, la creación y edición de asistentes usa los asistentes personales de la versión oficial (creación y cambios en lenguaje natural con tarjeta de confirmación y deshacer). El selector de pestañas abiertas en móvil y el fijado automático de pestañas en teléfono se integraron en la versión oficial en 0.50.2 (el botón con contador en la barra de título cambia entre conversaciones y archivos). Los turnos autónomos de Codex en vivo llegaron a la versión oficial en 0.51.0; esta versión mantiene los turnos autónomos de Claude Code y la sincronización del estado En curso en la barra lateral.</td>
   </tr>
 </table>
 
@@ -328,7 +328,7 @@
 
 - La versión oficial transmite en vivo los turnos iniciados por Codex (desde la 0.51.0, como continuaciones de `/goal`), Kimi Code (desde la 0.52.0) y Grok, pero un turno que Claude Code retoma por sí solo tras un comando en segundo plano (`run_in_background`), un Monitor o un subagente en segundo plano seguía dejando la conversación como terminada (En revisión), sin botón de detener ni aviso al acabar.
 - Esta versión trata ese turno de Claude Code como cualquier otro: la conversación pasa a En curso, la pestaña y la barra lateral lo muestran activo y aparece Detener; al terminar pasa a Revisión, notifica y envía los mensajes en cola.
-- El contenido se sigue leyendo en directo de la transcripción de Claude Code. El botón Detener de la fila de tarea en segundo plano equivale al del cuadro de mensaje. Requiere claude-agent-acp 0.97.0 o posterior (incluye 0.117.1).
+- El contenido se sigue leyendo en directo de la transcripción de Claude Code. El botón Detener de la fila de tarea en segundo plano equivale al del cuadro de mensaje. Requiere claude-agent-acp 0.97.0 o posterior (incluye 0.118.1).
 - Un mensaje enviado mientras corre ese turno lo cierra primero y se entrega a Claude Code, que lo integra en el turno activo para responder.
 - En los turnos autónomos de Codex, Grok y Kimi Code, la versión oficial solo marca la conexión como activa; esta versión también pone la conversación En curso en la barra lateral y la pestaña.
 
@@ -361,6 +361,13 @@
     <td width="50%" valign="top">🧩 <strong>Extensiones</strong><br/>Gestiona paneles, temas, comandos y herramientas para agentes desde Harness.</td>
     <td width="50%" valign="top">🤖 <strong>Asistentes personales</strong><br/>Un asistente con su propia configuración y memoria puede delegar tareas, seguir PR y resumir el progreso.</td>
   </tr>
+  <tr>
+    <td width="50%" valign="top">📡 <strong>Acceso remoto y relés</strong><br/>Configuración → Acceso remoto reúne en una página el servicio web (acceso directo) y los relés: un móvil u otro ordenador puede llegar a este a través del relé alojado de SpaceRing o de uno propio, vinculado con un código QR y sin IP pública.</td>
+    <td width="50%" valign="top">📱 <strong>Interfaz para el móvil</strong><br/>Móviles y tabletas abren por defecto una interfaz dedicada en <code>/mobile</code>: pestañas Sesiones, Asistente, Tareas y Configuración en la parte inferior, ajustes adaptados al móvil y lista y detalle uno junto al otro en una tableta ancha.</td>
+  </tr>
+  <tr>
+    <td colspan="2" valign="top">🏝️ <strong>Diseño en islas en el escritorio</strong><br/>El espacio de trabajo de escritorio se dibuja como islas redondeadas, con un espaciado Compacto o Amplio en «Espaciado entre islas» de Configuración → Apariencia; el control de radio de esquina ahora llega a todas las esquinas. Las conversaciones no leídas muestran un icono azul en la barra lateral, la barra de estado se queda solo con los iconos cuando falta espacio y la página de nueva conversación ya no muestra las tarjetas de modo «Desarrollo de código / Ofimática».</td>
+  </tr>
 </table>
 
 <details>
@@ -384,9 +391,28 @@ Un asistente con su propia configuración y memoria puede delegar tareas, seguir
 </details>
 
 <details>
+<summary><strong>Acceso remoto y relés</strong></summary>
+
+- Desactivado por defecto. El relé alojado de SpaceRing (<code>relay.codeg.app</code>) solo se usa después de iniciar sesión en una cuenta de SpaceRing y elegir una región en Configuración → Acceso remoto; también puedes usar solo tu propio relé ([guía de despliegue](../relay-hosting.md)). Un relé solo reenvía tráfico cifrado de extremo a extremo y no puede leerlo.
+- Un dispositivo nuevo escanea un código QR o pega un enlace de vinculación, y solo entra después de que compares el código y lo permitas en este ordenador; un dispositivo que llegó a través de un relé no puede gestionar el propio acceso remoto. El acceso directo ahora da a cada navegador su propio token, y puedes quitarlos uno a uno desde la lista de dispositivos.
+- Las mejoras de transporte de esta versión (tramas de eventos comprimidas y fragmentadas, peticiones agrupadas, botones instantáneos) siguen funcionando a través del túnel del relé.
+- El proyecto original también publica apps nativas para iOS/Android y una pasarela de notificaciones push. Este repositorio no publica esas apps y mantiene su propia firma y sus direcciones de actualización; su código se queda en el repositorio con la sincronización y no forma parte de las compilaciones de escritorio ni de servidor.
+
+</details>
+
+<details>
+<summary><strong>Interfaz para el móvil</strong></summary>
+
+- Un navegador en un móvil o una tableta va a <code>/mobile</code> por defecto; el espacio de trabajo de escritorio ofrece el cambio con un aviso de una línea. Todas las páginas de Configuración se abren dentro de la pestaña Configuración del móvil, incluidas las páginas Traducción y Generación de imágenes de esta versión.
+- Las pestañas de la interfaz móvil no se escriben en las pestañas abiertas compartidas, así que nunca cambian las pestañas de tu ordenador; «Sincronizar pestañas de conversación entre ventanas» solo afecta a las ventanas de escritorio.
+- Las interacciones de móvil que esta versión añadió a la interfaz web (mantener pulsado para seleccionar texto, intervenir y poner en cola, el siguiente mensaje sugerido) siguen funcionando allí. El siguiente mensaje sugerido ahora se acepta con Espacio (o Tab) tanto en el ordenador como en el móvil.
+
+</details>
+
+<details>
 <summary><strong>Actualizaciones y correcciones de agentes</strong></summary>
 
-El adaptador de Claude Code 0.117.1 informa de una subtarea delegada fallida como fallida y muestra un HTTP 403 como error de servicio reintentable. El adaptador de Codex 2.15.0 usa GPT-6.3 Astra de forma predeterminada, muestra las cuotas de Codex en la página de límites de suscripción y reduce de nuevo el requisito mínimo de Node.js a 20.3.0. Antigravity 1.5.31 pasa Gemini Enterprise al inicio de sesión con Google, y Cursor muestra un botón «Confiar en la carpeta» para un espacio de trabajo no confiable. Se admite Pi 0.0.36, junto con Hermes 1.0.4, CodeBuddy 2.191.1, Grok 1.0.112, Qoder 1.1.112 (requiere Node.js 20.9.0), ZCode 0.116.5 y Command Code 1.96.2.
+El adaptador de Claude Code pasa a 0.118.1 y el de Codex a 2.16.1; Antigravity 1.6.1, OpenCode 2.6.6, Cline, Hermes, CodeBuddy, Grok, Qoder, ZCode y Command Code también se actualizan, y las imágenes de los prompts se leen de vuelta correctamente en Kimi Code 2.10.1 y Cursor. Los ajustes de variables de entorno de un agente personalizado ahora siguen la CLI que realmente ejecuta, y TRAE CLI gana un interruptor de modo Max (contexto de 1M) en el cuadro de mensaje. Otras correcciones: un campo de contraseña en macOS ya no bloquea los métodos de entrada CJK; el clic central en Linux pega la selección PRIMARY; los caracteres UTF-8 partidos entre lecturas del terminal ya no salen corruptos; las consultas sobre varias tareas delegadas se agrupan en una sola fila; y los asistentes personales ya no terminan una ronda mientras hay trabajo en segundo plano, y retiran las solicitudes de aprobación que ya no aplican.
 
 </details>
 

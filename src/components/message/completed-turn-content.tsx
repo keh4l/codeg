@@ -395,16 +395,6 @@ const TimelineTurnContent = memo(function TimelineTurnContent({
           onOpenChange={handleOpenChange}
         >
           {header}
-          {/* Folded: what can outlive the turn — a delegation or sub-agent
-              still running — stays in view under the header. */}
-          {!bodyOpen ? (
-            <ActivityParts
-              model={activity}
-              isStreaming={isStreaming}
-              pinnedOnly
-              headed
-            />
-          ) : null}
           {/* `reply-fold-body` (globals.css) slides the body open and shut on
               a grid track. The div is the clipped grid item — it must stay a
               single child, and the spacing has to live INSIDE it (the headed

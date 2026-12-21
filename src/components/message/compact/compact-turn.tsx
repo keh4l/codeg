@@ -64,6 +64,7 @@ import {
   groupDisclosureKey,
   groupHolds,
   groupLastStep,
+  itemOutlivesTurn,
   itemSteps,
   replyBlocks,
   stepIsLive,
@@ -330,15 +331,17 @@ function Exceptions({
   isStreaming: boolean
 }) {
   const kept = useMemo(() => {
-    const items = exceptionItems(model)
+    // Work that outlives the turn first (each row says itself whether it is
+    // still live), then the rest, each once.
+    const outliving = model.items.filter(itemOutlivesTurn)
+    const seen = new Set(outliving.map((item) => item.key))
+    const items = [
+      ...outliving,
+      ...exceptionItems(model).filter((item) => !seen.has(item.key)),
+    ]
     return items.length > 0 ? subModel(model, items, model.answer) : null
   }, [model])
-  return (
-    <>
-      <ActivityParts model={model} isStreaming={isStreaming} pinnedOnly />
-      {kept ? <ActivityParts model={kept} isStreaming={isStreaming} /> : null}
-    </>
-  )
+  return kept ? <ActivityParts model={kept} isStreaming={isStreaming} /> : null
 }
 
 /**

@@ -72,7 +72,7 @@
     <td colspan="2" valign="top">🔀 <strong>Zu einem anderen Agenten verzweigen</strong><br/>Per Rechtsklick lässt sich der Verlauf einer Unterhaltung zu Claude Code, Codex, Google Antigravity, Kiro CLI, Cursor oder Grok verzweigen. Die neue Unterhaltung öffnet sich mit den bisherigen Nachrichten im selben Arbeitsverzeichnis.</td>
   </tr>
   <tr>
-    <td colspan="2" valign="top">🛠️ <strong>Eigenständige Pflege</strong><br/>Entwicklung und Releases laufen eigenständig auf <code>main</code>. Änderungen aus dem Ursprungsprojekt werden nicht mehr regelmäßig übernommen. Zur bisherigen Entwicklung: Das eingebaute Kiro CLI, das diese Version als Erstes hinzugefügt hat, ist seit 0.36.0 Teil der offiziellen Version. Die Zusammenfassungen von Claudes Denken nutzen seit 0.41.3-1 den Schalter der offiziellen Version: „Zusammenfassungen von Claudes Denken anzeigen“ unter Einstellungen → Agenten → Claude Code, standardmäßig aus. Seit 0.46.0-1 wird die vorgeschlagene nächste Nachricht wie in der offiziellen Version übernommen: am Computer mit Tab, am Handy mit der Glühbirnen-Schaltfläche neben „Senden“. Seit 0.49.0 läuft das Anlegen und Ändern von Assistenten über die persönlichen Assistenten der offiziellen Version (per natürlicher Sprache mit Bestätigungskarte und Rückgängig). Der mobile Tab-Umschalter und das automatische Anheften geöffneter Tabs auf dem Handy sind seit 0.50.2 Teil der offiziellen Version (der Zähler-Button in der Titelleiste wechselt Gespräche und Dateien). Das Live-Streaming selbst gestarteter Codex-Durchgänge kam 0.51.0 in die offizielle Version; dieser Build behält Claude-Code-Eigendurchgänge und den „In Arbeit“-Status in der Seitenleiste.</td>
+    <td colspan="2" valign="top">🛠️ <strong>Eigenständige Pflege</strong><br/>Entwicklung und Releases laufen eigenständig auf <code>main</code>. Änderungen aus dem Ursprungsprojekt werden nicht mehr regelmäßig übernommen. Zur bisherigen Entwicklung: Das eingebaute Kiro CLI, das diese Version als Erstes hinzugefügt hat, ist seit 0.36.0 Teil der offiziellen Version. Die Zusammenfassungen von Claudes Denken nutzen seit 0.41.3-1 den Schalter der offiziellen Version: „Zusammenfassungen von Claudes Denken anzeigen“ unter Einstellungen → Agenten → Claude Code, standardmäßig aus. Seit 0.46.0-1 wird die vorgeschlagene nächste Nachricht wie in der offiziellen Version übernommen, inzwischen mit der Leertaste oder Tab. Seit 0.49.0 läuft das Anlegen und Ändern von Assistenten über die persönlichen Assistenten der offiziellen Version (per natürlicher Sprache mit Bestätigungskarte und Rückgängig). Der mobile Tab-Umschalter und das automatische Anheften geöffneter Tabs auf dem Handy sind seit 0.50.2 Teil der offiziellen Version (der Zähler-Button in der Titelleiste wechselt Gespräche und Dateien). Das Live-Streaming selbst gestarteter Codex-Durchgänge kam 0.51.0 in die offizielle Version; dieser Build behält Claude-Code-Eigendurchgänge und den „In Arbeit“-Status in der Seitenleiste.</td>
   </tr>
 </table>
 
@@ -328,7 +328,7 @@
 
 - Die offizielle Version streamt selbst gestartete Durchgänge von Codex (seit 0.51.0, z. B. `/goal`-Fortsetzungen), Kimi Code (seit 0.52.0) und Grok, aber ein Durchgang, den Claude Code nach einem Hintergrundbefehl (`run_in_background`), einem Monitor oder einem Hintergrund-Sub-Agent startet, ließ die Unterhaltung weiter als abgeschlossen (Prüfung) erscheinen — ohne Stopp-Button und ohne Abschlussmeldung.
 - Dieser Build behandelt selbst gestartete Claude-Code-Durchgänge wie reguläre Durchgänge: Die Unterhaltung wechselt auf „In Arbeit“, Tab und Seitenleiste zeigen sie als laufend und das Eingabefeld bietet Stopp; am Ende folgen Prüfstatus, Benachrichtigung und das Absenden wartender Nachrichten.
-- Der Inhalt wird wie bisher live aus dem Claude-Code-Transkript gelesen. Der Stopp-Button in der Hintergrundaufgaben-Zeile wirkt wie der im Eingabefeld. Erfordert claude-agent-acp 0.97.0 oder neuer (0.117.1 enthalten).
+- Der Inhalt wird wie bisher live aus dem Claude-Code-Transkript gelesen. Der Stopp-Button in der Hintergrundaufgaben-Zeile wirkt wie der im Eingabefeld. Erfordert claude-agent-acp 0.97.0 oder neuer (0.118.1 enthalten).
 - Eine Nachricht während dieses Durchgangs beendet ihn zuerst und übergibt sie an Claude Code, das sie in den laufenden Durchgang übernimmt.
 - Bei selbst gestarteten Codex-, Grok- und Kimi-Code-Durchgängen setzt die offizielle Version nur die Verbindung auf laufend; dieser Build schaltet zusätzlich den Unterhaltungsstatus auf „In Arbeit“, damit Seitenleiste und Tableiste synchron bleiben.
 
@@ -361,6 +361,13 @@
     <td width="50%" valign="top">🧩 <strong>Erweiterungen</strong><br/>Verwalte zusätzliche Ansichten, Themes, Befehle und Agentenwerkzeuge in Harness.</td>
     <td width="50%" valign="top">🤖 <strong>Persönliche Assistenten</strong><br/>Assistenten mit eigenen Einstellungen und Gedächtnis können Aufgaben delegieren, Pull Requests verfolgen und den Fortschritt zusammenfassen.</td>
   </tr>
+  <tr>
+    <td width="50%" valign="top">📡 <strong>Fernzugriff und Relays</strong><br/>Einstellungen → Fernzugriff bündelt den Webdienst (Direktzugriff) und Relays auf einer Seite: Ein Handy oder ein anderer Computer erreicht diesen über das gehostete SpaceRing-Relay oder ein eigenes, per QR-Code gekoppelt und ohne öffentliche IP.</td>
+    <td width="50%" valign="top">📱 <strong>Handy-Oberfläche</strong><br/>Handys und Tablets öffnen standardmäßig eine eigene <code>/mobile</code>-Oberfläche: unten die Tabs Sitzungen, Assistent, Aufgaben und Einstellungen, Einstellungen fürs Handy neu angeordnet und auf einem breiten Tablet Liste und Detail nebeneinander.</td>
+  </tr>
+  <tr>
+    <td colspan="2" valign="top">🏝️ <strong>Insel-Layout auf dem Desktop</strong><br/>Der Desktop-Arbeitsbereich besteht aus abgerundeten Inseln, mit kompaktem oder großzügigem Abstand über „Inselabstand“ unter Einstellungen → Darstellung; der Eckenradius-Regler wirkt jetzt auf alle Ecken. Ungelesene Unterhaltungen zeigen in der Seitenleiste ein blaues Symbol, die Statusleiste blendet bei Platzmangel ihre Beschriftungen aus, und die Seite für eine neue Unterhaltung zeigt die Moduskarten „Code-Entwicklung / Büroarbeit“ nicht mehr.</td>
+  </tr>
 </table>
 
 <details>
@@ -384,9 +391,28 @@ Assistenten mit eigenen Einstellungen und Gedächtnis können Aufgaben delegiere
 </details>
 
 <details>
+<summary><strong>Fernzugriff und Relays</strong></summary>
+
+- Standardmäßig aus. Das gehostete SpaceRing-Relay (<code>relay.codeg.app</code>) wird erst genutzt, wenn du dich unter Einstellungen → Fernzugriff bei einem SpaceRing-Konto anmeldest und eine Region wählst; du kannst auch nur ein eigenes Relay verwenden ([Anleitung zum Hosten](../relay-hosting.md)). Ein Relay leitet nur Ende-zu-Ende-verschlüsselten Verkehr weiter und kann ihn nicht lesen.
+- Ein neues Gerät scannt einen QR-Code oder fügt einen Kopplungslink ein und kommt erst hinein, nachdem du auf diesem Computer den Code verglichen und es zugelassen hast; ein über ein Relay verbundenes Gerät kann den Fernzugriff selbst nicht verwalten. Der Direktzugriff gibt jetzt jedem Browser ein eigenes Token, und du kannst sie in der Geräteliste einzeln entfernen.
+- Die Transportoptimierungen dieses Builds (komprimierte, aufgeteilte Event-Frames, gebündelte Anfragen, sofort reagierende Schaltflächen) funktionieren auch durch den Relay-Tunnel.
+- Das Ursprungsprojekt veröffentlicht außerdem native Apps für iOS/Android und ein Push-Gateway. Dieses Repository veröffentlicht diese Apps nicht und behält seine eigene Signierung und Update-Adressen; ihr Code bleibt mit der Synchronisierung im Repository und gehört nicht zu den Desktop- oder Server-Builds.
+
+</details>
+
+<details>
+<summary><strong>Handy-Oberfläche</strong></summary>
+
+- Ein Browser auf Handy oder Tablet landet standardmäßig auf <code>/mobile</code>; der Desktop-Arbeitsbereich bietet den Wechsel mit einem einzeiligen Banner an. Jede Einstellungsseite öffnet sich im Tab „Einstellungen“ des Handys, auch die Seiten „Übersetzung“ und „Bildgenerierung“ dieses Builds.
+- Die Tabs der Handy-Oberfläche werden nicht in die gemeinsamen geöffneten Tabs geschrieben und ändern daher nie die Tabs auf deinem Computer; „Konversationstabs fensterübergreifend synchronisieren“ betrifft nur Desktop-Fenster.
+- Die Handy-Bedienung, die dieser Build der Web-Oberfläche hinzugefügt hat (Text per langem Drücken auswählen, Einwerfen und Einreihen, die vorgeschlagene nächste Nachricht), funktioniert dort weiter. Die vorgeschlagene nächste Nachricht wird jetzt am Computer wie am Handy mit der Leertaste (oder Tab) übernommen.
+
+</details>
+
+<details>
 <summary><strong>Agentenupdates und Korrekturen</strong></summary>
 
-Der Claude-Code-Adapter 0.117.1 meldet eine fehlgeschlagene delegierte Teilaufgabe als fehlgeschlagen und zeigt ein HTTP 403 als wiederholbaren Dienstfehler. Der Codex-Adapter 2.15.0 nutzt GPT-6.3 Astra als Standardmodell, zeigt Codex-Kontingente auf der Seite „Abonnementlimits“ und senkt die Node.js-Mindestversion wieder auf 20.3.0. Antigravity 1.5.31 stellt Gemini Enterprise auf Google-Anmeldung um, und Cursor zeigt für einen nicht vertrauenswürdigen Arbeitsbereich eine Schaltfläche „Ordner vertrauen“. Pi 0.0.36 wird unterstützt, ebenso Hermes 1.0.4, CodeBuddy 2.191.1, Grok 1.0.112, Qoder 1.1.112 (erfordert Node.js 20.9.0), ZCode 0.116.5 und Command Code 1.96.2.
+Der Claude-Code-Adapter steigt auf 0.118.1 und der Codex-Adapter auf 2.16.1; Antigravity 1.6.1, OpenCode 2.6.6, Cline, Hermes, CodeBuddy, Grok, Qoder, ZCode und Command Code sind ebenfalls aktualisiert, und Bilder in Prompts werden bei Kimi Code 2.10.1 und Cursor korrekt zurückgelesen. Die Umgebungsvariablen-Schalter eines benutzerdefinierten Agenten richten sich jetzt nach der CLI, die er tatsächlich ausführt, und TRAE CLI bekommt im Eingabefeld einen Schalter für den Max-Modus (1M Kontext). Weitere Korrekturen: Ein Passwortfeld unter macOS sperrt keine CJK-Eingabemethoden mehr; ein Mittelklick unter Linux fügt die PRIMARY-Auswahl ein; UTF-8-Zeichen, die über mehrere Terminal-Lesevorgänge verteilt sind, werden nicht mehr verstümmelt; Abfragen mehrerer delegierter Aufgaben werden in einer Zeile zusammengefasst; und persönliche Assistenten beenden keine Runde mehr, während Hintergrundarbeit läuft, und ziehen nicht mehr gültige Freigabeanfragen zurück.
 
 </details>
 

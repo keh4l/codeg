@@ -72,7 +72,7 @@
     <td colspan="2" valign="top">🔀 <strong>Bifurquer vers un autre agent</strong><br/>Par un clic droit, bifurquez l’historique d’une conversation vers Claude Code, Codex, Google Antigravity, Kiro CLI, Cursor ou Grok. La nouvelle conversation s’ouvre avec les messages précédents dans le même dossier de travail.</td>
   </tr>
   <tr>
-    <td colspan="2" valign="top">🛠️ <strong>Maintenance indépendante</strong><br/>Le développement et les versions sont gérés de façon indépendante sur <code>main</code>. Les changements du projet d’origine ne sont plus intégrés régulièrement. Quelques changements antérieurs : Kiro CLI intégré, le premier ajout de cette version, fait partie de la version officielle depuis la 0.36.0. Les résumés de réflexion de Claude Code passent dès la 0.41.3-1 par l'interrupteur de la version officielle : « Afficher les résumés de réflexion de Claude » dans Réglages → Agents IA → Claude Code, désactivé par défaut. Depuis la 0.46.0-1, le message suivant suggéré se remplit comme dans la version officielle : Tab sur ordinateur, bouton ampoule à côté d’Envoyer sur téléphone. Depuis la 0.49.0, la création et la modification d'assistants passent par les assistants personnels de la version officielle (en langage naturel avec carte de confirmation et annulation). Le sélecteur d’onglets ouverts sur mobile et l’épinglage automatique des onglets sur téléphone ont intégré la version officielle en 0.50.2 (le bouton compteur dans la barre de titre bascule conversations et fichiers). Les tours autonomes de Codex en direct ont rejoint la version officielle en 0.51.0 ; cette version conserve les tours autonomes de Claude Code et la synchronisation de l’état en cours dans la barre latérale.</td>
+    <td colspan="2" valign="top">🛠️ <strong>Maintenance indépendante</strong><br/>Le développement et les versions sont gérés de façon indépendante sur <code>main</code>. Les changements du projet d’origine ne sont plus intégrés régulièrement. Quelques changements antérieurs : Kiro CLI intégré, le premier ajout de cette version, fait partie de la version officielle depuis la 0.36.0. Les résumés de réflexion de Claude Code passent dès la 0.41.3-1 par l'interrupteur de la version officielle : « Afficher les résumés de réflexion de Claude » dans Réglages → Agents IA → Claude Code, désactivé par défaut. Depuis la 0.46.0-1, le message suivant suggéré se remplit comme dans la version officielle, désormais avec Espace ou Tab. Depuis la 0.49.0, la création et la modification d'assistants passent par les assistants personnels de la version officielle (en langage naturel avec carte de confirmation et annulation). Le sélecteur d’onglets ouverts sur mobile et l’épinglage automatique des onglets sur téléphone ont intégré la version officielle en 0.50.2 (le bouton compteur dans la barre de titre bascule conversations et fichiers). Les tours autonomes de Codex en direct ont rejoint la version officielle en 0.51.0 ; cette version conserve les tours autonomes de Claude Code et la synchronisation de l’état en cours dans la barre latérale.</td>
   </tr>
 </table>
 
@@ -328,7 +328,7 @@
 
 - La version officielle diffuse en direct les tours lancés par Codex (depuis la 0.51.0, comme les suites de `/goal`), Kimi Code (depuis la 0.52.0) et Grok, mais un tour que Claude Code reprend seul après une commande en arrière-plan (`run_in_background`), un Monitor ou un sous-agent d’arrière-plan laissait encore la conversation à l’état terminé (À réviser), sans bouton Arrêter ni notification.
 - Cette version traite ces tours de Claude Code comme un tour normal : la conversation passe en cours dans la barre latérale et l’onglet, le champ propose Arrêter, et à la fin le statut, la notification et la file d’attente suivent normalement.
-- Le contenu reste lu en direct depuis la transcription de Claude Code. Le bouton Arrêter de la ligne de tâche en arrière-plan agit comme celui du champ de saisie. Nécessite claude-agent-acp 0.97.0 ou plus récent (0.117.1 inclus).
+- Le contenu reste lu en direct depuis la transcription de Claude Code. Le bouton Arrêter de la ligne de tâche en arrière-plan agit comme celui du champ de saisie. Nécessite claude-agent-acp 0.97.0 ou plus récent (0.118.1 inclus).
 - Un message envoyé pendant ce tour y met d’abord fin puis est transmis à Claude Code, qui l’intègre au tour en cours pour répondre.
 - Pour les tours autonomes de Codex, Grok et Kimi Code, la version officielle ne met à jour que la connexion ; cette version fait aussi passer l’état de la conversation en cours dans la barre latérale et l’onglet.
 
@@ -361,6 +361,13 @@
     <td width="50%" valign="top">🧩 <strong>Extensions</strong><br/>Gérez les panneaux, les thèmes, les commandes et les outils pour agents dans Harness.</td>
     <td width="50%" valign="top">🤖 <strong>Assistants personnels</strong><br/>Un assistant qui dispose de ses propres réglages et de sa mémoire peut répartir le travail, suivre les PR et résumer l’avancement.</td>
   </tr>
+  <tr>
+    <td width="50%" valign="top">📡 <strong>Accès à distance et relais</strong><br/>Paramètres → Accès à distance réunit le service web (accès direct) et les relais sur une seule page : un téléphone ou un autre ordinateur peut joindre celui-ci via le relais hébergé de SpaceRing ou le vôtre, appairé par QR code, sans IP publique.</td>
+    <td width="50%" valign="top">📱 <strong>Interface pour téléphone</strong><br/>Téléphones et tablettes ouvrent par défaut une interface dédiée <code>/mobile</code> : onglets Sessions, Assistant, Tâches et Paramètres en bas de l’écran, réglages mis en page pour un téléphone, et liste et détail côte à côte sur une tablette large.</td>
+  </tr>
+  <tr>
+    <td colspan="2" valign="top">🏝️ <strong>Disposition en îlots sur ordinateur</strong><br/>L’espace de travail de bureau se présente en îlots arrondis, avec un espacement Compact ou Aéré sous « Espacement des îlots » dans Paramètres → Apparence ; le curseur de rayon des coins s’applique désormais à tous les coins. Les conversations non lues affichent une icône bleue dans la barre latérale, la barre d’état ne garde que ses icônes quand la place manque, et la page de nouvelle conversation n’affiche plus les cartes de mode « Développement / Bureautique ».</td>
+  </tr>
 </table>
 
 <details>
@@ -384,9 +391,28 @@ Un assistant qui dispose de ses propres réglages et de sa mémoire peut répart
 </details>
 
 <details>
+<summary><strong>Accès à distance et relais</strong></summary>
+
+- Désactivé par défaut. Le relais hébergé de SpaceRing (<code>relay.codeg.app</code>) n’est utilisé qu’après connexion à un compte SpaceRing et choix d’une région dans Paramètres → Accès à distance ; vous pouvez aussi n’utiliser que votre propre relais ([guide d’hébergement](../relay-hosting.md)). Un relais ne fait que transmettre un trafic chiffré de bout en bout et ne peut pas le lire.
+- Un nouvel appareil scanne un QR code ou colle un lien d’appairage, et n’entre qu’après que vous avez comparé le code et l’avez autorisé sur cet ordinateur ; un appareil connecté via un relais ne peut pas gérer lui-même l’accès à distance. L’accès direct donne désormais à chaque navigateur son propre jeton, et vous pouvez les retirer un par un dans la liste des appareils.
+- Les optimisations de transport de cette version (trames d’événements compressées et découpées, requêtes groupées, boutons instantanés) continuent de fonctionner dans le tunnel du relais.
+- Le projet d’origine publie aussi des applications natives iOS/Android et une passerelle de notifications push. Ce dépôt ne publie pas ces applications et conserve sa propre signature et ses propres adresses de mise à jour ; leur code reste dans le dépôt avec la synchronisation et ne fait partie ni des builds de bureau ni des builds serveur.
+
+</details>
+
+<details>
+<summary><strong>Interface pour téléphone</strong></summary>
+
+- Un navigateur sur téléphone ou tablette va par défaut sur <code>/mobile</code> ; l’espace de travail de bureau propose d’y basculer via un bandeau d’une ligne. Chaque page des Paramètres s’ouvre dans l’onglet Paramètres du téléphone, y compris les pages Traduction et Génération d’images de cette version.
+- Les onglets de l’interface téléphone ne sont pas écrits dans les onglets ouverts partagés, ils ne modifient donc jamais les onglets de votre ordinateur ; « Synchroniser les onglets de conversation entre les fenêtres » ne concerne que les fenêtres de bureau.
+- Les interactions sur téléphone que cette version a ajoutées à l’interface web (appui long pour sélectionner du texte, intervenir et mettre en attente, le message suivant suggéré) continuent de fonctionner. Le message suivant suggéré se prend désormais avec Espace (ou Tab), sur ordinateur comme sur téléphone.
+
+</details>
+
+<details>
 <summary><strong>Mises à jour et correctifs des agents</strong></summary>
 
-L’adaptateur Claude Code 0.117.1 signale une sous-tâche déléguée échouée comme échouée et affiche un HTTP 403 comme une erreur de service réessayable. L’adaptateur Codex 2.15.0 utilise GPT-6.3 Astra par défaut, affiche les quotas Codex sur la page des limites d’abonnement et abaisse à nouveau le minimum Node.js à 20.3.0. Antigravity 1.5.31 fait passer Gemini Enterprise à la connexion Google, et Cursor affiche un bouton « Faire confiance au dossier » pour un espace de travail non approuvé. Pi 0.0.36 est pris en charge, ainsi que Hermes 1.0.4, CodeBuddy 2.191.1, Grok 1.0.112, Qoder 1.1.112 (nécessite Node.js 20.9.0), ZCode 0.116.5 et Command Code 1.96.2.
+L’adaptateur Claude Code passe à 0.118.1 et l’adaptateur Codex à 2.16.1 ; Antigravity 1.6.1, OpenCode 2.6.6, Cline, Hermes, CodeBuddy, Grok, Qoder, ZCode et Command Code sont aussi mis à jour, et les images des prompts sont correctement relues pour Kimi Code 2.10.1 et Cursor. Les réglages de variables d’environnement d’un agent personnalisé suivent désormais la CLI qu’il exécute réellement, et TRAE CLI gagne un interrupteur de mode Max (contexte de 1M) dans la zone de saisie. Autres correctifs : un champ de mot de passe sur macOS ne bloque plus les méthodes de saisie CJK ; le clic du milieu sous Linux colle la sélection PRIMARY ; les caractères UTF-8 coupés entre deux lectures du terminal ne sont plus corrompus ; les vérifications de plusieurs tâches déléguées sont regroupées sur une seule ligne ; et les assistants personnels ne terminent plus un tour tant qu’un travail en arrière-plan tourne, et retirent les demandes d’approbation devenues caduques.
 
 </details>
 

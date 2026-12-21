@@ -72,7 +72,7 @@
     <td colspan="2" valign="top">🔀 <strong>Fork to another agent</strong><br/>Right-click a conversation to fork its history into Claude Code, Codex, Google Antigravity, Kiro CLI, Cursor, or Grok. The new conversation opens with the previous messages in the same working directory.</td>
   </tr>
   <tr>
-    <td colspan="2" valign="top">🛠️ <strong>Maintained independently</strong><br/>Development and releases now use this repository’s <code>main</code>. Upstream changes are no longer merged on a schedule. Some changes from before the transition: The built-in Kiro CLI, the first thing this build added, has been part of the official build since 0.36.0. Claude Code thinking summaries use the official build's switch from 0.41.3-1 on: “Show Claude's thinking summaries” in Settings → Agents → Claude Code, off by default. From 0.46.0-1 the suggested next message is filled in the official way: Tab on a computer, the lightbulb button beside Send on a phone. From 0.49.0 on, creating and editing assistants uses the official build's Personal Assistants (built-in natural-language creation and updates with confirmation cards and undo). The mobile open-tabs switcher and automatic mobile tab pinning have been part of the official build since 0.50.2 (the title bar's count button switches open conversations and files). Live streaming for Codex self-started turns joined the official build in 0.51.0; this build keeps Claude Code self-started turns and sidebar In Progress syncing.</td>
+    <td colspan="2" valign="top">🛠️ <strong>Maintained independently</strong><br/>Development and releases now use this repository’s <code>main</code>. Upstream changes are no longer merged on a schedule. Some changes from before the transition: The built-in Kiro CLI, the first thing this build added, has been part of the official build since 0.36.0. Claude Code thinking summaries use the official build's switch from 0.41.3-1 on: “Show Claude's thinking summaries” in Settings → Agents → Claude Code, off by default. From 0.46.0-1 the suggested next message is filled in the official way, now with Space or Tab. From 0.49.0 on, creating and editing assistants uses the official build's Personal Assistants (built-in natural-language creation and updates with confirmation cards and undo). The mobile open-tabs switcher and automatic mobile tab pinning have been part of the official build since 0.50.2 (the title bar's count button switches open conversations and files). Live streaming for Codex self-started turns joined the official build in 0.51.0; this build keeps Claude Code self-started turns and sidebar In Progress syncing.</td>
   </tr>
 </table>
 
@@ -328,7 +328,7 @@
 
 - The official build streams self-started turns from Codex (since 0.51.0, such as `/goal` continuations), Kimi Code (since 0.52.0) and Grok, but a turn Claude Code starts itself after a background command (`run_in_background`), a Monitor or a background sub-agent finishes still leaves the conversation looking finished (Review): the composer shows Send, nothing stops the turn, and no notification comes when it ends.
 - This build runs Claude Code's self-started turn like any other: the conversation turns In Progress, its tab and sidebar entry show it running, and the composer offers Stop; when it ends it is marked Review and notified like any turn, and queued messages go out.
-- The turn's content is still read from Claude Code's transcript and shown live, as before. The Stop on the “Claude Code is working” row in the background task list does the same as the composer's Stop. Needs claude-agent-acp 0.97.0 or later (this build ships 0.117.1).
+- The turn's content is still read from Claude Code's transcript and shown live, as before. The Stop on the “Claude Code is working” row in the background task list does the same as the composer's Stop. Needs claude-agent-acp 0.97.0 or later (this build ships 0.118.1).
 - A message you send while such a turn runs ends that turn first, then goes to Claude Code (which folds it into the running turn and answers it there).
 - For self-started turns from Codex, Grok and Kimi Code, the official build switches the connection to running without updating the conversation row; this build also moves the row to In Progress so the sidebar and tab strip reflect it.
 
@@ -361,6 +361,13 @@
     <td width="50%" valign="top">🧩 <strong>Extensions</strong><br/>Manage add-on panels, themes, commands, and agent tools in Harness.</td>
     <td width="50%" valign="top">🤖 <strong>Personal assistants</strong><br/>Give an assistant its own settings and memory so it can delegate work, follow pull requests, and summarize progress.</td>
   </tr>
+  <tr>
+    <td width="50%" valign="top">📡 <strong>Remote access and relays</strong><br/>Settings → Remote access puts the web service (direct access) and relays on one page: a phone or another computer can reach this one through SpaceRing's hosted relay or your own, paired by QR code, without a public IP.</td>
+    <td width="50%" valign="top">📱 <strong>Phone UI</strong><br/>Phones and tablets open a dedicated <code>/mobile</code> UI by default: Sessions, Assistant, Tasks and Settings tabs along the bottom, settings laid out for a phone, and list and detail side by side on a wide tablet.</td>
+  </tr>
+  <tr>
+    <td colspan="2" valign="top">🏝️ <strong>Island layout on the desktop</strong><br/>The desktop workspace is drawn as rounded islands, with a compact or roomy gap under Settings → Appearance; the corner radius slider now reaches every corner. Unread conversations show a blue icon in the sidebar, the status bar drops its labels when space runs out, and the new conversation page no longer shows the Code / Office mode cards.</td>
+  </tr>
 </table>
 
 <details>
@@ -384,9 +391,28 @@ Give an assistant its own settings and memory so it can delegate work, follow pu
 </details>
 
 <details>
+<summary><strong>Remote access and relays</strong></summary>
+
+- Off by default. SpaceRing's hosted relay (<code>relay.codeg.app</code>) is used only after you sign in to a SpaceRing account and pick a region under Settings → Remote access; you can also use only your own relay ([hosting guide](../relay-hosting.md)). A relay only forwards end-to-end encrypted traffic and cannot read it.
+- A new device scans a QR code or pastes a pairing link, and gets in only after you compare the code and allow it on this computer; a device that came in through a relay cannot manage remote access itself. Direct access now gives each browser its own token, and you can remove them one by one from the device list.
+- This build's transport work (compressed, split event frames, batched requests, instant buttons) keeps working through the relay tunnel.
+- Upstream also ships native iOS/Android apps and a push gateway. This repository does not publish those apps and keeps its own signing and update URLs; their code stays in the repository with the sync and is not part of the desktop or server builds.
+
+</details>
+
+<details>
+<summary><strong>Phone UI</strong></summary>
+
+- A browser on a phone or tablet goes to <code>/mobile</code> by default; the desktop workspace offers a switch with a one-line banner. Every Settings page opens inside the phone's Settings tab, including this build's Translation and Image generation pages.
+- The phone UI's tabs are not written to the shared open tabs, so it never changes the tabs on your computer; "Sync open conversation tabs across windows" only concerns desktop windows.
+- The phone interactions this build added to the web UI (long-press text selection, steering and queueing, the suggested next message) keep working there. The suggested next message is now taken with Space (or Tab) on both computers and phones.
+
+</details>
+
+<details>
 <summary><strong>Agent updates and fixes</strong></summary>
 
-The Claude Code 0.117.1 adapter reports a failed delegated subtask as failed and shows an HTTP 403 as a retryable service error. The Codex 2.15.0 adapter defaults to GPT-6.3 Astra, shows Codex quotas on the subscription limits page, and lowers the Node.js floor back to 20.3.0. Antigravity 1.5.31 moves Gemini Enterprise to Google sign-in, and Cursor shows a Trust folder button for an untrusted workspace. Pi 0.0.36 is supported, along with Hermes 1.0.4, CodeBuddy 2.191.1, Grok 1.0.112, Qoder 1.1.112 (requires Node.js 20.9.0), ZCode 0.116.5 and Command Code 1.96.2.
+The Claude Code adapter moves to 0.118.1 and the Codex adapter to 2.16.1; Antigravity 1.6.1, OpenCode 2.6.6, Cline, Hermes, CodeBuddy, Grok, Qoder, ZCode and Command Code are updated too, and prompt images read back correctly for Kimi Code 2.10.1 and Cursor. A custom agent's environment knobs now follow the CLI it actually runs, and TRAE CLI gets a Max Mode (1M context) switch in the composer. Other fixes: a password field on macOS no longer locks out CJK input methods; middle-click on Linux pastes the PRIMARY selection; UTF-8 characters split across terminal reads no longer garble; checks on several delegated tasks are grouped into one row; and personal assistants no longer end a round while background work runs, and withdraw approval requests that no longer apply.
 
 </details>
 

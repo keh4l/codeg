@@ -6,6 +6,7 @@ import {
   useCallback,
   useContext,
   useState,
+  type CSSProperties,
   type ReactNode,
 } from "react"
 import { CornerUpLeft, Quote, X } from "lucide-react"
@@ -113,10 +114,13 @@ export const ComposerCitationChips = memo(function ComposerCitationChips({
   citations,
   onRemove,
   className,
+  style,
 }: {
   citations: readonly CitationItem[]
   onRemove: (id: string) => void
   className?: string
+  /** The composer frame's grid area. */
+  style?: CSSProperties
 }) {
   const t = useTranslations("CompactView")
   const [expandedId, setExpandedId] = useState<string | null>(null)
@@ -127,6 +131,7 @@ export const ComposerCitationChips = memo(function ComposerCitationChips({
     <div
       data-compact-composer-cites=""
       className={cn("flex flex-col gap-1.5 px-3 pt-2.5", className)}
+      style={style}
     >
       {citations.map((item) => {
         const expanded = expandedId === item.id

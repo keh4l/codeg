@@ -72,7 +72,7 @@
     <td colspan="2" valign="top">🔀 <strong>Ramificar para outro agente</strong><br/>Clique com o botão direito para ramificar uma conversa para Claude Code, Codex, Google Antigravity, Kiro CLI, Cursor ou Grok. A nova conversa abre no mesmo diretório de trabalho com as mensagens anteriores.</td>
   </tr>
   <tr>
-    <td colspan="2" valign="top">🛠️ <strong>Manutenção independente</strong><br/>O desenvolvimento e os lançamentos são feitos de forma independente na branch <code>main</code>. As mudanças do projeto original não são mais incorporadas regularmente. Algumas mudanças anteriores: O Kiro CLI integrado, a primeira coisa que esta versão adicionou, faz parte da versão oficial desde a 0.36.0. Os resumos do raciocínio do Claude Code usam, desde a 0.41.3-1, o interruptor da versão oficial: “Mostrar resumos do raciocínio do Claude” em Configurações → Agentes → Claude Code, desativado por padrão. A partir da 0.46.0-1, a próxima mensagem sugerida é preenchida como na versão oficial: Tab no computador e o botão de lâmpada ao lado de Enviar no celular. A partir da 0.49.0, criar e editar assistentes usa os assistentes pessoais da versão oficial (em linguagem natural, com cartão de confirmação e desfazer). O alternador de abas abertas no celular e a fixação automática de abas no modo móvel entraram na versão oficial na 0.50.2 (o botão com contador na barra de título alterna conversas e arquivos). Os turnos autônomos do Codex ao vivo entraram na versão oficial na 0.51.0; esta versão mantém os turnos autônomos do Claude Code e a sincronização do status Em andamento na barra lateral.</td>
+    <td colspan="2" valign="top">🛠️ <strong>Manutenção independente</strong><br/>O desenvolvimento e os lançamentos são feitos de forma independente na branch <code>main</code>. As mudanças do projeto original não são mais incorporadas regularmente. Algumas mudanças anteriores: O Kiro CLI integrado, a primeira coisa que esta versão adicionou, faz parte da versão oficial desde a 0.36.0. Os resumos do raciocínio do Claude Code usam, desde a 0.41.3-1, o interruptor da versão oficial: “Mostrar resumos do raciocínio do Claude” em Configurações → Agentes → Claude Code, desativado por padrão. A partir da 0.46.0-1, a próxima mensagem sugerida é preenchida como na versão oficial, agora com Espaço ou Tab. A partir da 0.49.0, criar e editar assistentes usa os assistentes pessoais da versão oficial (em linguagem natural, com cartão de confirmação e desfazer). O alternador de abas abertas no celular e a fixação automática de abas no modo móvel entraram na versão oficial na 0.50.2 (o botão com contador na barra de título alterna conversas e arquivos). Os turnos autônomos do Codex ao vivo entraram na versão oficial na 0.51.0; esta versão mantém os turnos autônomos do Claude Code e a sincronização do status Em andamento na barra lateral.</td>
   </tr>
 </table>
 
@@ -328,7 +328,7 @@
 
 - A versão oficial transmite ao vivo os turnos iniciados pelo Codex (desde a 0.51.0, como continuações de `/goal`), Kimi Code (desde a 0.52.0) e Grok, mas um turno que o Claude Code retoma sozinho após um comando em segundo plano (`run_in_background`), um Monitor ou um subagente em segundo plano ainda deixava a conversa como encerrada (Revisão), sem botão de parar nem notificação.
 - Esta versão trata esse turno do Claude Code como qualquer outro: a conversa vai para Em andamento, a aba e a barra lateral mostram que está rodando e o campo oferece Parar; ao terminar marca para revisão, notifica e envia a fila.
-- O conteúdo continua sendo lido ao vivo da transcrição do Claude Code. O botão Parar na linha da tarefa em segundo plano faz o mesmo que o do campo de mensagem. Requer claude-agent-acp 0.97.0 ou mais recente (inclui 0.117.1).
+- O conteúdo continua sendo lido ao vivo da transcrição do Claude Code. O botão Parar na linha da tarefa em segundo plano faz o mesmo que o do campo de mensagem. Requer claude-agent-acp 0.97.0 ou mais recente (inclui 0.118.1).
 - Uma mensagem enviada durante esse turno encerra o turno primeiro e segue para o Claude Code, que a incorpora ao turno em execução para responder.
 - Nos turnos autônomos do Codex, Grok e Kimi Code, a versão oficial muda apenas a conexão para ativa; esta versão também muda o status da conversa para Em andamento na barra lateral e na aba.
 
@@ -361,6 +361,13 @@
     <td width="50%" valign="top">🧩 <strong>Extensões</strong><br/>Gerencie painéis, temas, comandos e ferramentas de agentes pelo Harness.</td>
     <td width="50%" valign="top">🤖 <strong>Assistentes pessoais</strong><br/>Um assistente com configuração e memória próprias pode delegar tarefas, acompanhar PRs e resumir o progresso.</td>
   </tr>
+  <tr>
+    <td width="50%" valign="top">📡 <strong>Acesso remoto e relays</strong><br/>Configurações → Acesso remoto reúne o serviço web (acesso direto) e os relays numa só página: um celular ou outro computador chega a este pelo relay hospedado do SpaceRing ou por um próprio, pareado por QR code, sem IP público.</td>
+    <td width="50%" valign="top">📱 <strong>Interface para celular</strong><br/>Celulares e tablets abrem por padrão uma interface dedicada em <code>/mobile</code>: abas Sessões, Assistente, Tarefas e Configurações na parte de baixo, configurações organizadas para o celular e lista e detalhe lado a lado num tablet largo.</td>
+  </tr>
+  <tr>
+    <td colspan="2" valign="top">🏝️ <strong>Layout em ilhas no desktop</strong><br/>O espaço de trabalho no desktop é desenhado como ilhas arredondadas, com espaçamento Compacto ou Amplo em “Espaçamento entre ilhas”, em Configurações → Aparência; o controle de raio dos cantos agora vale para todos os cantos. Conversas não lidas mostram um ícone azul na barra lateral, a barra de status fica só com os ícones quando falta espaço, e a página de nova conversa não mostra mais os cartões de modo “Desenvolvimento / Escritório”.</td>
+  </tr>
 </table>
 
 <details>
@@ -384,9 +391,28 @@ Um assistente com configuração e memória próprias pode delegar tarefas, acom
 </details>
 
 <details>
+<summary><strong>Acesso remoto e relays</strong></summary>
+
+- Desativado por padrão. O relay hospedado do SpaceRing (<code>relay.codeg.app</code>) só é usado depois que você entra numa conta SpaceRing e escolhe uma região em Configurações → Acesso remoto; também dá para usar só o seu próprio relay ([guia de hospedagem](../relay-hosting.md)). Um relay apenas repassa tráfego criptografado de ponta a ponta e não consegue lê-lo.
+- Um dispositivo novo escaneia um QR code ou cola um link de pareamento, e só entra depois que você confere o código e o autoriza neste computador; um dispositivo que entrou por um relay não pode gerenciar o próprio acesso remoto. O acesso direto agora dá a cada navegador seu próprio token, e você pode removê-los um a um na lista de dispositivos.
+- As melhorias de transporte desta versão (frames de eventos comprimidos e divididos, requisições em lote, botões instantâneos) continuam funcionando pelo túnel do relay.
+- O projeto original também publica apps nativos para iOS/Android e um gateway de notificações push. Este repositório não publica esses apps e mantém a própria assinatura e os próprios endereços de atualização; o código deles fica no repositório com a sincronização e não entra nos builds de desktop nem de servidor.
+
+</details>
+
+<details>
+<summary><strong>Interface para celular</strong></summary>
+
+- Um navegador no celular ou tablet vai para <code>/mobile</code> por padrão; o espaço de trabalho no desktop oferece a troca com um aviso de uma linha. Todas as páginas de Configurações abrem dentro da aba Configurações do celular, incluindo as páginas Tradução e Geração de imagens desta versão.
+- As abas da interface do celular não são gravadas nas abas abertas compartilhadas, então nunca mudam as abas do seu computador; “Sincronizar abas de conversa entre janelas” só vale para as janelas do desktop.
+- As interações de celular que esta versão adicionou à interface web (toque longo para selecionar texto, intervir e pôr na fila, a próxima mensagem sugerida) continuam funcionando ali. A próxima mensagem sugerida agora é aceita com Espaço (ou Tab) tanto no computador quanto no celular.
+
+</details>
+
+<details>
 <summary><strong>Atualizações e correções de agentes</strong></summary>
 
-O adaptador do Claude Code 0.117.1 mostra uma subtarefa delegada com falha como falha e exibe um HTTP 403 como erro de serviço repetível. O adaptador do Codex 2.15.0 usa o GPT-6.3 Astra por padrão, mostra as cotas do Codex na página de limites de assinatura e reduz novamente o requisito mínimo de Node.js para 20.3.0. O Antigravity 1.5.31 passa o Gemini Enterprise para o login do Google, e o Cursor mostra um botão «Confiar na pasta» para um espaço de trabalho não confiável. O Pi 0.0.36 é suportado, assim como Hermes 1.0.4, CodeBuddy 2.191.1, Grok 1.0.112, Qoder 1.1.112 (requer Node.js 20.9.0), ZCode 0.116.5 e Command Code 1.96.2.
+O adaptador do Claude Code passa para 0.118.1 e o do Codex para 2.16.1; Antigravity 1.6.1, OpenCode 2.6.6, Cline, Hermes, CodeBuddy, Grok, Qoder, ZCode e Command Code também foram atualizados, e as imagens dos prompts voltam a ser lidas corretamente no Kimi Code 2.10.1 e no Cursor. As opções de variáveis de ambiente de um agente personalizado agora seguem a CLI que ele realmente executa, e o TRAE CLI ganha uma chave de modo Max (contexto de 1M) no campo de mensagem. Outras correções: um campo de senha no macOS não bloqueia mais os métodos de entrada CJK; o clique do meio no Linux cola a seleção PRIMARY; caracteres UTF-8 divididos entre leituras do terminal não saem mais corrompidos; consultas a várias tarefas delegadas são agrupadas numa só linha; e os assistentes pessoais não encerram mais uma rodada enquanto há trabalho em segundo plano, e retiram pedidos de aprovação que deixaram de valer.
 
 </details>
 

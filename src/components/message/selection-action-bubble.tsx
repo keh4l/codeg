@@ -722,7 +722,7 @@ export function SelectionActionBubble({
   if (state.kind !== "visible" && state.kind !== "docked") return null
   const docked = state.kind === "docked"
   const buttonVariant = docked ? "outline" : "ghost"
-  const buttonClass = docked ? "shrink-0 rounded-full" : undefined
+  const buttonClass = docked ? "shrink-0 rounded-4xl" : undefined
 
   const toolbar = (
     <div
@@ -742,7 +742,7 @@ export function SelectionActionBubble({
                     // panel's overflow-hidden shearing it off; the button row is left
                     // to size itself, where a cap would squeeze labels.
                     "max-w-[calc(100%-1rem)] rounded-2xl p-1.5"
-                  : "flex items-center gap-0.5 rounded-full p-0.5 select-none"
+                  : "flex items-center gap-0.5 rounded-4xl p-0.5 select-none"
               )
       )}
       style={

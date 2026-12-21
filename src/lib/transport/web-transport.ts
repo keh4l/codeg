@@ -1,11 +1,13 @@
 import { WS_READY_CHANNEL } from "./constants"
 import type { AttachTransportHost } from "./web-event-stream"
 import { WebEventStream } from "./web-event-stream"
-import type {
-  CallOptions,
-  EventStream,
-  Transport,
-  UnsubscribeFn,
+import type { AppCommandError } from "../types"
+import {
+  AUTH_TOKEN_REJECTED_DETAIL,
+  type CallOptions,
+  type EventStream,
+  type Transport,
+  type UnsubscribeFn,
 } from "./types"
 import { buildCodegWebSocketProtocols, CODEG_WS_PROTOCOL_V2 } from "./ws-auth"
 import { supportsCompressedFrames, WsFrameDecoder } from "./ws-frame-decoder"
@@ -16,10 +18,16 @@ import {
   primedValue,
   takePrimedCall,
 } from "../boot/boot-prefetch"
+import { connectRelayShell, isRelayEmbedded } from "../relay/embedded"
+import { subscribeNativeEvents } from "../native-shell"
+import { isNativeShell } from "./detect"
+import { shellHttp, shellHttpLink, wantsShellHttp } from "../relay/shell-http"
+import { ShellWebSocket } from "../relay/shell-websocket"
 import {
   codegAuthHeaders,
   getCodegToken,
   hasCodegCredentials,
+  pendingDeviceTokenExchange,
   probeProxyAuthentication,
   unauthorizedSource,
   type UnauthorizedSource,
@@ -32,6 +40,12 @@ import {
 // least that high — otherwise the UI aborts with "Request timed out"
 // while the backend is still holding a live probe process.
 const WEB_CALL_TIMEOUT_MS = 60_000
+// Every call says how long it is allowed. The relay Shell's service worker
+// waits that long (plus a margin) for the Host's answer instead of its own
+// 60 s default, so a long call is ended by this transport's timeout and not
+// cut off underneath it. Other servers ignore the header; the Host's relay
+// bridge passes `x-codeg-*` headers through.
+export const CALL_TIMEOUT_HEADER = "x-codeg-timeout-ms"
 // Upper bound on how long `subscribe()` will wait for the server `__ready__`
 // frame. Generous enough to cover slow local servers and remote round-trips
 // (typical: <100ms local, <1s WAN), but bounded so an older server (no
@@ -85,6 +99,39 @@ const WS_OPEN_TIMEOUT_MS = 10_000
 const WAKE_PONG_WAIT_MS = 500
 const WAKE_HEALTH_TIMEOUT_MS = 3_000
 const WAKE_SILENCE_MS = 3_000
+// `WebSocket.OPEN`, without reaching for the global: the socket may be one the
+// relay Shell carries, and the value is fixed by the standard.
+const WS_OPEN = 1
+
+/**
+ * The part of a WebSocket this transport uses. A browser `WebSocket` is one;
+ * so is the relay Shell's `ShellWebSocket`, which stands in for it when the
+ * app runs inside the Shell.
+ */
+export interface TransportWebSocket {
+  readonly readyState: number
+  /** The subprotocol the server selected (fork: `codeg-events.v2`). */
+  readonly protocol: string
+  /** Fork: v2 frames arrive as binary, read as ArrayBuffers. */
+  binaryType: BinaryType
+  onopen: ((event: Event) => void) | null
+  onmessage: ((event: MessageEvent) => void) | null
+  onclose: ((event: CloseEvent) => void) | null
+  onerror: ((event: Event) => void) | null
+  send(data: string | ArrayBuffer): void
+  close(code?: number, reason?: string): void
+}
+
+export type WebSocketFactory = (
+  url: string,
+  protocols: string[]
+) => TransportWebSocket
+
+/** A browser WebSocket, or the Shell's inside a relay Shell. */
+export const defaultWebSocketFactory: WebSocketFactory = (url, protocols) =>
+  isRelayEmbedded()
+    ? new ShellWebSocket(url, protocols)
+    : new WebSocket(url, protocols)
 
 // Connection health of the web transport, surfaced to React via
 // `subscribeConnection`/`getConnectionSnapshot` so a single global dialog can
@@ -128,7 +175,8 @@ function isRetryableFailure(err: unknown): boolean {
 const getToken = getCodegToken
 
 export class WebTransport implements Transport {
-  private ws: WebSocket | null = null
+  private ws: TransportWebSocket | null = null
+  private readonly createWebSocket: WebSocketFactory
   private handlers = new Map<string, Set<(payload: unknown) => void>>()
   private baseUrl: string
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null
@@ -206,9 +254,20 @@ export class WebTransport implements Transport {
     isHidden: () =>
       typeof document !== "undefined" && document.visibilityState === "hidden",
   })
+  // Inside the relay Shell: whether this transport listens for the Shell's
+  // "tunnel ready" (asked once, again after a failed handshake), and how to
+  // stop listening.
+  private shellTunnelListening = false
+  private shellTunnelOff: (() => void) | null = null
+  // Inside the Codeg mobile app: how to stop listening to its events.
+  private nativeEventsOff: (() => void) | null = null
 
-  constructor(baseUrl: string) {
+  constructor(
+    baseUrl: string,
+    createWebSocket: WebSocketFactory = defaultWebSocketFactory
+  ) {
     this.baseUrl = baseUrl
+    this.createWebSocket = createWebSocket
     this.resetReady()
   }
 
@@ -229,6 +288,11 @@ export class WebTransport implements Transport {
   // reconnect would still race the broadcaster's `receiver_count == 0`
   // guard. Awaiting this directly before such HTTP calls closes that gap.
   async waitForReady(): Promise<void> {
+    // The socket opens only once a device token exchange settles
+    // (`connectWs`), which can take longer than the bound itself: the clock
+    // starts after it.
+    const exchange = pendingDeviceTokenExchange()
+    if (exchange) await exchange
     let timeoutId: ReturnType<typeof setTimeout> | undefined
     const timeoutPromise = new Promise<"timeout">((resolve) => {
       timeoutId = setTimeout(() => resolve("timeout"), READY_TIMEOUT_MS)
@@ -333,7 +397,9 @@ export class WebTransport implements Transport {
     if (cancel?.aborted) {
       throw cancel.reason ?? new DOMException("Aborted", "AbortError")
     }
-    const token = getToken()
+    // A token typed to confirm this one call, else the browser's own.
+    const override = options?.authToken
+    const token = override ?? getToken()
     const controller = new AbortController()
     // Per-call override beats the transport-wide default. Used for
     // commands whose backend handler has its own long deadline that
@@ -348,20 +414,37 @@ export class WebTransport implements Transport {
     // The caller's cancel aborts the same request.
     const onCancel = () => controller.abort()
     cancel?.addEventListener("abort", onCancel, { once: true })
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      ...codegAuthHeaders(token),
+      [CALL_TIMEOUT_HEADER]: String(effectiveTimeoutMs),
+      ...(options?.idempotencyKey
+        ? { [IDEMPOTENCY_KEY_HEADER]: options.idempotencyKey }
+        : {}),
+    }
+    const body = JSON.stringify(args ?? {})
     let res: Response
     try {
-      res = await fetch(`${this.baseUrl}/api/${command}`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...codegAuthHeaders(token),
-          ...(options?.idempotencyKey
-            ? { [IDEMPOTENCY_KEY_HEADER]: options.idempotencyKey }
-            : {}),
-        },
-        body: JSON.stringify(args ?? {}),
-        signal: controller.signal,
-      })
+      // Inside the relay Shell a call that may outlast what a browser lets
+      // its service worker hold goes over the Shell's port, if the Shell
+      // can carry it (`shell-http.ts`).
+      const shell = wantsShellHttp(effectiveTimeoutMs)
+        ? await shellHttpLink()
+        : null
+      res = shell
+        ? await shellHttp(shell, {
+            method: "POST",
+            path: `/api/${command}`,
+            headers: Object.entries(headers),
+            body,
+            signal: controller.signal,
+          })
+        : await fetch(`${this.baseUrl}/api/${command}`, {
+            method: "POST",
+            headers,
+            body,
+            signal: controller.signal,
+          })
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") {
         if (cancel?.aborted) {
@@ -373,6 +456,16 @@ export class WebTransport implements Transport {
     } finally {
       window.clearTimeout(timeout)
       cancel?.removeEventListener("abort", onCancel)
+    }
+    if (res.status === 401 && override !== undefined) {
+      // The typed token was refused, not this browser's sign-in: say so to
+      // the caller and leave the session alone.
+      const error: AppCommandError = {
+        code: "authentication_failed",
+        message: "The access token was not accepted",
+        detail: AUTH_TOKEN_REJECTED_DETAIL,
+      }
+      throw error
     }
     if (res.status === 401) {
       // Definitive auth failure. Surface the unified unauthorized dialog
@@ -398,8 +491,8 @@ export class WebTransport implements Transport {
     // JSON at position 80865` — that names neither the endpoint nor anything
     // else a user could report. Exactly that error was reported against the
     // Agents settings page (#736) and could not be traced to a source.
-    const body = await res.text()
-    return parseJsonOrThrow<T>(body, `API ${command}`)
+    const text = await res.text()
+    return parseJsonOrThrow<T>(text, `API ${command}`)
   }
 
   async subscribe<T>(
@@ -514,7 +607,7 @@ export class WebTransport implements Transport {
       this.reconnectNow()
       return
     }
-    if (this.wsOpen && this.ws?.readyState === WebSocket.OPEN) {
+    if (this.wsOpen && this.ws?.readyState === WS_OPEN) {
       const askedAt = Date.now()
       this.sendPing()
       if (this.wakeTimer !== null) clearTimeout(this.wakeTimer)
@@ -703,7 +796,7 @@ export class WebTransport implements Transport {
   }
 
   private sendWsFrame(frame: object): boolean {
-    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return false
+    if (!this.ws || this.ws.readyState !== WS_OPEN) return false
     try {
       this.ws.send(JSON.stringify(frame))
       return true
@@ -713,11 +806,69 @@ export class WebTransport implements Transport {
     }
   }
 
+  // Inside the relay Shell, the Shell says when its tunnel is back. The socket
+  // it carried was closed when the tunnel dropped and is waiting out its
+  // backoff (up to WS_BACKOFF_MAX_MS); there is no reason to wait any more.
+  private listenForShellTunnel(): void {
+    if (this.shellTunnelListening || this.destroyed || !isRelayEmbedded()) {
+      return
+    }
+    this.shellTunnelListening = true
+    connectRelayShell().then(
+      (link) => {
+        if (this.destroyed) return
+        this.shellTunnelOff = link.onTunnelReady(() =>
+          this.onShellTunnelReady()
+        )
+      },
+      () => {
+        // Asked again on the next connect.
+        this.shellTunnelListening = false
+      }
+    )
+  }
+
+  private onShellTunnelReady(): void {
+    // Only a link that is down and between attempts: an open or opening
+    // socket needs nothing, and a session-expired dialog stays.
+    if (this.destroyed || this.ws || this.connState !== "reconnecting") return
+    this.reconnectNow()
+  }
+
+  // Inside the Codeg mobile app, the app says when it is back in the
+  // foreground (its sockets may have gone meanwhile) and when its relay
+  // tunnel is back. A socket that is not open then — dropped and waiting out
+  // its backoff, or an attempt from before the app was put away — reconnects
+  // now; the reconnect's `__ready__` refetches what was missed
+  // (`onReconnect`). An open socket and a session-expired dialog stay.
+  private listenForNativeShell(): void {
+    if (this.nativeEventsOff || this.destroyed || !isNativeShell()) return
+    this.nativeEventsOff = subscribeNativeEvents(() => this.onNativeEvent())
+  }
+
+  private onNativeEvent(): void {
+    if (this.destroyed) return
+    if (this.connState === "unauthorized") return
+    if (this.connState === "proxyUnauthorized") return
+    if (this.ws && this.ws.readyState === WS_OPEN) return
+    this.reconnectNow()
+  }
+
   // Returns false when there are no credentials to connect with (caller decides how to
   // surface that — probeHealth treats it as unauthorized rather than a silent
   // dead-end). Returns true once a socket has been created.
   private connectWs(): boolean {
     if (!hasCodegCredentials()) return false
+    // A browser still holding the shared access token exchanges it for its own
+    // device token first (`web-auth.ts`): the server ties each socket to the
+    // device that opened it.
+    const exchange = pendingDeviceTokenExchange()
+    if (exchange) {
+      void exchange.then(() => {
+        if (!this.destroyed && !this.ws) this.connectWs()
+      })
+      return true
+    }
     // Empty when a proxy signed this browser in: the socket then carries only
     // the event protocol, and the proxy's assertion rides on the upgrade.
     const token = getToken()
@@ -726,9 +877,13 @@ export class WebTransport implements Transport {
     // handlers first, so the old socket's async onclose can't fire after we've
     // moved on and corrupt the state machine / schedule a duplicate backoff.
     this.teardownWs()
+    this.listenForShellTunnel()
+    this.listenForNativeShell()
 
+    // Inside the relay Shell only the path and query reach the Host; the
+    // origin is the relay's.
     const wsUrl = this.baseUrl.replace(/^http/, "ws") + "/ws/events"
-    this.ws = new WebSocket(
+    this.ws = this.createWebSocket(
       wsUrl,
       buildCodegWebSocketProtocols(token, { v2: supportsCompressedFrames() })
     )
@@ -1019,7 +1174,7 @@ export class WebTransport implements Transport {
       this.destroyed ||
       !this.wsOpen ||
       !this.ws ||
-      this.ws.readyState !== WebSocket.OPEN
+      this.ws.readyState !== WS_OPEN
     ) {
       return
     }
@@ -1088,6 +1243,10 @@ export class WebTransport implements Transport {
     // Abort any in-flight health probe; the `destroyed` guard already blocks
     // its post-await branches, but this frees the request promptly.
     this.invalidateProbe()
+    this.shellTunnelOff?.()
+    this.shellTunnelOff = null
+    this.nativeEventsOff?.()
+    this.nativeEventsOff = null
     // Detach handlers + close via the shared teardown so the browser's async
     // onclose can't resurrect the state machine on an instance the caller
     // already discarded. The `destroyed` guard covers any handler already

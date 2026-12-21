@@ -402,15 +402,12 @@ function textBeingWritten(
 export const ActivityParts = memo(function ActivityParts({
   model,
   isStreaming,
-  pinnedOnly = false,
   foot,
   headed = false,
   revealRef,
 }: {
   model: ActivityModel
   isStreaming: boolean
-  /** Only the rows still running (see `ActivityTimeline`). */
-  pinnedOnly?: boolean
   /** The capsule the rail ends on, which folds the reply's steps away (see
    *  `ActivityTimeline`). */
   foot?: ActivityFoot
@@ -428,7 +425,6 @@ export const ActivityParts = memo(function ActivityParts({
       model={model}
       isStreaming={isStreaming}
       renderPart={render}
-      pinnedOnly={pinnedOnly}
       foot={foot}
       headed={headed}
       revealRef={revealRef}

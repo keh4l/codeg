@@ -23,6 +23,11 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible"
 import { Label } from "@/components/ui/label"
+import {
+  SETTING_CONTROL_STACK_CONTROL,
+  SETTING_CONTROL_STACK_TEXT,
+} from "@/components/shared/setting-card"
+import { useMobileUi } from "@/contexts/mobile-ui-context"
 import { cn } from "@/lib/utils"
 
 interface SettingsSectionProps {
@@ -91,6 +96,9 @@ export function SettingsSection({
   className,
 }: SettingsSectionProps) {
   const surface = useSettingsSurface()
+  // The phone UI puts a wide control under the heading instead of beside it
+  // — the same rule as `SettingRow`'s, see `SETTING_CONTROL_STACK_CONTROL`.
+  const phone = useMobileUi()
   const heading = (
     <>
       {Icon ? (
@@ -133,7 +141,12 @@ export function SettingsSection({
               expanded && "border-border"
             )}
           >
-            <div className="min-w-0 flex-1 basis-64 space-y-1">
+            <div
+              className={cn(
+                "min-w-0 space-y-1",
+                phone ? SETTING_CONTROL_STACK_TEXT : "flex-1 basis-64"
+              )}
+            >
               {/* The button goes inside the h2, not the other way round:
                   role=button flattens its descendants' semantics, which would
                   drop the section out of the page's heading list — so the
@@ -170,7 +183,14 @@ export function SettingsSection({
             {/* Positioned, so it paints above the trigger's overlay — without
                 this the overlay would swallow every click on the switch. */}
             {control ? (
-              <div className="relative shrink-0">{control}</div>
+              <div
+                className={cn(
+                  "relative shrink-0",
+                  phone && SETTING_CONTROL_STACK_CONTROL
+                )}
+              >
+                {control}
+              </div>
             ) : null}
           </div>
           <CollapsibleContent className="space-y-3 p-4">
@@ -195,7 +215,12 @@ export function SettingsSection({
           description ? "items-start" : "items-center"
         )}
       >
-        <div className="min-w-0 flex-1 basis-64 space-y-1">
+        <div
+          className={cn(
+            "min-w-0 space-y-1",
+            phone ? SETTING_CONTROL_STACK_TEXT : "flex-1 basis-64"
+          )}
+        >
           <h2 className="text-sm font-semibold">
             {htmlFor ? (
               // A `<label>` inside the heading, so clicking the title works the
@@ -212,7 +237,13 @@ export function SettingsSection({
           </h2>
           {descriptionNode}
         </div>
-        {control ? <div className="shrink-0">{control}</div> : null}
+        {control ? (
+          <div
+            className={cn("shrink-0", phone && SETTING_CONTROL_STACK_CONTROL)}
+          >
+            {control}
+          </div>
+        ) : null}
       </div>
       {children}
     </section>

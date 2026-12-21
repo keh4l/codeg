@@ -190,9 +190,12 @@ pub(super) fn write_trajectory(
                 media: message
                     .images()
                     .filter_map(|(mime, data)| {
+                        // Inline, as agy before 1.5.32 wrote them; with no
+                        // saved file to name, `uri` stays empty.
                         Some(UserMedia {
                             mime_type: mime.to_owned(),
                             data: STANDARD.decode(data).ok()?,
+                            uri: String::new(),
                         })
                     })
                     .collect(),

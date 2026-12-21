@@ -8,6 +8,7 @@ pub mod conversation;
 pub use codeg_history::models::delegation_results;
 pub mod folder;
 pub use codeg_history::models::message;
+pub mod inbox;
 pub mod model_provider;
 pub mod personal_agent;
 pub mod personal_agent_bots;

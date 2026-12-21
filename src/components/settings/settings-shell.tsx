@@ -1,149 +1,24 @@
 "use client"
 
-import {
-  useCallback,
-  useEffect,
-  useState,
-  type ComponentType,
-  type ReactNode,
-} from "react"
-import {
-  Bot,
-  Bubbles,
-  Compass,
-  FileSpreadsheet,
-  GitBranch,
-  Globe,
-  ImagePlus,
-  Keyboard,
-  Languages,
-  Menu,
-  MessageSquareText,
-  MonitorCog,
-  SendHorizontal,
-  Palette,
-  Server,
-  Settings,
-  SlidersHorizontal,
-} from "lucide-react"
+import { useCallback, useEffect, useState, type ReactNode } from "react"
+import { Menu } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { usePathname } from "next/navigation"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { AppToaster } from "@/components/ui/app-toaster"
-import {
-  detectEnvironment,
-  type TransportEnvironment,
-} from "@/lib/transport/detect"
 import { AppTitleBar } from "@/components/layout/app-title-bar"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer"
+import {
+  desktopSettingsNav,
+  showsRemoteAccessNav,
+  type SettingsCatalogEntry,
+  type SettingsNavLabelKey,
+} from "./settings-catalog"
 
-interface SettingsNavItem {
-  href: string
-  labelKey:
-    | "general"
-    | "appearance"
-    | "agents"
-    | "model_providers"
-    | "translation"
-    | "image_generation"
-    | "collaboration"
-    | "browser"
-    | "computer_use"
-    | "quick_messages"
-    | "shortcuts"
-    | "version_control"
-    | "chat_channels"
-    | "system"
-    | "web_service"
-    | "logs"
-  icon: ComponentType<{ className?: string }>
-}
-
-const SETTINGS_NAV_ITEMS: SettingsNavItem[] = [
-  {
-    href: "/settings/appearance",
-    labelKey: "appearance",
-    icon: Palette,
-  },
-  {
-    href: "/settings/general",
-    labelKey: "general",
-    icon: SlidersHorizontal,
-  },
-  {
-    href: "/settings/collaboration",
-    labelKey: "collaboration",
-    icon: Bubbles,
-  },
-  {
-    href: "/settings/agents",
-    labelKey: "agents",
-    icon: Bot,
-  },
-  {
-    href: "/settings/model-providers",
-    labelKey: "model_providers",
-    icon: Server,
-  },
-  {
-    href: "/settings/translation",
-    labelKey: "translation",
-    icon: Languages,
-  },
-  {
-    href: "/settings/image-generation",
-    labelKey: "image_generation",
-    icon: ImagePlus,
-  },
-  {
-    href: "/settings/quick-messages",
-    labelKey: "quick_messages",
-    icon: MessageSquareText,
-  },
-  {
-    href: "/settings/browser",
-    labelKey: "browser",
-    icon: Compass,
-  },
-  {
-    href: "/settings/computer-use",
-    labelKey: "computer_use",
-    icon: MonitorCog,
-  },
-  {
-    href: "/settings/shortcuts",
-    labelKey: "shortcuts",
-    icon: Keyboard,
-  },
-  {
-    href: "/settings/version-control",
-    labelKey: "version_control",
-    icon: GitBranch,
-  },
-  {
-    href: "/settings/chat-channels",
-    labelKey: "chat_channels",
-    icon: SendHorizontal,
-  },
-  {
-    href: "/settings/web-service",
-    labelKey: "web_service",
-    icon: Globe,
-  },
-  {
-    href: "/settings/logs",
-    labelKey: "logs",
-    icon: FileSpreadsheet,
-  },
-  {
-    href: "/settings/system",
-    labelKey: "system",
-    icon: Settings,
-  },
-]
+export { showsRemoteAccessNav }
 
 type SettingsNavGroup = "basics" | "agents" | "content" | "control" | "upkeep"
 
@@ -151,10 +26,7 @@ type SettingsNavGroup = "basics" | "agents" | "content" | "control" | "upkeep"
  * Which heading each page files under in the nav. Groups are runs of the
  * existing order, so grouping changes nothing about where a page sits.
  */
-const SETTINGS_NAV_GROUP: Record<
-  SettingsNavItem["labelKey"],
-  SettingsNavGroup
-> = {
+const SETTINGS_NAV_GROUP: Record<SettingsNavLabelKey, SettingsNavGroup> = {
   appearance: "basics",
   general: "basics",
   collaboration: "agents",
@@ -168,16 +40,17 @@ const SETTINGS_NAV_GROUP: Record<
   shortcuts: "control",
   version_control: "upkeep",
   chat_channels: "upkeep",
-  web_service: "upkeep",
+  remote_access: "upkeep",
   logs: "upkeep",
   system: "upkeep",
 }
 
 /** Consecutive nav items that share a group, in nav order. */
 export function groupSettingsNavItems(
-  items: SettingsNavItem[]
-): { group: SettingsNavGroup; items: SettingsNavItem[] }[] {
-  const groups: { group: SettingsNavGroup; items: SettingsNavItem[] }[] = []
+  items: SettingsCatalogEntry[]
+): { group: SettingsNavGroup; items: SettingsCatalogEntry[] }[] {
+  const groups: { group: SettingsNavGroup; items: SettingsCatalogEntry[] }[] =
+    []
   for (const item of items) {
     const group = SETTINGS_NAV_GROUP[item.labelKey]
     const last = groups[groups.length - 1]
@@ -189,24 +62,6 @@ export function groupSettingsNavItems(
 
 interface SettingsShellProps {
   children: ReactNode
-}
-
-/**
- * The nav for one runtime. Only one entry is runtime-bound: the Web service
- * page configures the server a web client is already talking to, and there is
- * no such server to configure from inside it.
- *
- * The Browser page is deliberately not on that list. Most of what it holds is
- * a desktop browser engine, but site rules, what a server starting in a
- * terminal does and the terminal's link menu all still decide something in a
- * browser session, and that page is the only place they can be set.
- */
-export function settingsNavItemsFor(
-  env: TransportEnvironment
-): SettingsNavItem[] {
-  return SETTINGS_NAV_ITEMS.filter(
-    (item) => !(item.labelKey === "web_service" && env === "web")
-  )
 }
 
 function normalizePath(path: string): string {
@@ -263,7 +118,9 @@ export function SettingsShell({ children }: SettingsShellProps) {
     [router, setNavOpen]
   )
 
-  const filteredNavItems = settingsNavItemsFor(detectEnvironment())
+  // From the one list of Settings pages (`settings-catalog`), which also
+  // decides what this window shows (Remote access, `showsRemoteAccessNav`).
+  const filteredNavItems = desktopSettingsNav()
 
   const navContent = (
     <ScrollArea className="min-h-0 flex-1">
@@ -306,18 +163,20 @@ export function SettingsShell({ children }: SettingsShellProps) {
   )
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden bg-background text-foreground">
+    <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
       <AppTitleBar
         left={
           isMobile ? (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8"
-              onClick={() => setNavOpen(true)}
-            >
-              <Menu className="h-4 w-4" />
-            </Button>
+            <div className="flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                onClick={() => setNavOpen(true)}
+              >
+                <Menu className="h-4 w-4" />
+              </Button>
+            </div>
           ) : undefined
         }
         center={

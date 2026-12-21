@@ -31,6 +31,8 @@ import {
   SettingsSection,
 } from "@/components/shared/settings-section"
 import { ServerRestartCard } from "@/components/settings/server-restart-card"
+import { SrnAccountCard } from "@/components/settings/srn-account-card"
+import { useMobileUi } from "@/contexts/mobile-ui-context"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -119,6 +121,7 @@ export function SystemNetworkSettings() {
   const locale = useLocale()
   const { languageSettings, languageSettingsLoaded, setLanguageSettings } =
     useAppI18n()
+  const mobileUi = useMobileUi()
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -469,13 +472,17 @@ export function SystemNetworkSettings() {
           actions={
             <Button
               variant="ghost"
-              className="size-5 rounded-full"
+              className="size-5 rounded-4xl"
               onClick={() => openUrl("https://github.com/keh4l/codeg")}
             >
               <GithubMarkIcon className="size-5" />
             </Button>
           }
         />
+
+        {/* The phone's Settings tab heads with this computer's account
+            already, one screen up: a second card here would only repeat it. */}
+        {mobileUi ? null : <SrnAccountCard />}
 
         <SettingsGroup label={t("groups.app")}>
           {/* The status glyph goes in the title rather than `icon`: it spins
@@ -599,14 +606,14 @@ export function SystemNetworkSettings() {
                       </span>
                     )}
                   </div>
-                  <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+                  <div className="h-1.5 rounded-4xl bg-muted overflow-hidden">
                     {downloadDeterminate ? (
                       <div
-                        className="h-full rounded-full bg-primary transition-all duration-300"
+                        className="h-full rounded-4xl bg-primary transition-all duration-300"
                         style={{ width: `${downloadPercent}%` }}
                       />
                     ) : (
-                      <div className="h-full w-1/3 rounded-full bg-primary animate-pulse" />
+                      <div className="h-full w-1/3 rounded-4xl bg-primary animate-pulse" />
                     )}
                   </div>
                 </div>

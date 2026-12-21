@@ -239,8 +239,8 @@ function stepIsStandingException(step: ActivityStep): boolean {
 
 /**
  * Items that never disappear into a fold (besides work that outlives the turn,
- * which `ActivityParts pinnedOnly` handles): permission requests, user
- * questions, plans, generated images, and unrecovered failures.
+ * `itemOutlivesTurn`): permission requests, user questions, plans, generated
+ * images, and unrecovered failures.
  */
 export function exceptionItems(model: ActivityModel): ActivityItem[] {
   const seen = new Set<string>()
@@ -288,8 +288,8 @@ export function editTotals(model: ActivityModel): EditTotals {
 
 /**
  * Work that goes on after the reply: sub-agents, delegations and background
- * tasks. Mirrors `canOutliveTurn` in activity/activity-timeline.tsx (what
- * `ActivityParts pinnedOnly` keeps).
+ * tasks — kept in view under a folded reply in the compact view (keh4l),
+ * though upstream's timeline now folds them away with the turn.
  */
 export function itemOutlivesTurn(item: ActivityItem): boolean {
   if (item.type !== "step") return false

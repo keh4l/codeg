@@ -11,8 +11,8 @@ messages, agents, MCP servers, …) and, with a `runtime`, run a Node.js process
 that handles hooks, events, commands, panel requests and model tools and calls
 Codeg's host API through the SDK `@spacering-net/codeg-extension`.
 
-This file covers **host API 1.4**: SDK `@spacering-net/codeg-extension` 1.4
-and the extension runtime from upstream Codeg 0.54.0. This build uses that
+This file covers **host API 1.5**: SDK `@spacering-net/codeg-extension` 1.5
+and the extension runtime from upstream Codeg 0.57.0. This build uses that
 compatibility version for the manifest's `codeg` field. The application's
 release version follows the independent release history.
 
@@ -36,7 +36,7 @@ lists them:
   build, `codeg-cli extension validate dist`, load with `dev`, read the log
   (§13). Never report an extension as working from reading your own code.
 - **Use only what exists.** The manifest fields, capabilities, hooks, events,
-  contribution kinds and host methods here are all of them for host API 1.4;
+  contribution kinds and host methods here are all of them for host API 1.5;
   Codeg refuses anything else. Exact shapes are the SDK's types
   (`node_modules/@spacering-net/codeg-extension/dist/index.d.ts`: `HookMap`,
   `EventMap`, `HostMethods`, `ContribKinds`, …): read them, never guess a
@@ -335,6 +335,7 @@ Payloads: `EventMap` in the SDK.
 codeg.commands.register("sync", async (args, { signal }) => ({ ok: true }))
 codeg.statusBar.set("count", {
   text: "3 open",              // ≤ 64 characters
+  compactText: "3",            // ≤ 24 characters, shown on narrow status bars
   icon: "ticket",
   tone: "attention",           // neutral | attention | success | warning | error
   tooltip: "Open issues",      // ≤ 512 characters
@@ -346,6 +347,10 @@ codeg.nav.setBadge("board", 3, "attention") // panel with "nav": { "badge": true
 - `keybinding`: `Mod`, `Alt`, `Shift` and one key joined by `+`, with `Mod`
   or `Alt`. At most three status bar items; each `statusBar.set` replaces
   the item's whole state (`hidden: true` hides it).
+- A status bar entry's optional `popover` names a panel in
+  `contributes.panels` (any `ui`; needs no placement): a click opens it in a
+  popover above the item instead of running the item's `command`. On a narrow status bar an item with an
+  `icon` shows the icon alone unless it sets `compactText`.
 
 ## 8. Panels
 
