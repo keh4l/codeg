@@ -3428,6 +3428,7 @@
     "gitChangesTab": {
       "workspace": "espace de travail",
       "noChanges": "Aucun changement local",
+      "noChangesHint": "L'arbre de travail est propre. Les fichiers modifiés apparaîtront ici.",
       "notAGitRepoTitle": "Pas un dépôt Git",
       "notAGitRepoHint": "Initialisez Git depuis le menu des branches ci-dessus, ou ouvrez un dépôt existant.",
       "trackedChanges": "Changements suivis ({count})",
@@ -3818,12 +3819,12 @@
       "chatInput": {
         "connecting": "Connexion...",
         "agentResponding": "{agent} répond...",
-        "sendMessage": "Tapez / pour les commandes et compétences · @ pour mentionner fichiers, agents, etc.",
+        "sendMessage": "/ pour les commandes, @ pour mentionner agents, fichiers, etc.",
         "askAnything": "Posez votre question",
         "connectingQueueHint": "Connexion… saisissez maintenant et appuyez sur Entrée pour mettre en file"
       },
       "messageInput": {
-        "askAnything": "Tapez / pour les commandes et compétences · @ pour mentionner fichiers, agents, etc.",
+        "askAnything": "/ pour les commandes, @ pour mentionner agents, fichiers, etc.",
         "removeAttachmentAria": "Retirer {name}",
         "attachFiles": "Joindre des fichiers",
         "addActions": "Ajouter",
@@ -3849,11 +3850,13 @@
         "toggleOn": "Activé",
         "toggleOff": "Désactivé",
         "agentSettings": "Paramètres de l'agent",
+        "agentList": "Agents",
+        "agentLocked": "Impossible de changer d'agent dans une conversation existante",
+        "noAgentSettings": "Aucun paramètre à régler",
         "searchModel": "Rechercher des modèles...",
         "searchModelAria": "Rechercher des modèles",
         "modelListLabel": "Modèles",
         "recommendedBadge": "Recommandé",
-        "recommendedValue": "Recommandé : {value}",
         "effortRange": "Effort de raisonnement : {range}",
         "searchOptions": "Rechercher des options...",
         "searchOptionsAria": "Rechercher des options",
@@ -3920,7 +3923,7 @@
         "agentAdapterNotInstalled": "L'adaptateur ACP de {agent} n'est pas installé (distinct de votre propre CLI) · ouvrez les paramètres Agents pour l'installer"
       },
       "welcomePanel": {
-        "greeting": "Que souhaites-tu <highlight>faire aujourd'hui</highlight> ?",
+        "greeting": "Que souhaites-tu <highlight>faire</highlight> ?",
         "tips": {
           "tileTabs": "Faites un clic droit sur un onglet de conversation et choisissez Affichage en mosaïque pour comparer plusieurs sessions côte à côte.",
           "pinTab": "Double-cliquez sur un onglet de conversation pour l'épingler : une nouvelle session ne le remplacera plus automatiquement.",
@@ -8040,6 +8043,14 @@
     "title": "Panneau du dépôt",
     "pickFolder": "Choisir un dossier de projet",
     "noRemote": "Ce dossier n'a pas de remote reconnaissable (origin)",
+    "noRemoteTitle": "Aucun remote de forge",
+    "unsupportedHostTitle": "Forge non prise en charge",
+    "emptyOpenIssues": "Aucune issue ouverte",
+    "emptyOpenPrs": "Aucune pull request ouverte",
+    "emptyOpenMrs": "Aucune merge request ouverte",
+    "emptyOpenIssuesHint": "Créez une issue ou consultez les issues fermées dans Tous.",
+    "emptyOpenChangesHint": "Celles qui sont fermées ou fusionnées figurent dans Tous.",
+    "showAllStates": "Tout afficher",
     "errors": {
       "noAccount": "Aucun compte {provider} n'est configuré pour {host}. Ajoutez-en un dans Paramètres → Contrôle de version pour charger ce dépôt.",
       "unsupportedHost": "Le panneau du dépôt ne prend en charge que GitHub, GitLab, Gitea et CNB, et {host} n'est reconnu comme aucun d'entre eux. S'il s'agit d'une instance auto-hébergée de GitHub Enterprise, GitLab, Gitea, Forgejo ou CNB, ajoutez-y un compte dans Paramètres → Contrôle de version.",

@@ -3428,6 +3428,7 @@
     "gitChangesTab": {
       "workspace": "ワークスペース",
       "noChanges": "ローカルの変更はありません",
+      "noChangesHint": "作業ツリーはクリーンです。変更されたファイルはここに表示されます",
       "notAGitRepoTitle": "Git リポジトリではありません",
       "notAGitRepoHint": "上のブランチメニューから Git を初期化するか、既存のリポジトリを開いてください。",
       "trackedChanges": "追跡中の変更 ({count})",
@@ -3818,12 +3819,12 @@
       "chatInput": {
         "connecting": "接続中...",
         "agentResponding": "{agent} が応答中...",
-        "sendMessage": "/ を入力してコマンドやスキル · @ でファイルやエージェントなどをメンション",
+        "sendMessage": "/ でコマンド、@ でエージェントやファイルなどをメンション",
         "askAnything": "何でも聞いてください",
         "connectingQueueHint": "接続中…入力して Enter で送信予約できます"
       },
       "messageInput": {
-        "askAnything": "/ を入力してコマンドやスキル · @ でファイルやエージェントなどをメンション",
+        "askAnything": "/ でコマンド、@ でエージェントやファイルなどをメンション",
         "removeAttachmentAria": "{name} を削除",
         "attachFiles": "ファイルを添付",
         "addActions": "追加",
@@ -3849,11 +3850,13 @@
         "toggleOn": "オン",
         "toggleOff": "オフ",
         "agentSettings": "エージェント設定",
+        "agentList": "エージェント一覧",
+        "agentLocked": "既存の会話ではエージェントを切り替えられません",
+        "noAgentSettings": "変更できる設定はありません",
         "searchModel": "モデルを検索...",
         "searchModelAria": "モデルを検索",
         "modelListLabel": "モデル",
         "recommendedBadge": "推奨",
-        "recommendedValue": "推奨: {value}",
         "effortRange": "推論レベル: {range}",
         "searchOptions": "オプションを検索...",
         "searchOptionsAria": "オプションを検索",
@@ -3920,7 +3923,7 @@
         "agentAdapterNotInstalled": "{agent} の ACP アダプターが未インストールです（お使いの CLI とは別物）· クリックして Agents 設定でインストール"
       },
       "welcomePanel": {
-        "greeting": "今日は<highlight>何を</highlight>しましょうか？",
+        "greeting": "<highlight>何を</highlight>しましょうか？",
         "tips": {
           "tileTabs": "会話タブを右クリックして「タイル表示」を選ぶと、複数のセッションを並べて比較できます",
           "pinTab": "会話タブをダブルクリックすると固定でき、新しい会話に自動で置き換えられなくなります",
@@ -8040,6 +8043,14 @@
     "title": "リポジトリパネル",
     "pickFolder": "プロジェクトフォルダを選択",
     "noRemote": "このフォルダには認識できるリモート（origin）がありません",
+    "noRemoteTitle": "ホスティングのリモートがありません",
+    "unsupportedHostTitle": "未対応のホスティングサービス",
+    "emptyOpenIssues": "オープンなイシューはありません",
+    "emptyOpenPrs": "オープンなプルリクエストはありません",
+    "emptyOpenMrs": "オープンなマージリクエストはありません",
+    "emptyOpenIssuesHint": "新しいイシューを作成するか、「すべて」でクローズ済みのものを確認できます",
+    "emptyOpenChangesHint": "クローズ済み・マージ済みのものは「すべて」で確認できます",
+    "showAllStates": "すべて表示",
     "errors": {
       "noAccount": "{host} の {provider} アカウントが設定されていません。「設定 → バージョン管理」で追加するとこのリポジトリを読み込めます。",
       "unsupportedHost": "リポジトリパネルは GitHub、GitLab、Gitea、CNB にのみ対応しており、{host} はそのいずれとしても認識できません。自己ホスト型の GitHub Enterprise、GitLab、Gitea、Forgejo、CNB インスタンスであれば、「設定 → バージョン管理」でアカウントを追加してください。",

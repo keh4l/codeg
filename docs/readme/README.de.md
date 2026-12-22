@@ -162,7 +162,7 @@
 - Beim Öffnen der Einstellungsseite werden nur „Meine Agenten“ geprüft; jeder andere Agent, wenn du ihn öffnest.
 - Solange codeg für einen Agenten noch keine Einstellungen hat (eine neue Installation oder ein eingebauter Agent aus einer späteren Version), aktiviert es ihn nur, wenn er hier als installiert erkannt wird. Als installiert gilt ein Agent, sobald der ACP-Adapter oder die CLI, die codeg startet, vorhanden ist; eine neue Installation hat daher oft keinen, und die Liste beginnt leer: wähle unter „Agenten hinzufügen“. Ein später installierter Agent wird nicht von selbst hinzugefügt, und bestehende Einstellungen ändern sich nie.
 - Nach einem Update von einem früheren Build mit nicht installierten Agenten in „Meine Agenten“ bietet ein Hinweis oben in der Liste einmal an, „nur die installierten zu behalten“ oder es so zu lassen (die Wahl wird pro Gerät gemerkt).
-- Die Auswahl für neue Unterhaltungen endet ihre Zeile mit einem „+“, das „Agenten hinzufügen“ öffnet; passen nicht alle Agenten hinein, steht es unten im „Mehr“-Menü. Ist kein Agent aktiviert, öffnet die Schaltfläche der Auswahl ebenfalls „Agenten hinzufügen“.
+- In den Agent-Einstellungen einer neuen Unterhaltung (im Eingabefeld) endet die Agentenliste an der Seite mit einem „+“, das „Agenten hinzufügen“ öffnet.
 
 </details>
 

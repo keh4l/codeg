@@ -3428,6 +3428,7 @@
     "gitChangesTab": {
       "workspace": "مساحة العمل",
       "noChanges": "لا توجد تغييرات محلية",
+      "noChangesHint": "شجرة العمل نظيفة. ستظهر الملفات المعدّلة هنا.",
       "notAGitRepoTitle": "ليس مستودع Git",
       "notAGitRepoHint": "قم بتهيئة Git من قائمة الفروع أعلاه، أو افتح مستودعًا موجودًا.",
       "trackedChanges": "التغييرات المتعقبة ({count})",
@@ -3818,12 +3819,12 @@
       "chatInput": {
         "connecting": "جارٍ الاتصال...",
         "agentResponding": "{agent} يرد...",
-        "sendMessage": "اكتب / للأوامر والمهارات · @ للإشارة إلى الملفات والوكلاء وغيرها",
+        "sendMessage": "/ للأوامر، @ للإشارة إلى الوكلاء والملفات وغيرها",
         "askAnything": "اسأل عن أي شيء",
         "connectingQueueHint": "جارٍ الاتصال… اكتب الآن واضغط Enter للإضافة إلى قائمة الانتظار"
       },
       "messageInput": {
-        "askAnything": "اكتب / للأوامر والمهارات · @ للإشارة إلى الملفات والوكلاء وغيرها",
+        "askAnything": "/ للأوامر، @ للإشارة إلى الوكلاء والملفات وغيرها",
         "removeAttachmentAria": "إزالة {name}",
         "attachFiles": "إرفاق ملفات",
         "addActions": "إضافة",
@@ -3849,11 +3850,13 @@
         "toggleOn": "تشغيل",
         "toggleOff": "إيقاف",
         "agentSettings": "إعدادات الوكيل",
+        "agentList": "الوكلاء",
+        "agentLocked": "لا يمكن تبديل الوكيل في محادثة قائمة",
+        "noAgentSettings": "لا توجد إعدادات قابلة للضبط",
         "searchModel": "البحث عن النماذج...",
         "searchModelAria": "البحث عن النماذج",
         "modelListLabel": "النماذج",
         "recommendedBadge": "موصى به",
-        "recommendedValue": "موصى به: {value}",
         "effortRange": "جهد الاستدلال: {range}",
         "searchOptions": "البحث في الخيارات...",
         "searchOptionsAria": "البحث في الخيارات",
@@ -3920,7 +3923,7 @@
         "agentAdapterNotInstalled": "محوّل ACP الخاص بـ {agent} غير مثبّت (وهو منفصل عن واجهة الأوامر لديك) · افتح إعدادات Agents لتثبيته"
       },
       "welcomePanel": {
-        "greeting": "ماذا تودّ أن <highlight>تفعل اليوم</highlight>؟",
+        "greeting": "ماذا تودّ أن <highlight>تفعل</highlight>؟",
         "tips": {
           "tileTabs": "انقر بزر الفأرة الأيمن على تبويب محادثة واختر «عرض متجانب» لمقارنة عدة جلسات جنبًا إلى جنب.",
           "pinTab": "انقر نقرًا مزدوجًا على تبويب محادثة لتثبيته كي لا تستبدله جلسة جديدة تلقائيًا.",
@@ -8040,6 +8043,14 @@
     "title": "لوحة المستودع",
     "pickFolder": "اختر مجلد مشروع",
     "noRemote": "لا يحتوي هذا المجلد على remote معروف (origin)",
+    "noRemoteTitle": "لا يوجد remote لمنصة استضافة",
+    "unsupportedHostTitle": "منصة استضافة غير مدعومة",
+    "emptyOpenIssues": "لا توجد مشكلات مفتوحة",
+    "emptyOpenPrs": "لا توجد طلبات سحب مفتوحة",
+    "emptyOpenMrs": "لا توجد طلبات دمج مفتوحة",
+    "emptyOpenIssuesHint": "أنشئ مشكلة جديدة، أو اطّلع على المغلقة ضمن «الكل».",
+    "emptyOpenChangesHint": "المغلقة والمدمجة تظهر ضمن «الكل».",
+    "showAllStates": "عرض الكل",
     "errors": {
       "noAccount": "لا يوجد حساب {provider} مُهيّأ للمضيف {host}. أضف حسابًا من الإعدادات ← التحكم بالإصدارات لتحميل هذا المستودع.",
       "unsupportedHost": "لوحة المستودع تدعم GitHub و GitLab و Gitea و CNB فقط، و{host} لا يُعرَف كأي منها. إذا كان مثيلًا مستضافًا ذاتيًا من GitHub Enterprise أو GitLab أو Gitea أو Forgejo أو CNB، فأضف له حسابًا من الإعدادات ← التحكم بالإصدارات.",
