@@ -162,7 +162,7 @@
 - Ao abrir a página de configurações, só “Meus agentes” são verificados; qualquer outro agente é verificado quando você o abre.
 - Quando o codeg ainda não tem configurações para um agente (uma instalação nova, ou um agente integrado adicionado por uma versão posterior), ele o ativa só se o detectar como instalado aqui. Para o codeg, um agente está instalado quando o adaptador ACP ou a CLI que ele executa está pronto; uma instalação nova muitas vezes não tem nenhum e a lista começa vazia: escolha em “Adicionar agentes”. Um agente que você instalar depois não é adicionado sozinho, e as configurações existentes nunca mudam.
 - Ao atualizar de uma versão anterior com agentes não instalados em “Meus agentes”, um aviso no topo da lista oferece uma vez “Manter só os instalados” ou deixar como está (a escolha é lembrada por dispositivo).
-- Nas configurações do agente de uma nova conversa (na caixa de texto), a lista lateral de agentes termina com um “+” que abre “Adicionar agentes”.
+- Nas configurações do agente de uma nova conversa (na caixa de texto), a lista lateral de agentes termina com um “+” que abre “Adicionar agentes”. Sem nenhum agente ativado, o botão do aviso mostrado ali também abre “Adicionar agentes”.
 
 </details>
 

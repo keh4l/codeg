@@ -1231,7 +1231,9 @@
       "gcpLocationLabel": "GCP 区域",
       "missingGeminiApiKey": "请填写 Gemini API Key，或改用其他认证方式 —— 否则会话无法启动。",
       "missingAgentPlatformConfig": "请填写 API Key，或同时填写项目与区域 —— 二者缺一不可，否则会话无法启动。",
-      "settingsFileHint": "Antigravity CLI 自己的配置文件（仅供参考，codeg 不会改写该文件）。",
+      "settingsFileHint": "Antigravity CLI 自己的配置文件，codeg 只写入其中的 AI 积分设置。",
+      "aiCreditsLabel": "使用 AI 积分",
+      "aiCreditsHint": "套餐额度用完后，用账号里已有的 AI 积分继续，会消耗积分。适用于 Google AI Pro、Ultra 个人套餐。终端里的 `agy` 也使用这个设置。",
       "save": "保存",
       "permissionsTitle": "权限",
       "permissionModeLabel": "权限模式",
@@ -3985,8 +3987,10 @@
         }
       },
       "agentSelector": {
-        "noEnabledAgents": "暂无已启用的 Agent",
-        "openAgentsSettings": "打开 Agents 设置",
+        "noEnabledAgents": "暂无已启用的智能体",
+        "noEnabledAgentsHint": "启用一个智能体后即可开始会话",
+        "noAgent": "未启用智能体",
+        "openAgentsSettings": "打开智能体设置",
         "notInstalled": "未安装",
         "moreAgents": "更多 Agent（{count}）"
       },

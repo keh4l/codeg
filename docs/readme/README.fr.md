@@ -162,7 +162,7 @@
 - À l'ouverture de la page des réglages, seuls « Mes agents » sont vérifiés ; tout autre agent l'est quand vous l'ouvrez.
 - Tant que codeg n'a pas encore de réglages pour un agent (nouvelle installation, ou agent intégré ajouté par une version ultérieure), il ne l'active que s'il le détecte comme installé ici. Pour codeg, un agent est installé dès que l'adaptateur ACP ou la CLI qu'il lance est en place ; une nouvelle installation n'en a donc souvent aucun et la liste démarre vide : choisissez dans « Ajouter des agents ». Un agent installé plus tard n'est pas ajouté tout seul, et les réglages existants ne changent jamais.
 - Après une mise à jour depuis une version antérieure avec des agents non installés dans « Mes agents », un message en haut de la liste propose une fois de « garder seulement les installés » ou de laisser tel quel (le choix est mémorisé par appareil).
-- Dans les réglages d'agent d'une nouvelle conversation (dans la zone de saisie), la liste latérale des agents se termine par un « + » qui ouvre « Ajouter des agents ».
+- Dans les réglages d'agent d'une nouvelle conversation (dans la zone de saisie), la liste latérale des agents se termine par un « + » qui ouvre « Ajouter des agents ». Sans agent activé, le bouton de l'avis affiché à cet endroit ouvre aussi « Ajouter des agents ».
 
 </details>
 

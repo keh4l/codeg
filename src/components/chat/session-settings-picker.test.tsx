@@ -503,6 +503,22 @@ describe("SessionSettingsPicker — the popover", () => {
     expect(popover.querySelector('[data-slot="settings-options"]')).toBeNull()
   })
 
+  // Placed on arrival, in one pass: outside StrictMode its layout effect runs
+  // once, in a commit where Radix has the content's ref detached.
+  it("shows a row's options as soon as they open", async () => {
+    const user = userEvent.setup()
+    renderPicker()
+    const popover = await openPopover(user)
+    for (const title of ["Effort", "Mode"]) {
+      await expand(user, popover, title)
+      const flyout = popover.querySelector<HTMLElement>(
+        '[data-slot="settings-options"]'
+      )
+      expect(flyout).not.toHaveClass("invisible")
+      expect(flyout?.style.top).not.toBe("")
+    }
+  })
+
   it("opens a row's options with the arrow it points along", async () => {
     const user = userEvent.setup()
     renderPicker()
@@ -869,6 +885,7 @@ describe("SessionSettingsPicker — the agents", () => {
             onSelect,
             locked: false,
             error: null,
+            noneEnabled: false,
             ...agentPicker,
           }}
           {...props}
@@ -992,6 +1009,63 @@ describe("SessionSettingsPicker — the agents", () => {
     renderWithAgents({}, { onOpenAgentsSettings: vi.fn(), locked: true })
     const popover = await openPopover(user)
     expect(popover.querySelector('[data-slot="settings-agent-add"]')).toBeNull()
+  })
+
+  it("with no agent enabled, names none and leads to enabling one", async () => {
+    const user = userEvent.setup()
+    const { noEnabledAgents, noAgent } = enMessages.Folder.chat.agentSelector
+    const onOpenAgentsSettings = vi.fn()
+    renderWithAgents(
+      {},
+      { noneEnabled: true, error: noEnabledAgents, onOpenAgentsSettings }
+    )
+    // The draft's agent is only a placeholder, and nothing has failed.
+    expect(trigger()).toHaveTextContent(noAgent)
+    expect(trigger()).toHaveAccessibleName(
+      `${MSGS.agentSettings}: ${noEnabledAgents}`
+    )
+    expect(
+      trigger().querySelector('[data-slot="settings-error-mark"]')
+    ).toBeNull()
+
+    const popover = await openPopover(user)
+    expect(popover).toHaveTextContent(noEnabledAgents)
+    expect(popover).not.toHaveTextContent("Claude Code")
+    expect(within(popover).queryByRole("alert")).toBeNull()
+    expect(within(popover).queryByRole("group")).toBeNull()
+
+    localStorage.clear()
+    await user.click(
+      within(popover).getByRole("button", {
+        name: enMessages.MyAgents.pickerAdd,
+      })
+    )
+    expect(onOpenAgentsSettings).toHaveBeenCalledOnce()
+    // keh4l: it arrives at the "Add agents" catalog.
+    expect(
+      localStorage.getItem("codeg:my-agents:open-add-dialog")
+    ).not.toBeNull()
+    expect(screen.queryByRole("dialog")).toBeNull()
+  })
+
+  it("with no agent enabled, a conversation still shows its own", async () => {
+    const user = userEvent.setup()
+    const { noEnabledAgents, noAgent } = enMessages.Folder.chat.agentSelector
+    const { update } = renderWithAgents(
+      { settings: [] },
+      { noneEnabled: true, locked: true, error: noEnabledAgents }
+    )
+    expect(trigger()).toHaveTextContent("Claude Code")
+    expect(trigger()).not.toHaveTextContent(noAgent)
+    const popover = await openPopover(user)
+    expect(popover).toHaveTextContent(noEnabledAgents)
+
+    // Its agent is answering all the same: its settings, and no empty list.
+    update({}, { noneEnabled: true, locked: true })
+    expect(row(popover, "Effort")).toBeInTheDocument()
+    expect(
+      within(popover).queryByRole("group", { name: MSGS.agentList })
+    ).toBeNull()
   })
 
   it("is there with no settings at all, to switch away from", async () => {

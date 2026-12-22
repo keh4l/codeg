@@ -186,7 +186,10 @@ pub(super) fn write_trajectory(
             let user = message.user.then(|| UserInput {
                 // A CLI submit writes both the user-response form and items.
                 user_response: text.clone(),
-                items: vec![TextOrScopeItem { text: text.clone() }],
+                items: vec![TextOrScopeItem {
+                    text: text.clone(),
+                    item: None,
+                }],
                 media: message
                     .images()
                     .filter_map(|(mime, data)| {
