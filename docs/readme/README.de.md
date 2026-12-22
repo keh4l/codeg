@@ -58,7 +58,7 @@
     <td width="50%" valign="top">🗣️ <strong>Jederzeit einwerfen</strong><br/>Während der Agent antwortet, schickt die Sendetaste deine Nachricht in die laufende Runde, und der Agent liest sie nach dem aktuellen Schritt; mit gedrückter ⌘/Ctrl-Taste wird sie stattdessen für nach der Runde eingereiht. Jeder Agent nimmt Einwürfe an. Die Warteschlange liegt auf dem Server, übersteht also ein Neuladen und folgt dir aufs nächste Gerät; Stopp oder Fehler pausieren sie, bis du fortsetzt.</td>
   </tr>
   <tr>
-    <td width="50%" valign="top">✨ <strong>Kompakte Gesprächsansicht im T3-Stil</strong><br/>Klappt die Arbeitsschritte jeder Antwort in eine „Xs gearbeitet“-Zeile ein und zeigt im Lauf nur den aktuellen Schritt; ersetzt Dateikarten durch einen Änderungsbaum und blendet die Antwort-Fußzeile erst bei Hover ein. Mit vier Tool-Sichtbarkeitsstufen, Zeitleisten-Minimap, ⌘/Ctrl+F-Suche über den gesamten Verlauf, rückverlinkten Zitaten, Code-Umbruch &amp; „Im Terminal ausführen“ sowie dem tiefschwarzen „Karbon“-Theme. Jederzeit in den Einstellungen umstellbar.</td>
+    <td width="50%" valign="top">📄 <strong>Dateikarten für Antigravity aufklappen</strong><br/>Lesevorgänge zeigen Inhalt und Zeilennummern, neue Dateien ihren Inhalt, Überschreiben, Anhängen und Bearbeiten den tatsächlichen Vorher-nachher-Vergleich – auch nach dem erneuten Öffnen des Gesprächs.</td>
     <td width="50%" valign="top">🛰️ <strong>Schneller Fernzugriff übers Internet</strong><br/>Die Web-App über eine öffentliche IP: nach dem Neuladen etwa eine Sekunde bis zum Tippen, die letzte Runde einer langen Konversation in unter einer Sekunde sichtbar, und beim Zurückwechseln zu einer gerade gesehenen Konversation kein „Verbinde“ mehr. Ein kurzer Netzaussetzer wird von selbst nachgeholt: kein Hinweis auf Neuverbindung, kein verlorener Text.</td>
   </tr>
   <tr>
@@ -260,16 +260,10 @@
 </details>
 
 <details>
-<summary>Details zu <strong>Kompakte Gesprächsansicht im T3-Stil</strong></summary>
+<summary><strong>Dateikarten für Antigravity aufklappen</strong> – Details</summary>
 <br/>
 
-- <strong>Standardmäßig aktiv, jederzeit umkehrbar</strong>: Unter Einstellungen → Erscheinungsbild → Gesprächsstil lässt sich ohne Neustart zwischen „Kompakt (T3-Stil)“ und „Zeitleiste (klassisch)“ wechseln (lokal pro Gerät gespeichert).
-- <strong>Live-Zeile &amp; Auto-Einklappen</strong>: Während der Agent arbeitet, ist „Arbeitet seit Xs“ eine Zeitzeile mit durchlaufendem Lichtschimmer; jede fertige Gruppe von Tool-Aufrufen wird zu einer Zusammenfassungszeile („2 Dateien gelesen, einmal gesucht“), Text dazwischen bleibt an seinem Platz, und der laufende Schritt bekommt eine eigene schimmernde Zeile – ein Klick öffnet diese Gruppe. Am Ende wird dieselbe Zeile an Ort und Stelle zu „Xs gearbeitet ›“ und alles vor der Antwort klappt darunter ein; aufgeklappt erscheinen wieder die Zusammenfassungszeilen, und jede Gruppe zeigt ihre Schritte in einer kurzen, eigenständig scrollenden Box mit weichen Rändern. Beim Auf- und Zuklappen bleibt die angeklickte Zeile, wo sie ist. Unbehobene Fehler, ausstehende Freigaben, Rückfragen, Pläne, laufende Sub-Agents und erzeugte Bilder bleiben immer außerhalb; eine Runde, die du während des Laufs geöffnet hast, bleibt offen.
-- <strong>Vier Tool-Sichtbarkeitsstufen</strong>: Alle anzeigen, Erfolgreiche ausblenden, Alle ausblenden und Zen-Modus — in den Einstellungen oder im „…“-Menü der Kopfzeile.
-- <strong>Änderungsbaum &amp; Diff-Panel</strong>: Zusammengefasste Ordnerketten, bis 8 Dateien standardmäßig geöffnet, ab 250 Zeilen virtualisiert; Klick öffnet das Diff-Panel, neue HTML-/Markdown-/Bilddateien lassen sich inline voranzeigen, und Bearbeitungszeilen öffnen ebenfalls direkt den Diff.
-- <strong>Dateikarten für Antigravity</strong>: In der kompakten Ansicht und in der Zeitleiste lassen sich Lesevorgänge mit Inhalt und Zeilennummern aufklappen. Neue Dateien zeigen ihren Inhalt, Überschreiben, Anhängen und Bearbeiten den tatsächlichen Vorher-nachher-Vergleich. Gespeicherte Diffs bleiben beim erneuten Öffnen verfügbar. Ältere Verläufe ohne ursprünglichen Inhalt zeigen keinen Vergleich.
-- <strong>Ruhigere Blasen &amp; Hover-Fußzeile</strong>: Aufeinanderfolgende Nutzernachrichten gruppieren sich dicht, Bilder sitzen als Collage in der Blase, Klappgrenze 22rem, Hover zeigt Zeit, Kopieren sowie das offizielle direkte Bearbeiten und Neu-Senden (bei Agenten mit Rewind). Die Antwort-Fußzeile erscheint erst bei Hover (letzte Antwort dauerhaft); tok/s ist standardmäßig aus. Neue Nachrichten werden 24px unter dem oberen Rand verankert.
-- <strong>Minimap, Volltextsuche, Zitate &amp; Karbon-Theme</strong>: Desktop-Minimap am Rand mit Hover-Vorschau, ⌘/Ctrl+F durchsucht den gesamten Verlauf inkl. ungeladener Runden und klappt Treffer automatisch auf, Zitate werden als anklickbare Rücksprung-Karten gerendert (2s Highlight), Codeblöcke erhalten Umbruch-Schalter und „Im Terminal ausführen“ (fügt nur ein, führt nicht aus), plus das tiefschwarze Theme „Karbon“.
+- Lesevorgänge lassen sich mit Inhalt und Zeilennummern aufklappen. Neue Dateien zeigen ihren Inhalt, Überschreiben, Anhängen und Bearbeiten den tatsächlichen Vorher-nachher-Vergleich. Gespeicherte Diffs bleiben beim erneuten Öffnen verfügbar. Ältere Verläufe ohne ursprünglichen Inhalt zeigen keinen Vergleich.
 
 </details>
 

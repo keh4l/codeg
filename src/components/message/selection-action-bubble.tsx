@@ -149,27 +149,6 @@ function findDock(container: HTMLElement): HTMLElement | null {
   )
 }
 
-export interface SelectionQuoteSource {
-  turnIndex: number | null
-  turnId: string | null
-}
-
-function resolveQuoteSource(
-  node: Node | null
-): SelectionQuoteSource | undefined {
-  const el = node instanceof HTMLElement ? node : (node?.parentElement ?? null)
-  const turnEl = el?.closest<HTMLElement>("[data-turn-index]")
-  if (!turnEl) return undefined
-  const rawIdx = turnEl.getAttribute("data-turn-index")
-  const parsed = rawIdx !== null ? Number.parseInt(rawIdx, 10) : Number.NaN
-  const rawIds = turnEl.getAttribute("data-turn-ids") ?? ""
-  const firstId = rawIds.trim().split(/\s+/).filter(Boolean)[0] ?? null
-  return {
-    turnIndex: Number.isNaN(parsed) ? null : parsed,
-    turnId: firstId,
-  }
-}
-
 interface SelectionActionBubbleProps {
   /**
    * The element whose text selections arm the bubble. It also owns positioning:
@@ -185,7 +164,7 @@ interface SelectionActionBubbleProps {
    * surfaces (the sub-agent transcript dialog, task transcripts) — the quote
    * action then simply isn't offered and only "copy" remains.
    */
-  onQuote?: (text: string, source?: SelectionQuoteSource) => void
+  onQuote?: (text: string) => void
   /**
    * Ask a question ABOUT the selection: the "Ask" action swaps the buttons for
    * what this returns — the host's composer, holding the selection — inside
@@ -254,7 +233,6 @@ export function SelectionActionBubble({
   const tDock = useTranslations("SelectionDock")
   const [state, setState] = useState<SelectionState>(NO_SELECTION)
   const stateRef = useRef<SelectionState>(NO_SELECTION)
-  const sourceRef = useRef<SelectionQuoteSource | undefined>(undefined)
   const bubbleRef = useRef<HTMLDivElement | null>(null)
   // The message the selection lies in, when it can be checked: kept at the
   // last measure, since on touch the tap on "Check" drops the selection
@@ -313,7 +291,6 @@ export function SelectionActionBubble({
     checkFromRef.current =
       from && from === to && container.contains(from) ? from : null
     const checkable = checkFromRef.current !== null
-    sourceRef.current = resolveQuoteSource(range.startContainer)
     if (directRef.current) {
       return {
         kind: "docked",
@@ -674,12 +651,7 @@ export function SelectionActionBubble({
   const handleQuote = useCallback(() => {
     const current = stateRef.current
     if (current.kind === "none" || !onQuote) return
-    const source = sourceRef.current
-    if (source) {
-      onQuote(current.text, source)
-    } else {
-      onQuote(current.text)
-    }
+    onQuote(current.text)
     dismiss()
   }, [onQuote, dismiss])
 

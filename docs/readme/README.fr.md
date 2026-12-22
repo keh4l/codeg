@@ -58,7 +58,7 @@
     <td width="50%" valign="top">🗣️ <strong>Intervenir à tout moment</strong><br/>Pendant que l'agent répond, la touche d'envoi glisse votre message dans le tour en cours, et l'agent le lit après l'étape en cours ; avec ⌘/Ctrl, il est mis en attente pour après le tour. On peut intervenir avec tous les agents. La file vit sur le serveur : elle survit à un rechargement et vous suit sur un autre appareil ; un arrêt ou une erreur la met en pause jusqu'à ce que vous repreniez.</td>
   </tr>
   <tr>
-    <td width="50%" valign="top">✨ <strong>Vue compacte façon T3</strong><br/>Replie les étapes de chaque réponse en une ligne « A travaillé Xs » et n’affiche que l’étape en cours pendant l’exécution ; remplace les cartes par une arborescence des fichiers modifiés et n’affiche le pied de réponse qu’au survol. Ajoute quatre niveaux d’outils, une minicarte, la recherche ⌘/Ctrl+F sur tout le fil, des citations avec retour à la source, le retour à la ligne et « Lancer dans le terminal » sur le code, et un thème noir pur « Carbone ».</td>
+    <td width="50%" valign="top">📄 <strong>Cartes de fichiers Antigravity dépliables</strong><br/>Les lectures montrent leur contenu et les numéros de ligne, les nouveaux fichiers leur contenu, et les écrasements, ajouts et modifications les différences réelles, même à la réouverture de la conversation.</td>
     <td width="50%" valign="top">🛰️ <strong>Accès distant plus réactif</strong><br/>Avec la version web via une IP publique : environ une seconde entre le rechargement et la saisie, le dernier tour d'une longue conversation visible en moins d'une seconde, et plus de « Connexion » en revenant à une conversation que vous venez de voir. Une micro-coupure du réseau se rattrape toute seule : pas d'avis de reconnexion, pas de texte perdu.</td>
   </tr>
   <tr>
@@ -260,16 +260,10 @@
 </details>
 
 <details>
-<summary>Détails de <strong>Vue compacte façon T3</strong></summary>
+<summary><strong>Cartes de fichiers Antigravity dépliables</strong> : détails</summary>
 <br/>
 
-- <strong>Activée par défaut, réversible</strong> : basculez instantanément entre « Compact (style T3) » et « Chronologie (classique) » dans Paramètres → Apparence → Style de conversation (local à l’appareil).
-- <strong>Ligne en direct et pliage auto</strong> : pendant que l’agent travaille, « Au travail depuis Xs » est une ligne de minuterie traversée par un reflet ; chaque groupe d’outils terminé tient en une ligne de résumé (« A lu 2 fichiers, a cherché une fois »), le texte intermédiaire reste en place et l’étape en cours a sa propre ligne scintillante — un clic ouvre ce groupe. À la fin, la même ligne devient sur place « A travaillé Xs › » et tout ce qui précède la réponse se replie dessous ; à l’ouverture, on retrouve ces lignes de résumé, et chaque groupe montre ses étapes dans une petite zone qui défile seule, estompée aux bords. Ouvrir ou fermer laisse la ligne cliquée à sa place. Les échecs non résolus, autorisations en attente, questions, plans, sous-agents actifs et images générées restent toujours hors du pli ; un tour ouvert pendant l’exécution reste ouvert.
-- <strong>Quatre niveaux d’appels d’outils</strong> : Tout afficher, Masquer les réussis, Tout masquer et Mode zen dans les Paramètres ou le menu « … » de l’en-tête.
-- <strong>Arborescence des fichiers &amp; diff</strong> : dossiers uniques fusionnés, déplié jusqu’à 8 fichiers, virtualisé au-delà de 250 lignes ; un clic ouvre le panneau de diff, les nouveaux HTML/Markdown/images s’affichent en aperçu intégré, et chaque ligne d’édition propose aussi l’ouverture du diff.
-- <strong>Cartes de fichiers Antigravity</strong> : Dépliez les lectures pour voir leur contenu et les numéros de ligne dans les vues compacte et chronologique. Les nouveaux fichiers affichent leur contenu ; les écrasements, ajouts en fin de fichier et modifications montrent les différences réelles. Les différences enregistrées restent visibles à la réouverture de la conversation. Les anciens historiques sans contenu d’origine n’affichent pas de comparaison.
-- <strong>Bulles groupées et pied au survol</strong> : messages consécutifs regroupés, collage d’images intégré à la bulle, pliage au-delà de 22rem, heure, copie et édition en ligne avec renvoi de la version officielle au survol (sur les agents prenant en charge le retour arrière). Le pied de réponse apparaît au survol (toujours visible sur la dernière réponse) ; vitesse tok/s masquée par défaut. L’envoi ancre votre message à 24px du haut.
-- <strong>Minicarte, recherche complète, citations &amp; Carbone</strong> : minicarte sur ordinateur, ⌘/Ctrl+F sur tout l’historique (y compris les tours non chargés, avec dépliage automatique), citations cliquables avec surbrillance 2s sur l’original, retour à la ligne et collage sans exécution dans un nouveau terminal pour les blocs shell, et thème noir pur « Carbone ».
+- Dépliez les lectures pour voir leur contenu et les numéros de ligne. Les nouveaux fichiers affichent leur contenu ; les écrasements, ajouts en fin de fichier et modifications montrent les différences réelles. Les différences enregistrées restent visibles à la réouverture de la conversation. Les anciens historiques sans contenu d’origine n’affichent pas de comparaison.
 
 </details>
 

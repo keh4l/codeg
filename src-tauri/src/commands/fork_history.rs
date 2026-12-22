@@ -86,23 +86,6 @@ pub(super) async fn load(
 }
 
 impl ForkView {
-    pub fn index(&self) -> &[MessageTurn] {
-        &self.index
-    }
-
-    pub fn visit(&self, mut visit: impl FnMut(MessageTurn)) -> Result<(), AppCommandError> {
-        self.archive
-            .visit(0..self.archive.len(), |turn| {
-                visit(turn);
-                Ok(())
-            })
-            .map_err(archive_error)?;
-        for turn in &self.native_tail {
-            visit(turn.clone());
-        }
-        Ok(())
-    }
-
     fn range(&self, range: Range<usize>) -> Result<Vec<MessageTurn>, AppCommandError> {
         let seed_count = self.archive.len();
         let mut turns = Vec::with_capacity(range.len());

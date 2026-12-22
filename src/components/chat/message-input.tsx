@@ -185,11 +185,6 @@ import {
 } from "@/lib/follow-up/dispatch-mode"
 import { useFollowUpBehavior } from "@/lib/follow-up/prefs"
 import { matchShortcutEvent } from "@/lib/keyboard-shortcuts"
-import {
-  prependCitationsToText,
-  type CitationItem,
-} from "@/components/message/compact/citation"
-import { ComposerCitationChips } from "@/components/message/compact/citation-card"
 
 /**
  * Payload pushed into the composer from outside (e.g. a quoted transcript
@@ -218,10 +213,6 @@ export type ComposerInjectContent =
        * the user has started writing since is never replaced.
        */
       handBack: PromptInputBlock[]
-    }
-  | {
-      /** keh4l build: add a backlink-capable citation chip above the editor. */
-      cite: CitationItem
     }
 
 interface MessageInputProps {
@@ -653,37 +644,6 @@ export function MessageInput({
   // The editor owns the content now; this mirror of its empty state drives the
   // send button and `hasSendableContent`.
   const [composerEmpty, setComposerEmpty] = useState(true)
-  // keh4l build: pending backlink citations attached above the composer editor.
-  const [citationsState, setCitationsState] = useState<{
-    key: string | null
-    items: CitationItem[]
-  }>({ key: effectiveDraftStorageKey, items: [] })
-  if (citationsState.key !== effectiveDraftStorageKey) {
-    setCitationsState({ key: effectiveDraftStorageKey, items: [] })
-  }
-  const citations = useMemo(
-    () =>
-      citationsState.key === effectiveDraftStorageKey
-        ? citationsState.items
-        : [],
-    [citationsState, effectiveDraftStorageKey]
-  )
-  const setCitations = useCallback(
-    (updater: CitationItem[] | ((prev: CitationItem[]) => CitationItem[])) => {
-      setCitationsState((prev) => {
-        const base = prev.key === effectiveDraftStorageKey ? prev.items : []
-        const next = typeof updater === "function" ? updater(base) : updater
-        return { key: effectiveDraftStorageKey, items: next }
-      })
-    },
-    [effectiveDraftStorageKey]
-  )
-  const removeCitation = useCallback(
-    (id: string) => {
-      setCitations((prev) => prev.filter((item) => item.id !== id))
-    },
-    [setCitations]
-  )
   // Flips true once the RichComposer's async (immediatelyRender:false) editor has
   // mounted, so the hydration effect can use the imperative handle.
   const [composerReady, setComposerReady] = useState(false)
@@ -1039,10 +999,7 @@ export function MessageInput({
     // and lets the cleanup cancel our own rAF before it runs.
     const raf = requestAnimationFrame(() => {
       const handle = editorRef.current
-      if ("cite" in payload) {
-        setCitations((prev) => [...prev, payload.cite])
-        handle?.focus()
-      } else if ("handBack" in payload) {
+      if ("handBack" in payload) {
         // Added after whatever the composer holds, never in its place. The
         // restore's edits reach `handleComposerChange` like typing does, so
         // the stored draft the send cleared is written again too.
@@ -1078,13 +1035,7 @@ export function MessageInput({
       onInjectConsumed?.()
     })
     return () => cancelAnimationFrame(raf)
-  }, [
-    injectContent,
-    composerReady,
-    onInjectConsumed,
-    hydrateFromBlocks,
-    setCitations,
-  ])
+  }, [injectContent, composerReady, onInjectConsumed, hydrateFromBlocks])
 
   // Drafts extensions ask for (`requestComposerDraft`, plan deltas D51): only
   // filled in, never sent. An empty composer takes the text as its draft; one
@@ -1259,8 +1210,7 @@ export function MessageInput({
   const folderBranchPickerAttached = hasFolderBranchPicker
   const imageAttachments = attach.imageAttachments
   const hasAttachments = attachments.length > 0
-  const hasSendableContent =
-    !composerEmpty || hasAttachments || citations.length > 0
+  const hasSendableContent = !composerEmpty || hasAttachments
   // The committed half of the report above: what the composer holds, and
   // whether an intake is still in flight (once it settles, what it brought is
   // already in `hasSendableContent` here). `intakeRevision` re-runs this after
@@ -2037,31 +1987,7 @@ export function MessageInput({
         return true
       })
     }
-    if (
-      blocks.length === 0 &&
-      attachments.length === 0 &&
-      citations.length === 0
-    )
-      return null
-
-    if (citations.length > 0) {
-      const firstTextIdx = blocks.findIndex((b) => b.type === "text")
-      if (firstTextIdx >= 0) {
-        const cur = blocks[firstTextIdx] as Extract<
-          PromptInputBlock,
-          { type: "text" }
-        >
-        blocks[firstTextIdx] = {
-          type: "text",
-          text: prependCitationsToText(citations, cur.text),
-        }
-      } else {
-        blocks.unshift({
-          type: "text",
-          text: prependCitationsToText(citations, ""),
-        })
-      }
-    }
+    if (blocks.length === 0 && attachments.length === 0) return null
 
     // `attachments` holds only images now — files live inline as badges above.
     // The wire encoding is capability-driven inside the hook (native `image`
@@ -2070,17 +1996,12 @@ export function MessageInput({
     // accepts.
     blocks.push(...imagePromptBlocks())
 
-    const fullDisplayProse =
-      citations.length > 0
-        ? prependCitationsToText(citations, displayProse)
-        : displayProse
     const displayText =
-      fullDisplayProse ||
+      displayProse ||
       `Attached ${attachments.length} attachment${attachments.length > 1 ? "s" : ""}`
     return { blocks, displayText }
   }, [
     attachments,
-    citations,
     skillPrefix,
     expertInvocation,
     imagePromptBlocks,
@@ -2091,12 +2012,11 @@ export function MessageInput({
   const resetComposer = useCallback(() => {
     editorRef.current?.clear()
     setComposerEmpty(true)
-    setCitations([])
     clearAttachments()
     closeSlashMenu()
     historyIndexRef.current = null
     historyDraftRef.current = null
-  }, [clearAttachments, closeSlashMenu, setCitations])
+  }, [clearAttachments, closeSlashMenu])
 
   // Async steering must compare against the current draft, including images
   // added or removed while delivery was awaiting confirmation.
@@ -2562,9 +2482,6 @@ export function MessageInput({
   const onSuggestionRefit = useCallback(() => setWideSuggestion(null), [])
   const openAnyway =
     attachments.length > 0 ||
-    // keh4l: quoted transcript passages sit above the text, on rows of
-    // their own.
-    citations.length > 0 ||
     isEditingQueueItem ||
     showDragActive ||
     suggestionOpen
@@ -2581,14 +2498,10 @@ export function MessageInput({
     () =>
       composerOpenShape(
         OPEN_COLUMNS,
-        [
-          hasImageAttachments && "ctx",
-          citations.length > 0 && "cites",
-          "editor",
-        ],
+        [hasImageAttachments && "ctx", "editor"],
         OPEN_BUTTONS
       ),
-    [hasImageAttachments, citations.length]
+    [hasImageAttachments]
   )
 
   // The agent's settings — its config options, or the legacy mode list for an
@@ -2907,15 +2820,6 @@ export function MessageInput({
                       }
                     />
                   </div>
-                ) : null}
-                {/* keh4l: quoted passages (backlink citations), open only. */}
-                {open && citations.length > 0 ? (
-                  <ComposerCitationChips
-                    citations={citations}
-                    onRemove={removeCitation}
-                    className="-mx-2 -mt-2 min-w-0"
-                    style={{ gridArea: "cites" }}
-                  />
                 ) : null}
                 {/* The editor and a suggested reply over it share one cell
                     (`SuggestionHint`): as tall as the taller. */}

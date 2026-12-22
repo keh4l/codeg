@@ -58,7 +58,7 @@
     <td width="50%" valign="top">🗣️ <strong>Steer while the agent works</strong><br/>While the agent replies, the send key puts your message into the running turn, and the agent reads it after the step at hand; hold ⌘/Ctrl to queue it for after the turn instead. Every agent can be steered. Queued messages live on the server, so they survive a reload and follow you to another device; a stop or an error pauses the queue until you say go.</td>
   </tr>
   <tr>
-    <td width="50%" valign="top">✨ <strong>T3-style compact conversation view</strong><br/>Each reply’s work folds into a single “Worked for Xs” line, showing only the live step while running; a changed-files tree replaces artifact cards and the reply footer appears on hover. Adds four tool-visibility levels, a timeline minimap, whole-thread ⌘/Ctrl+F find, clickable backlink citations, code-block wrap &amp; “Run in terminal”, and a pure-black Carbon theme. Switch back to Timeline anytime in Settings.</td>
+    <td width="50%" valign="top">📄 <strong>Antigravity file cards open up</strong><br/>A read shows its contents and line numbers, a new file its contents, and an overwrite, append or edit the actual before/after diff, still there when you reopen the conversation.</td>
     <td width="50%" valign="top">🛰️ <strong>Snappy over a remote link</strong><br/>Using the web app over a public IP: about a second from reload to typing, the last round of a long conversation visible within a second, and no more “Connecting” when you switch back to a conversation you just saw. A network hiccup is caught up on its own: no reconnect notice, no lost text.</td>
   </tr>
   <tr>
@@ -260,16 +260,10 @@
 </details>
 
 <details>
-<summary>Details on <strong>T3-style compact conversation view</strong></summary>
+<summary><strong>Antigravity file cards open up</strong>: details</summary>
 <br/>
 
-- <strong>On by default, reversible anytime</strong>: switch between “Compact (T3 style)” and “Timeline (classic)” under Settings → Appearance → Conversation style (saved per device, takes effect immediately).
-- <strong>Live line &amp; auto-fold</strong>: while the agent works, “Working for Xs” is a timer line with a light running across it; each finished group of tool calls is one summary line (“Read 2 files, searched once”), prose in between stays in place, and the step under way gets a shining line of its own — click it to open that group. When the reply ends, the same line turns into “Worked for Xs ›” and everything above the answer folds under it; opening it shows those summary lines again, and each group opens its steps in a short self-scrolling box that fades at its edges. Opening or closing anything keeps the clicked line where it is. Unrecovered failures, pending approvals, questions, plans, running sub-agents and generated images always stay outside the fold; a round you opened while it was running stays open.
-- <strong>Four tool-call visibility levels</strong>: switch between Show all, Hide successful, Hide all, and Zen mode in Settings or the conversation header “…” menu.
-- <strong>Changed-files tree &amp; diff panel</strong>: replaces reply file cards with a sticky-header directory tree (single-child directory chains merged, auto-expanded up to 8 files, virtualized past 250 rows). Clicking any file opens its diff panel, previewable new files (HTML/Markdown/images) preview inline, and edit rows also offer a hover button to open the diff panel.
-- <strong>Antigravity file cards</strong>: Expand reads for contents and line numbers in both Compact and Timeline views. New files show their contents; overwrites, appends, and edits show actual before/after diffs. Saved diffs are available when you reopen a conversation. Older records without the original contents cannot show a comparison.
-- <strong>Quieter bubbles &amp; hover footer</strong>: consecutive user messages group tightly, images render as an in-bubble collage, long prompts fold only past 22rem, and hover reveals timestamp, copy, and the official inline edit-and-resend (on agents that support rewind). Reply actions (copy, translate, fork, create task, model, tokens, time) appear on hover (always shown on the last reply); live tok/s speed is off by default. Sending pins your message 24px from the top so the reply grows downward.
-- <strong>Minimap, whole-thread find, citations &amp; Carbon theme</strong>: desktop shows a left-edge timeline minimap with hover preview and click-to-jump; ⌘/Ctrl+F (or header “…” menu) searches the entire conversation including unloaded history and auto-expands folded hits; quoting creates composer citation chips whose sent cards jump back and highlight for 2s; code blocks gain a line-wrap toggle and shell blocks add “Run in terminal” (pastes without executing); Appearance adds the pure-black “Carbon” theme preset.
+- Expand reads for contents and line numbers. New files show their contents; overwrites, appends, and edits show actual before/after diffs. Saved diffs are available when you reopen a conversation. Older records without the original contents cannot show a comparison.
 
 </details>
 

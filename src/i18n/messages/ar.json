@@ -106,8 +106,7 @@
         "green": "Green",
         "blue": "Blue",
         "yellow": "Yellow",
-        "violet": "Violet",
-        "carbon": "كربوني"
+        "violet": "Violet"
       }
     },
     "customStyle": {
@@ -267,24 +266,6 @@
       "conversation": "منطقة المحادثة"
     },
     "pageDescription": "السمة والألوان والتكبير والخطوط وطريقة عرض منطقة المحادثة.",
-    "chatView": {
-      "styleTitle": "نمط المحادثة",
-      "styleDescription": "النمط المدمج يطوي خطوات كل رد في سطر واحد (نمط T3 Code). يمكنك العودة إلى الخط الزمني الكلاسيكي في أي وقت.",
-      "styleCompact": "مدمج (نمط T3)",
-      "styleTimeline": "الخط الزمني (كلاسيكي)",
-      "toolVisibilityTitle": "عرض استدعاءات الأدوات",
-      "toolVisibilityDescription": "تحكم في استدعاءات الأدوات الظاهرة داخل الردود في العرض المدمج.",
-      "toolVisibility": {
-        "showAll": "إظهار الكل",
-        "hideSuccessful": "إخفاء الناجحة",
-        "hideAll": "إخفاء الكل",
-        "zen": "وضع التركيز"
-      },
-      "liveSpeedTitle": "سرعة الإخراج المباشرة",
-      "liveSpeedDescription": "إظهار سرعة الرموز (tok/s) في سطر العمل أثناء رد الوكيل.",
-      "minimapTitle": "خريطة مصغّرة للخط الزمني",
-      "minimapDescription": "إظهار شريط مصغّر على حافة المحادثة للمعاينة والانتقال السريع على سطح المكتب."
-    },
     "streamingReveal": {
       "sectionTitle": "عرض النص المتدفق بسلاسة",
       "sectionDescription": "على اتصال بطيء أو غير مستقر تصل الردود على دفعات. اعرضها بوتيرة ثابتة بتأخير بسيط. لا تأثير لها عندما يكون الاتصال سلسًا."
@@ -14714,53 +14695,6 @@
     "steer": "مداخلة",
     "queue": "انتظار",
     "note": "يستقبل Claude Code وCodex وGrok وKiro وAntigravity الرسالة داخل الدور الجاري ويقرؤونها بعد الخطوة الحالية. أما الوكلاء الآخرون فيوقفون الدور ويبدؤون من جديد برسالتك، فتضيع الخطوة التي قُطعت؛ اختر «انتظار» إن أردت أن يُنهوا أولًا."
-  },
-  "CompactView": {
-    "working": "جارٍ العمل",
-    "worked": "تم العمل",
-    "workedFor": "استغرق العمل {time}",
-    "workingFor": "جارٍ العمل منذ {time}",
-    "groupCommands": "{count, plural, zero {لم يُنفَّذ أي أمر} one {نفّذ أمراً واحداً} two {نفّذ أمرين} few {نفّذ # أوامر} many {نفّذ # أمراً} other {نفّذ # أمر}}",
-    "groupEditedFiles": "{count, plural, zero {لم يُعدَّل أي ملف} one {عدّل ملفاً واحداً} two {عدّل ملفين} few {عدّل # ملفات} many {عدّل # ملفاً} other {عدّل # ملف}}",
-    "groupAgents": "{count, plural, zero {لم يُشغَّل أي وكيل فرعي} one {شغّل وكيلاً فرعياً واحداً} two {شغّل وكيلين فرعيين} few {شغّل # وكلاء فرعيين} many {شغّل # وكيلاً فرعياً} other {شغّل # وكيل فرعي}}",
-    "groupMcp": "{count, plural, zero {لا استدعاءات MCP} one {استدعاء MCP واحد} two {استدعاءا MCP} few {# استدعاءات MCP} many {# استدعاءً MCP} other {# استدعاء MCP}}",
-    "groupWeb": "{count, plural, zero {لم تُفتح أي صفحة ويب} one {فتح صفحة ويب واحدة} two {فتح صفحتي ويب} few {فتح # صفحات ويب} many {فتح # صفحة ويب} other {فتح # صفحة ويب}}",
-    "groupReadFiles": "{count, plural, zero {لم يُقرأ أي ملف} one {قرأ ملفاً واحداً} two {قرأ ملفين} few {قرأ # ملفات} many {قرأ # ملفاً} other {قرأ # ملف}}",
-    "groupSearches": "{count, plural, zero {لم يبحث} one {بحث مرة واحدة} two {بحث مرتين} few {بحث # مرات} many {بحث # مرة} other {بحث # مرة}}",
-    "groupThoughts": "{count, plural, =1 {تفكير} other {تفكير (×#)}}",
-    "groupOther": "{count, plural, zero {لا خطوات أخرى} one {خطوة أخرى واحدة} two {خطوتان أخريان} few {# خطوات أخرى} many {# خطوة أخرى} other {# خطوة أخرى}}",
-    "files": "{count, plural, one {ملف واحد} other {# ملفات}}",
-    "expandSteps": "توسيع الخطوات",
-    "collapseSteps": "طي الخطوات",
-    "openInDiffPanel": "فتح في لوحة الفروقات",
-    "changedFilesTitle": "{count, plural, one {تم تعديل ملف واحد} other {تم تعديل # ملفات}}",
-    "expandAllDirs": "توسيع الكل",
-    "collapseAllDirs": "طي الكل",
-    "fileAddedBadge": "جديد",
-    "fileRemovedBadge": "محذوف",
-    "previewFile": "معاينة",
-    "closePreview": "إغلاق المعاينة",
-    "loadingPreview": "جارٍ تحميل المعاينة…",
-    "citationJumpTitle": "الانتقال إلى الرسالة المقتبسة",
-    "citationJumpAria": "الانتقال إلى الرسالة المقتبسة",
-    "expandQuote": "توسيع الاقتباس",
-    "collapseQuote": "طي الاقتباس",
-    "removeQuote": "إزالة الاقتباس",
-    "minimapLabel": "الخط الزمني للمحادثة",
-    "minimapTurnAria": "الانتقال إلى الرسالة {index}",
-    "minimapEmptyPrompt": "(بدون نص)",
-    "minimapNoReply": "(لا يوجد رد بعد)",
-    "findInConversation": "بحث في المحادثة",
-    "findPlaceholder": "بحث في المحادثة…",
-    "findCaseSensitive": "مطابقة حالة الأحرف",
-    "findPrevious": "المطابقة السابقة",
-    "findNext": "المطابقة التالية",
-    "findClose": "إغلاق البحث",
-    "codeWrap": "تفعيل التفاف الأسطر",
-    "codeUnwrap": "إيقاف التفاف الأسطر",
-    "runInTerminal": "تشغيل في الطرفية",
-    "runInTerminalHint": "لصق الأمر في طرفية جديدة (اضغط Enter للتشغيل)",
-    "pastedToTerminal": "تم لصق الأمر في طرفية جديدة — اضغط Enter للتشغيل"
   },
   "UsageLimits": {
     "tabLimits": "الحدود",

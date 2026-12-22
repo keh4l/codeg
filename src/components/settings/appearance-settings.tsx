@@ -67,7 +67,6 @@ import { WorkspaceBackgroundSection } from "./workspace-background-section"
 import { IslandGapSection } from "./island-gap-section"
 import { CustomStyleSection } from "./custom-style-section"
 import { ChatHtmlSettingsSection } from "./chat-html-settings"
-import { ChatViewSettingsSection } from "./chat-view-settings-section"
 import { StreamingRevealSettingsSection } from "./streaming-reveal-settings"
 
 /**
@@ -463,9 +462,6 @@ export function AppearanceSettings() {
         </SettingsGroup>
 
         <SettingsGroup label={t("groups.conversation")}>
-          {/* ===== Chat view (keh4l: T3-style compact / timeline) ===== */}
-          <ChatViewSettingsSection />
-
           {/* ===== Chat animations ===== */}
           <SettingsSection
             icon={Sparkles}

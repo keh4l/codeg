@@ -143,8 +143,6 @@ pub use codeg_acp::commands::terminal;
 pub use codeg_core::commands::token_usage;
 pub mod tab_sync;
 pub mod translation;
-/// keh4l build: whole-transcript find and minimap for the T3-style chat view.
-pub mod transcript_view;
 pub mod turn_window;
 pub mod usage_limits;
 pub mod version_control;

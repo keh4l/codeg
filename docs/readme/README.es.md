@@ -58,7 +58,7 @@
     <td width="50%" valign="top">🗣️ <strong>Intervenir en cualquier momento</strong><br/>Mientras el agente responde, la tecla de envío mete tu mensaje en el turno en curso y el agente lo lee tras el paso actual; con ⌘/Ctrl lo pones en cola para después. Se puede intervenir en cualquier agente. La cola vive en el servidor, así que sobrevive a una recarga y te sigue a otro dispositivo; al detener o si hay un error, la cola se pausa hasta que digas continuar.</td>
   </tr>
   <tr>
-    <td width="50%" valign="top">✨ <strong>Vista compacta estilo T3</strong><br/>Pliega el trabajo de cada respuesta en una sola línea «Trabajó Xs» y muestra solo el paso activo al ejecutarse; cambia las tarjetas por un árbol de archivos modificados y revela el pie al pasar el cursor. Incluye cuatro niveles de herramientas, minimapa lateral, búsqueda ⌘/Ctrl+F en todo el hilo, citas con salto al origen, ajuste de línea y «Ejecutar en terminal» en código, y tema negro puro «Carbón». Revertible en Ajustes.</td>
+    <td width="50%" valign="top">📄 <strong>Tarjetas de archivos de Antigravity desplegables</strong><br/>Las lecturas muestran el contenido y los números de línea, los archivos nuevos su contenido, y las sobrescrituras, los añadidos y las ediciones las diferencias reales, también al reabrir la conversación.</td>
     <td width="50%" valign="top">🛰️ <strong>Acceso remoto más ágil</strong><br/>Con la versión web por una IP pública: tras recargar se puede escribir en un segundo o así, el último turno de una conversación larga se ve en menos de un segundo y volver a una conversación que acabas de ver ya no se queda en «Conectando». Si la red falla un momento, lo que faltó llega solo, sin aviso de reconexión ni texto perdido.</td>
   </tr>
   <tr>
@@ -260,16 +260,10 @@
 </details>
 
 <details>
-<summary>Detalles de <strong>Vista compacta estilo T3</strong></summary>
+<summary><strong>Tarjetas de archivos de Antigravity desplegables</strong>: detalles</summary>
 <br/>
 
-- <strong>Activa por defecto y reversible</strong>: cambia al instante entre «Compacto (estilo T3)» y «Línea de tiempo (clásico)» en Ajustes → Apariencia → Estilo de conversación (guardado por dispositivo).
-- <strong>Línea en vivo y plegado automático</strong>: mientras el agente trabaja, «Trabajando durante Xs» es un temporizador con un destello que lo recorre; cada grupo de herramientas terminado se resume en una línea («Leyó 2 archivos, buscó una vez»), el texto intermedio sigue en su sitio y el paso en curso tiene su propia línea con destello: al pulsarla se abre ese grupo. Al terminar, la misma línea pasa a «Trabajó durante Xs ›» y lo anterior a la respuesta se pliega; al abrirla vuelven esas líneas de resumen, y cada grupo abre sus pasos en una caja corta con desplazamiento propio y bordes difuminados. Abrir o cerrar mantiene en su sitio la línea pulsada. Los errores sin resolver, permisos pendientes, preguntas, planes, subagentes activos e imágenes generadas siempre quedan fuera del pliegue; una ronda que abriste mientras se ejecutaba sigue abierta.
-- <strong>Cuatro niveles de herramientas</strong>: Mostrar todo, Ocultar exitosas, Ocultar todo y Modo zen en Ajustes o en el menú «…» de la cabecera.
-- <strong>Árbol de archivos y panel diff</strong>: directorios encadenados compactados, desplegado hasta 8 archivos y virtualizado sobre 250 filas. Clic abre el diff; nuevos HTML/Markdown/imágenes tienen vista previa integrada; las filas de edición también abren el diff en un clic.
-- <strong>Tarjetas de archivos de Antigravity</strong>: Despliega las lecturas para ver el contenido y los números de línea tanto en la vista compacta como en la línea de tiempo. Los archivos nuevos muestran su contenido; las sobrescrituras, los añadidos al final y las ediciones muestran las diferencias reales. Puedes volver a ver las diferencias guardadas al reabrir la conversación. Los historiales antiguos sin el contenido original no muestran una comparación.
-- <strong>Burbujas agrupadas y pie al pasar el cursor</strong>: mensajes seguidos agrupados, collage de imágenes dentro de la burbuja, plegado solo sobre 22rem y acciones al pasar el cursor (hora, copiar y edición en línea con reenvío de la versión oficial en agentes compatibles). El pie de respuesta aparece al pasar el cursor (siempre visible en la última); tok/s oculto por defecto. Enviar fija tu mensaje a 24px del borde superior.
-- <strong>Minimapa, búsqueda total, citas y tema Carbón</strong>: minimapa en escritorio, ⌘/Ctrl+F busca en todo el historial (cargando turnos antiguos y abriendo pliegues), citas clicables que saltan y resaltan 2s el origen, ajuste de líneas y pegado en nueva terminal sin ejecutar en bloques shell, y tema negro puro «Carbón».
+- Despliega las lecturas para ver el contenido y los números de línea. Los archivos nuevos muestran su contenido; las sobrescrituras, los añadidos al final y las ediciones muestran las diferencias reales. Puedes volver a ver las diferencias guardadas al reabrir la conversación. Los historiales antiguos sin el contenido original no muestran una comparación.
 
 </details>
 

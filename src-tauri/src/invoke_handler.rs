@@ -1127,8 +1127,6 @@ mod keh4l {
         crate::commands::conversations::filter_live_tab_targets,
         crate::commands::tab_sync::get_tab_sync_settings,
         crate::commands::tab_sync::set_tab_sync_settings,
-        crate::commands::transcript_view::search_conversation,
-        crate::commands::transcript_view::get_conversation_minimap,
         crate::commands::translation::get_translation_settings,
         crate::commands::translation::get_translation_api_key,
         crate::commands::translation::save_translation_settings,

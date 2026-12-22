@@ -1,12 +1,12 @@
 //! Parsed conversation details, kept while their transcript is unchanged
 //! (fork).
 //!
-//! Opening a conversation asks the server for its detail window, its minimap
-//! and its navigator outline at once, and scrolling up asks for page after
-//! page — and each of those parses the agent's whole transcript again. A
-//! long Claude Code session takes the better part of a second to parse on a
-//! slow core, so on a remote client the same parse ran three times in a row
-//! at every open and once more per page.
+//! Opening a conversation asks the server for its detail window and its
+//! navigator outline at once, and scrolling up asks for page after page —
+//! and each of those parses the agent's whole transcript again. A long
+//! Claude Code session takes the better part of a second to parse on a slow
+//! core, so on a remote client the same parse ran several times in a row at
+//! every open and once more per page.
 //!
 //! This keeps the last few parses, keyed by transcript, each with a
 //! fingerprint of the files it was read from taken BEFORE the parse: a later
@@ -275,7 +275,7 @@ mod tests {
             calls: AtomicUsize::new(0),
         });
 
-        // Three requests at once (detail, minimap, outline): one parse.
+        // Three requests at once (detail, outline, ...): one parse.
         let threads: Vec<_> = (0..3)
             .map(|_| {
                 let parser = Arc::clone(&parser);

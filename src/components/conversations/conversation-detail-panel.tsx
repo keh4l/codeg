@@ -57,8 +57,7 @@ import {
 } from "@/stores/tab-store"
 import { computeRects, leafIds } from "@/lib/tab-group-layout"
 import { cn, copyTextToClipboard, randomUUID } from "@/lib/utils"
-import { createCitationItem } from "@/components/message/compact/citation"
-import type { SelectionQuoteSource } from "@/components/message/selection-action-bubble"
+import { buildQuotedMarkdown } from "@/lib/message-quote"
 import { loadImageBase64 } from "@/lib/conversation-images"
 import { useConnectionLifecycle } from "@/hooks/use-connection-lifecycle"
 import { type QueuedMessage } from "@/hooks/use-message-queue"
@@ -2612,16 +2611,13 @@ export const ConversationTabView = memo(function ConversationTabView({
     setComposerInject(null)
   }, [])
 
-  // Quote a transcript selection into the composer as a backlink-capable
-  // citation chip. A fresh object every time so quoting twice still re-fires.
-  const handleQuoteSelection = useCallback(
-    (selected: string, source?: SelectionQuoteSource) => {
-      const cite = createCitationItem(selected, source)
-      if (!cite) return
-      setComposerInject({ cite })
-    },
-    []
-  )
+  // Quote a transcript selection into the composer. A fresh object every time so
+  // quoting the same passage twice still re-fires the composer's inject effect.
+  const handleQuoteSelection = useCallback((selected: string) => {
+    const quoted = buildQuotedMarkdown(selected)
+    if (!quoted) return
+    setComposerInject({ text: quoted, mode: "append" })
+  }, [])
 
   /**
    * "Ask about this selection": the selection bubble opens this conversation's

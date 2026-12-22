@@ -58,7 +58,7 @@
     <td width="50%" valign="top">🗣️ <strong>Intervir a qualquer momento</strong><br/>Enquanto o agente responde, a tecla de enviar coloca a sua mensagem no turno em andamento, e o agente a lê depois da etapa atual; com ⌘/Ctrl ela vai para a fila, para depois do turno. Dá para intervir com qualquer agente. A fila fica no servidor, então sobrevive a um recarregamento e acompanha você em outro dispositivo; parar ou um erro pausam a fila até você mandar continuar.</td>
   </tr>
   <tr>
-    <td width="50%" valign="top">✨ <strong>Visualização compacta estilo T3</strong><br/>Recolhe o trabalho de cada resposta em uma linha “Trabalhou por Xs” e exibe apenas o passo atual durante a execução; troca os cartões por uma árvore de arquivos alterados e mostra o rodapé ao passar o mouse. Inclui quatro níveis de ferramentas, minimapa lateral, busca ⌘/Ctrl+F em toda a conversa, citações clicáveis de volta à origem, quebra de linha e “Executar no terminal” em código, e tema preto puro “Carbono”.</td>
+    <td width="50%" valign="top">📄 <strong>Cartões de arquivo do Antigravity expansíveis</strong><br/>As leituras mostram o conteúdo e os números de linha, os arquivos novos seu conteúdo, e as sobrescritas, os acréscimos e as edições as diferenças reais, também ao reabrir a conversa.</td>
     <td width="50%" valign="top">🛰️ <strong>Acesso remoto mais ágil</strong><br/>Usando a versão web por um IP público: cerca de um segundo do recarregamento até poder digitar, o último turno de uma conversa longa visível em menos de um segundo, e voltar a uma conversa que você acabou de ver não fica mais em “Conectando”. Uma oscilação da rede é compensada sozinha: sem aviso de reconexão, sem perder texto.</td>
   </tr>
   <tr>
@@ -260,16 +260,10 @@
 </details>
 
 <details>
-<summary>Detalhes sobre <strong>Visualização compacta estilo T3</strong></summary>
+<summary><strong>Cartões de arquivo do Antigravity expansíveis</strong>: detalhes</summary>
 <br/>
 
-- <strong>Ativa por padrão, reversível a qualquer momento</strong>: alterne instantaneamente entre “Compacto (estilo T3)” e “Linha do tempo (clássico)” em Configurações → Aparência → Estilo da conversa (salvo por dispositivo).
-- <strong>Linha ao vivo e recolhimento automático</strong>: enquanto o agente trabalha, “Trabalhando há Xs” é uma linha de tempo com um brilho que a percorre; cada grupo de ferramentas concluído vira uma linha de resumo (“Leu 2 arquivos, buscou uma vez”), o texto intermediário fica no lugar e o passo em andamento tem sua própria linha com brilho — clicar nela abre esse grupo. Ao terminar, a mesma linha vira ali mesmo “Trabalhou por Xs ›” e tudo antes da resposta se recolhe; ao abrir, voltam essas linhas de resumo, e cada grupo mostra seus passos numa caixa curta com rolagem própria e bordas esmaecidas. Abrir ou fechar mantém a linha clicada no lugar. Falhas não recuperadas, aprovações pendentes, perguntas, planos, subagentes ativos e imagens geradas ficam sempre fora do recolhimento; um turno aberto durante a execução continua aberto.
-- <strong>Quatro níveis de ferramentas</strong>: Mostrar tudo, Ocultar bem-sucedidas, Ocultar tudo e Modo zen nas Configurações ou no menu “…” do cabeçalho.
-- <strong>Árvore de arquivos e diff</strong>: diretórios únicos mesclados, expandido até 8 arquivos, virtualizado acima de 250 linhas; clique abre o painel de diff, novos HTML/Markdown/imagens têm pré-visualização inline e linhas de edição também abrem o diff diretamente.
-- <strong>Cartões de arquivo do Antigravity</strong>: Expanda as leituras para ver o conteúdo e os números de linha nas visualizações compacta e de linha do tempo. Arquivos novos mostram seu conteúdo; sobrescritas, acréscimos ao fim e edições mostram as diferenças reais entre antes e depois. As diferenças salvas continuam visíveis ao reabrir a conversa. Registros antigos sem o conteúdo original não exibem uma comparação.
-- <strong>Balões agrupados e rodapé no hover</strong>: mensagens seguidas agrupadas, colagem de imagens dentro do balão, recolhimento só acima de 22rem e ações no hover (hora, copiar e edição inline com reenvio da versão oficial nos agentes compatíveis). O rodapé da resposta aparece no hover (sempre visível na última); tok/s desativado por padrão. Enviar fixa sua mensagem a 24px do topo.
-- <strong>Minimapa, busca completa, citações e tema Carbono</strong>: minimapa no desktop, ⌘/Ctrl+F pesquisa todo o histórico (carregando turnos antigos e abrindo seções recolhidas), citações clicáveis que saltam e destacam por 2s, quebra de linha e colagem sem executar em novo terminal para blocos shell, e tema preto puro “Carbono”.
+- Expanda as leituras para ver o conteúdo e os números de linha. Arquivos novos mostram seu conteúdo; sobrescritas, acréscimos ao fim e edições mostram as diferenças reais entre antes e depois. As diferenças salvas continuam visíveis ao reabrir a conversa. Registros antigos sem o conteúdo original não exibem uma comparação.
 
 </details>
 

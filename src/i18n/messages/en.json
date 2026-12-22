@@ -106,8 +106,7 @@
         "green": "Green",
         "blue": "Blue",
         "yellow": "Yellow",
-        "violet": "Violet",
-        "carbon": "Carbon"
+        "violet": "Violet"
       }
     },
     "customStyle": {
@@ -267,24 +266,6 @@
       "conversation": "Conversation area"
     },
     "pageDescription": "Theme, colors, zoom, fonts, and how the conversation area looks.",
-    "chatView": {
-      "styleTitle": "Conversation style",
-      "styleDescription": "Compact folds each reply's steps into a single line (T3 Code style). Switch back to Timeline for the classic vertical rail.",
-      "styleCompact": "Compact (T3 style)",
-      "styleTimeline": "Timeline (classic)",
-      "toolVisibilityTitle": "Tool calls",
-      "toolVisibilityDescription": "Control how many tool rows appear inside replies in compact view.",
-      "toolVisibility": {
-        "showAll": "Show all",
-        "hideSuccessful": "Hide successful",
-        "hideAll": "Hide all",
-        "zen": "Zen mode"
-      },
-      "liveSpeedTitle": "Live output speed",
-      "liveSpeedDescription": "Show live token speed (tok/s) on the working line while the agent replies.",
-      "minimapTitle": "Timeline minimap",
-      "minimapDescription": "Show a compact jump-and-preview rail along the edge of the conversation on desktop."
-    },
     "streamingReveal": {
       "sectionTitle": "Smooth streaming text",
       "sectionDescription": "Over a slow or unsteady connection a reply arrives in bursts. Show it at a steady pace instead, a moment behind. No effect while the connection is smooth."
@@ -14714,53 +14695,6 @@
     "steer": "Steer",
     "queue": "Queue",
     "note": "Claude Code, Codex, Grok, Kiro and Antigravity take the message into the running turn and read it after the step at hand. Other agents stop the turn and start again with your message, which drops the step that was cut off; pick Queue if you'd rather they finish first."
-  },
-  "CompactView": {
-    "working": "Working",
-    "worked": "Worked",
-    "workedFor": "Worked for {time}",
-    "workingFor": "Working for {time}",
-    "groupCommands": "{count, plural, one {ran # command} other {ran # commands}}",
-    "groupEditedFiles": "{count, plural, one {edited # file} other {edited # files}}",
-    "groupAgents": "{count, plural, one {started # sub-agent} other {started # sub-agents}}",
-    "groupMcp": "{count, plural, one {made # MCP call} other {made # MCP calls}}",
-    "groupWeb": "{count, plural, one {looked up # web page} other {looked up # web pages}}",
-    "groupReadFiles": "{count, plural, one {read # file} other {read # files}}",
-    "groupSearches": "{count, plural, one {searched once} other {searched # times}}",
-    "groupThoughts": "{count, plural, =1 {thought} other {thought (×#)}}",
-    "groupOther": "{count, plural, one {# other step} other {# other steps}}",
-    "files": "{count, plural, one {# file} other {# files}}",
-    "expandSteps": "Expand steps",
-    "collapseSteps": "Collapse steps",
-    "openInDiffPanel": "Open in diff panel",
-    "changedFilesTitle": "{count, plural, one {1 file changed} other {# files changed}}",
-    "expandAllDirs": "Expand all",
-    "collapseAllDirs": "Collapse all",
-    "fileAddedBadge": "New",
-    "fileRemovedBadge": "Del",
-    "previewFile": "Preview",
-    "closePreview": "Close preview",
-    "loadingPreview": "Loading preview…",
-    "citationJumpTitle": "Jump to quoted message",
-    "citationJumpAria": "Jump to quoted message",
-    "expandQuote": "Expand quote",
-    "collapseQuote": "Collapse quote",
-    "removeQuote": "Remove quote",
-    "minimapLabel": "Conversation timeline",
-    "minimapTurnAria": "Jump to message {index}",
-    "minimapEmptyPrompt": "(No text)",
-    "minimapNoReply": "(No reply yet)",
-    "findInConversation": "Find in conversation",
-    "findPlaceholder": "Find in conversation…",
-    "findCaseSensitive": "Match case",
-    "findPrevious": "Previous match",
-    "findNext": "Next match",
-    "findClose": "Close find",
-    "codeWrap": "Wrap lines",
-    "codeUnwrap": "Unwrap lines",
-    "runInTerminal": "Run in terminal",
-    "runInTerminalHint": "Paste command into a new terminal (press Enter to run)",
-    "pastedToTerminal": "Pasted command into new terminal — press Enter to run"
   },
   "UsageLimits": {
     "tabLimits": "Limits",

@@ -5,13 +5,11 @@ import {
   useCallback,
   useEffect,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ComponentProps,
   type ReactNode,
-  type RefObject,
 } from "react"
 import {
   isLiveTurnId,
@@ -148,34 +146,7 @@ import {
   VirtualizedMessageThread,
   type ViewportTop,
 } from "@/components/message/virtualized-message-thread"
-import {
-  SelectionActionBubble,
-  type SelectionQuoteSource,
-} from "@/components/message/selection-action-bubble"
-import { useChatViewPrefs } from "@/lib/chat-view-prefs"
-import {
-  CompactThreadProvider,
-  useCompactRound,
-} from "./compact/compact-thread"
-import {
-  SEND_ANCHOR_TOP_PX,
-  sendAnchorSpacerHeight,
-} from "./compact/anchor-spacer"
-import { ChangedFilesTree } from "./compact/changed-files-tree"
-import { ReplyMetaFooter } from "./compact/reply-meta-footer"
-import {
-  CompactUserBubble,
-  type UserBubbleGroupPosition,
-} from "./compact/user-bubble"
-import {
-  TimelineMinimap,
-  type MinimapLocalTurn,
-} from "./compact/timeline-minimap"
-import { ThreadFindBar, type LocalSearchTurn } from "./compact/thread-find-bar"
-import {
-  CitationJumpProvider,
-  type CitationJumpHandler,
-} from "./compact/citation-card"
+import { SelectionActionBubble } from "@/components/message/selection-action-bubble"
 import type { MessageNavEntry } from "@/components/message/conversation-message-nav"
 import type { MessageScrollContextValue } from "@/components/message/message-scroll-context"
 import {
@@ -283,7 +254,7 @@ interface MessageListViewProps {
    * read-only surfaces (sub-agent dialog, task transcripts), which then offer
    * copy alone. MUST be referentially stable.
    */
-  onQuoteSelection?: (text: string, source?: SelectionQuoteSource) => void
+  onQuoteSelection?: (text: string) => void
   /**
    * Ask a question about a text selection made in this transcript: the
    * selection bubble's "ask" entry opens what this returns — the host's ask
@@ -1655,9 +1626,6 @@ const HistoricalMessageGroup = memo(function HistoricalMessageGroup({
   onForkFromTurn,
   forkDisabled = false,
   isThreadTail = false,
-  compact = false,
-  userGroupPos = "solo",
-  turnIndices,
   previousUserGroup = null,
   checkKey,
   onEditUserTurn,
@@ -1679,10 +1647,6 @@ const HistoricalMessageGroup = memo(function HistoricalMessageGroup({
   /** Whether nothing follows this group in the thread — the one position where
    *  a turn the backend cannot name still forks where the user pointed. */
   isThreadTail?: boolean
-  /** keh4l build: T3-style compact conversation view. */
-  compact?: boolean
-  userGroupPos?: UserBubbleGroupPosition
-  turnIndices?: readonly number[]
   /** The owner's message this reply answers (10.3). */
   previousUserGroup?: ResolvedMessageGroup | null
   /** The reply's key in the thread: a selection in it is checked as a
@@ -1699,7 +1663,6 @@ const HistoricalMessageGroup = memo(function HistoricalMessageGroup({
   // it mounts on its way (`dimmed`): the virtual list bringing a stored one
   // back never replays it.
   const [risesIn] = useState(dimmed && group.role === "user")
-  const [touchFooterRevealed, setTouchFooterRevealed] = useState(false)
   const [editing, setEditing] = useState(false)
   const checks = useMessageChecks()
   if (group.role === "system") {
@@ -1721,9 +1684,6 @@ const HistoricalMessageGroup = memo(function HistoricalMessageGroup({
     ? sourceTurns[sourceTurns.length - 1]
     : null
   const forkPointUnnamed = isForkPointUnnamed(forkPoint, isThreadTail)
-  const turnIds = sourceTurns?.length
-    ? sourceTurns.map((t) => t.id)
-    : [group.id]
   const replyText =
     group.role === "assistant" && isResponseComplete
       ? extractTextFromParts(group.parts)
@@ -1735,86 +1695,11 @@ const HistoricalMessageGroup = memo(function HistoricalMessageGroup({
     group.role === "user" && sourceTurns?.length ? sourceTurns[0] : null
   const canEdit = !!onEditUserTurn && editable && !dimmed && editTurn !== null
 
-  if (compact && group.role === "user") {
-    const userParts = withoutDelegationResults(group.parts)
-    return (
-      <>
-        {editing && editTurn && onEditUserTurn ? (
-          <UserMessageEditor
-            initialText={unescapeComposerText(extractTextFromParts(userParts))}
-            disabled={editDisabled}
-            onCancel={() => setEditing(false)}
-            onSubmit={async (text) => {
-              if (await onEditUserTurn(editTurn.id, text)) setEditing(false)
-            }}
-          />
-        ) : (
-          <CompactUserBubble
-            parts={userParts}
-            images={group.images}
-            resources={group.resources}
-            timestamp={
-              group.completed_at ?? sourceTurns?.[0]?.timestamp ?? null
-            }
-            groupPos={userGroupPos}
-            risesIn={risesIn}
-            dimmed={dimmed}
-            editDisabled={editDisabled}
-            onStartEdit={canEdit ? () => setEditing(true) : undefined}
-          />
-        )}
-        <DelegationResultsAttached
-          parts={group.parts}
-          sourceTurns={sourceTurns}
-        />
-      </>
-    )
-  }
-
-  const forkAction =
-    onForkFromTurn && isResponseComplete && forkPoint
-      ? () => {
-          onForkFromTurn(forkPoint.source_turn_id ?? forkPoint.id)
-        }
-      : undefined
-  const checkAction =
-    checks && replyText
-      ? () =>
-          checks.check({
-            message: replyText,
-            asked: askedOf(),
-            quote: null,
-          })
-      : undefined
-  const replyTextList = isResponseComplete
-    ? collectReplyTexts(group.parts)
-    : undefined
-  const thinkingTextList = isResponseComplete
-    ? collectThinkingTexts(group.parts)
-    : undefined
-
   return (
     // Dimmed while the message is on its way (not yet stored); it brightens
     // into place rather than at once.
     <div
-      className={cn(
-        "transition-opacity duration-300",
-        dimmed && "opacity-70",
-        compact && group.role === "assistant" && "compact-reply-group"
-      )}
-      onPointerUp={
-        compact && group.role === "assistant"
-          ? (event) => {
-              if (event.pointerType !== "touch") return
-              const target = event.target as HTMLElement | null
-              if (
-                target?.closest("button, a, input, textarea, [role='button']")
-              )
-                return
-              setTouchFooterRevealed((v) => !v)
-            }
-          : undefined
-      }
+      className={cn("transition-opacity duration-300", dimmed && "opacity-70")}
     >
       <Message
         from={group.role}
@@ -1867,8 +1752,6 @@ const HistoricalMessageGroup = memo(function HistoricalMessageGroup({
               roundOpen={roundOpen}
               onRoundOpenChange={onRoundOpenChange}
               foldEpoch={foldEpoch}
-              turnIds={turnIds}
-              turnIndices={turnIndices}
             />
           </MessageContent>
         )}
@@ -1879,61 +1762,60 @@ const HistoricalMessageGroup = memo(function HistoricalMessageGroup({
       {checks && replyText ? (
         <CheckMarks text={replyText} askedOf={askedOf} />
       ) : null}
-      {showStats &&
-        group.role === "assistant" &&
-        sourceTurns &&
-        (compact ? (
-          <ChangedFilesTree
-            sourceTurns={sourceTurns}
-            isResponseComplete={isResponseComplete}
-          />
-        ) : (
-          <ReplyArtifacts
-            sourceTurns={sourceTurns}
-            isResponseComplete={isResponseComplete}
-          />
-        ))}
-      {showStats &&
-        group.role === "assistant" &&
-        (compact ? (
-          <ReplyMetaFooter
-            usage={group.usage}
-            duration_ms={group.duration_ms}
-            model={group.model}
-            models={group.models}
-            previousUserIndex={previousUserIndex}
-            isResponseComplete={isResponseComplete}
-            copyText={replyText}
-            replyTexts={replyTextList}
-            thinkingTexts={thinkingTextList}
-            completedAt={group.completed_at}
-            forkDisabled={forkDisabled || forkPointUnnamed}
-            forkDisabledReason={forkPointUnnamed ? "unnamed" : "busy"}
-            onForkFromHere={forkAction}
-            onCheck={checkAction}
-            alwaysVisible={isThreadTail}
-            touchRevealed={touchFooterRevealed}
-          />
-        ) : (
-          <TurnStats
-            usage={group.usage}
-            duration_ms={group.duration_ms}
-            model={group.model}
-            models={group.models}
-            previousUserIndex={previousUserIndex}
-            isResponseComplete={isResponseComplete}
-            // The row shows nothing until the reply is done; joining all of a
-            // long reply's prose on every batch while it streams bought nothing.
-            copyText={replyText}
-            replyTexts={replyTextList}
-            thinkingTexts={thinkingTextList}
-            completedAt={group.completed_at}
-            forkDisabled={forkDisabled || forkPointUnnamed}
-            forkDisabledReason={forkPointUnnamed ? "unnamed" : "busy"}
-            onForkFromHere={forkAction}
-            onCheck={checkAction}
-          />
-        ))}
+      {showStats && group.role === "assistant" && sourceTurns && (
+        <ReplyArtifacts
+          sourceTurns={sourceTurns}
+          isResponseComplete={isResponseComplete}
+        />
+      )}
+      {showStats && group.role === "assistant" && (
+        <TurnStats
+          usage={group.usage}
+          duration_ms={group.duration_ms}
+          model={group.model}
+          models={group.models}
+          previousUserIndex={previousUserIndex}
+          isResponseComplete={isResponseComplete}
+          // The row shows nothing until the reply is done; joining all of a
+          // long reply's prose on every batch while it streams bought nothing.
+          copyText={replyText}
+          replyTexts={
+            isResponseComplete ? collectReplyTexts(group.parts) : undefined
+          }
+          thinkingTexts={
+            isResponseComplete ? collectThinkingTexts(group.parts) : undefined
+          }
+          completedAt={group.completed_at}
+          forkDisabled={forkDisabled || forkPointUnnamed}
+          forkDisabledReason={forkPointUnnamed ? "unnamed" : "busy"}
+          onForkFromHere={
+            // Gated on a settled turn — forking mid-stream would name a message
+            // the agent is still writing.
+            //
+            // `source_turn_id` first: a turn produced in THIS session is named
+            // `live-…`, which the backend cannot resolve against its own parse
+            // — sending it forked at the tail and produced a copy of the parent.
+            // The post-turn reparse backfills the parser's name; `id` is the
+            // right answer only for turns that came from the parser already,
+            // and for the newest reply, where the tail IS the fork point.
+            onForkFromTurn && isResponseComplete && forkPoint
+              ? () => {
+                  onForkFromTurn(forkPoint.source_turn_id ?? forkPoint.id)
+                }
+              : undefined
+          }
+          onCheck={
+            checks && replyText
+              ? () =>
+                  checks.check({
+                    message: replyText,
+                    asked: askedOf(),
+                    quote: null,
+                  })
+              : undefined
+          }
+        />
+      )}
     </div>
   )
 })
@@ -2010,163 +1892,18 @@ function LiveActivityBar({
   )
 }
 
-/** What the compact view's `holdInPlace` needs from the thread's
- *  stick-to-bottom scroller, handed out from inside it. */
-interface ThreadScrollHandle {
-  scrollRef: RefObject<HTMLElement | null>
-  stopScroll: () => void
-}
-
-/** keh4l build: mirrors the stick-to-bottom scroller into `handleRef` for
- *  `holdInPlace` (the compact thread's provider sits outside it). */
-function ThreadScrollBridge({
-  handleRef,
-}: {
-  handleRef: RefObject<ThreadScrollHandle | null>
-}) {
-  const { scrollRef, stopScroll } = useStickToBottomContext()
-  useLayoutEffect(() => {
-    handleRef.current = { scrollRef, stopScroll }
-    return () => {
-      handleRef.current = null
-    }
-  }, [handleRef, scrollRef, stopScroll])
-  return null
-}
-
-/** Top of the newest compact user bubble, in the scroll container's content
- *  coordinates (null when it isn't mounted). */
-function lastUserBubbleTop(
-  viewport: HTMLElement,
-  content: HTMLElement
-): number | null {
-  const bubbles = content.querySelectorAll<HTMLElement>(
-    "[data-compact-user-bubble]"
-  )
-  const last = bubbles[bubbles.length - 1]
-  if (!last) return null
-  return (
-    last.getBoundingClientRect().top -
-    viewport.getBoundingClientRect().top +
-    viewport.scrollTop
-  )
-}
-
 const AutoScrollOnSend = memo(function AutoScrollOnSend({
   signal,
-  compact,
-  anchorPadding,
-  lastUserThreadIndex,
-  scrollApiRef,
-  onAnchorPaddingChange,
 }: {
   signal: number
-  compact: boolean
-  anchorPadding: number
-  lastUserThreadIndex: number | null
-  scrollApiRef: RefObject<MessageScrollContextValue | null>
-  onAnchorPaddingChange: (px: number) => void
 }) {
-  const { scrollToBottom, stopScroll, scrollRef, contentRef } =
-    useStickToBottomContext()
+  const { scrollToBottom } = useStickToBottomContext()
   const chatAnimations = useChatAnimationsEnabled()
   const lastSignalRef = useRef(signal)
-  const lastUserRef = useRef(lastUserThreadIndex)
-  useLayoutEffect(() => {
-    lastUserRef.current = lastUserThreadIndex
-  }, [lastUserThreadIndex])
-
-  // Keep the trailing spacer exactly as tall as the anchored user message
-  // needs (see `sendAnchorSpacerHeight`): it shrinks as the reply grows and
-  // is gone once the reply fills the viewport, so there is no blank tail.
-  const anchorPaddingRef = useRef(anchorPadding)
-  useLayoutEffect(() => {
-    anchorPaddingRef.current = anchorPadding
-  }, [anchorPadding])
-  const spacerActive = compact && anchorPadding > 0
-  useEffect(() => {
-    if (!spacerActive) return
-    const viewport = scrollRef.current
-    const content = contentRef.current
-    if (!viewport || !content) return
-    const check = () => {
-      const current = anchorPaddingRef.current
-      if (current <= 0) return
-      const anchorTop = lastUserBubbleTop(viewport, content)
-      if (anchorTop === null) return
-      const next = sendAnchorSpacerHeight({
-        viewportHeight: viewport.clientHeight,
-        scrollHeight: viewport.scrollHeight,
-        anchorTop,
-        currentSpacer: current,
-      })
-      // The ref follows the committed spacer (layout effect above), so a
-      // check that lands before React commits still sees matching numbers.
-      if (next !== current) onAnchorPaddingChange(next)
-    }
-    check()
-    if (typeof ResizeObserver === "undefined") return
-    const observer = new ResizeObserver(check)
-    observer.observe(content)
-    observer.observe(viewport)
-    return () => observer.disconnect()
-  }, [spacerActive, scrollRef, contentRef, onAnchorPaddingChange])
 
   useEffect(() => {
     if (signal === lastSignalRef.current) return
     lastSignalRef.current = signal
-
-    if (compact) {
-      // keh4l build (T3 style): pin the newly sent user message 24px from the
-      // top of the viewport with trailing room below so the reply grows
-      // downward instead of force-sticking to the bottom. Start from the
-      // most room it could need; the effect above trims it to size.
-      const viewport = scrollRef.current
-      const viewportHeight = viewport?.clientHeight ?? 0
-      const padding =
-        viewportHeight > 200
-          ? Math.max(0, viewportHeight - SEND_ANCHOR_TOP_PX)
-          : 0
-      onAnchorPaddingChange(padding)
-      stopScroll()
-      const anchor = () => {
-        const idx = lastUserRef.current
-        if (idx !== null && scrollApiRef.current) {
-          scrollApiRef.current.scrollToIndex(idx, {
-            align: "start",
-            offset: -SEND_ANCHOR_TOP_PX,
-            smooth: chatAnimations,
-          })
-          return true
-        }
-        scrollToBottom({ animation: "instant" })
-        return false
-      }
-      // Frame 1 brings the message's row into the window; frame 2 lands on
-      // the bubble itself (the row has its own top padding), the same point
-      // the spacer is sized for.
-      let raf2 = 0
-      const raf1 = requestAnimationFrame(() => {
-        if (!anchor()) return
-        raf2 = requestAnimationFrame(() => {
-          const port = scrollRef.current
-          const content = contentRef.current
-          const top = port && content ? lastUserBubbleTop(port, content) : null
-          if (port && top !== null) {
-            port.scrollTo({
-              top: Math.max(0, top - SEND_ANCHOR_TOP_PX),
-              behavior: chatAnimations ? "smooth" : "auto",
-            })
-          } else {
-            anchor()
-          }
-        })
-      })
-      return () => {
-        cancelAnimationFrame(raf1)
-        cancelAnimationFrame(raf2)
-      }
-    }
 
     const options = chatAnimations
       ? undefined
@@ -2178,17 +1915,7 @@ const AutoScrollOnSend = memo(function AutoScrollOnSend({
     return () => {
       cancelAnimationFrame(rafId)
     }
-  }, [
-    scrollToBottom,
-    stopScroll,
-    scrollRef,
-    contentRef,
-    signal,
-    compact,
-    scrollApiRef,
-    onAnchorPaddingChange,
-    chatAnimations,
-  ])
+  }, [scrollToBottom, signal, chatAnimations])
 
   return null
 })
@@ -2221,18 +1948,6 @@ export function MessageListView({
   onEditUserTurn,
   liveRuns = null,
 }: MessageListViewProps) {
-  const chatViewPrefs = useChatViewPrefs()
-  const isCompact = chatViewPrefs.view === "compact"
-  const [anchorPadding, setAnchorPadding] = useState(0)
-  // Drop trailing anchor space when switching conversations or views.
-  const [anchorScope, setAnchorScope] = useState(
-    `${conversationId}:${isCompact}`
-  )
-  const currentAnchorScope = `${conversationId}:${isCompact}`
-  if (anchorScope !== currentAnchorScope) {
-    setAnchorScope(currentAnchorScope)
-    if (anchorPadding !== 0) setAnchorPadding(0)
-  }
   const t = useTranslations("Folder.chat.messageList")
   const sharedT = useTranslations("Folder.chat.shared")
   const pageHandoffName = usePageHandoffName()
@@ -2648,144 +2363,17 @@ export function MessageListView({
     )
   }, [onEditUserTurn, detail, timelineTurns])
 
-  // keh4l build: global turn indices, consecutive user grouping, and local
-  // search/minimap entries for compact view, citations, and in-thread find.
-  const windowedDetail = isWindowedDetail(detail) ? detail : null
-  const turnsOffset = windowedDetail?.turns_offset ?? 0
-  const turnIndexData = useMemo(() => {
-    const globalIndexByTurnId = new Map<string, number>()
-    for (let i = 0; i < timelineTurns.length; i += 1) {
-      globalIndexByTurnId.set(timelineTurns[i]!.turn.id, turnsOffset + i)
-    }
-    const threadIndexByTurnIndex = new Map<number, number>()
-    const threadIndexByAnyTurnId = new Map<string, number>()
-    const userGroupPositions = new Map<string, UserBubbleGroupPosition>()
-    const localMinimapTurns: MinimapLocalTurn[] = []
-    const localSearchTurns: LocalSearchTurn[] = []
-    let lastUserThreadIndex: number | null = null
-
-    for (let i = 0; i < threadItems.length; i += 1) {
-      const item = threadItems[i]!
-      if (item.kind !== "turn") continue
-      threadIndexByAnyTurnId.set(item.group.id, i)
-      const srcTurns = item.sourceTurns ?? []
-      let firstGlobalIdx: number | null =
-        globalIndexByTurnId.get(item.group.id) ?? null
-      for (const st of srcTurns) {
-        threadIndexByAnyTurnId.set(st.id, i)
-        const gIdx = globalIndexByTurnId.get(st.id)
-        if (gIdx !== undefined) {
-          threadIndexByTurnIndex.set(gIdx, i)
-          if (firstGlobalIdx === null) firstGlobalIdx = gIdx
-        }
-      }
-      if (firstGlobalIdx !== null) {
-        threadIndexByTurnIndex.set(firstGlobalIdx, i)
-      }
-
-      if (item.group.role === "user") {
-        lastUserThreadIndex = i
-        const prev = i > 0 ? threadItems[i - 1] : null
-        const next = i + 1 < threadItems.length ? threadItems[i + 1] : null
-        const prevUser = prev?.kind === "turn" && prev.group.role === "user"
-        const nextUser = next?.kind === "turn" && next.group.role === "user"
-        userGroupPositions.set(
-          item.key,
-          !prevUser && !nextUser
-            ? "solo"
-            : !prevUser
-              ? "first"
-              : !nextUser
-                ? "last"
-                : "middle"
-        )
-        const prompt = extractTextFromParts(item.group.parts)
-          .replace(/\s+/g, " ")
-          .trim()
-        if (prompt && firstGlobalIdx !== null) {
-          // Find the latest assistant text before the next user turn.
-          let reply: string | null = null
-          for (let j = i + 1; j < threadItems.length; j += 1) {
-            const after = threadItems[j]!
-            if (after.kind !== "turn") continue
-            if (after.group.role === "user") break
-            if (after.group.role === "assistant") {
-              const txt = extractTextFromParts(after.group.parts)
-                .replace(/\s+/g, " ")
-                .trim()
-              if (txt) reply = txt.slice(0, 240)
-            }
-          }
-          localMinimapTurns.push({
-            turnIndex: firstGlobalIdx,
-            turnId: item.group.id,
-            prompt: prompt.slice(0, 160),
-            reply,
-            timestamp: item.group.completed_at ?? srcTurns[0]?.timestamp ?? "",
-          })
-        }
-      }
-
-      if (firstGlobalIdx !== null) {
-        const text = extractTextFromParts(item.group.parts)
-        const thinking = collectThinkingTexts(item.group.parts).join("\n")
-        if (text || thinking) {
-          localSearchTurns.push({
-            turnIndex: firstGlobalIdx,
-            turnId: item.group.id,
-            role: item.group.role,
-            text,
-            thinking: thinking || undefined,
-          })
-        }
-      }
-    }
-
-    return {
-      globalIndexByTurnId,
-      threadIndexByTurnIndex,
-      threadIndexByAnyTurnId,
-      userGroupPositions,
-      lastUserThreadIndex,
-      localMinimapTurns,
-      localSearchTurns,
-    }
-  }, [timelineTurns, turnsOffset, threadItems])
-
   const renderThreadItem = useCallback(
     (item: ThreadRenderItem) => {
       switch (item.kind) {
         case "turn": {
-          const userGroupPos =
-            item.group.role === "user"
-              ? (turnIndexData.userGroupPositions.get(item.key) ?? "solo")
-              : "solo"
-          const isTightFollowUpUser =
-            isCompact &&
-            item.group.role === "user" &&
-            (userGroupPos === "middle" || userGroupPos === "last")
-          const pt = isTightFollowUpUser ? 0 : item.isRoleTransition ? 16 : 0
+          const pt = item.isRoleTransition ? 16 : 0
           const phaseLabel =
             item.group.role === "user" && userTurnHeader
               ? userTurnHeader(item.group)
               : null
-          const turnIds = item.sourceTurns?.length
-            ? item.sourceTurns.map((t) => t.id)
-            : [item.group.id]
-          const turnIndices = turnIds
-            .map((id) => turnIndexData.globalIndexByTurnId.get(id))
-            .filter((idx): idx is number => idx !== undefined)
-          const firstTurnIdx = turnIndices[0]
           const turn = (
-            <div
-              data-turn-index={firstTurnIdx}
-              data-turn-indices={
-                turnIndices.length > 0 ? turnIndices.join(" ") : undefined
-              }
-              data-turn-ids={turnIds.join(" ")}
-              className={isTightFollowUpUser ? "-mt-3" : undefined}
-              style={pt > 0 ? { paddingTop: pt } : undefined}
-            >
+            <div style={pt > 0 ? { paddingTop: pt } : undefined}>
               {phaseLabel ? (
                 <div className="flex items-center gap-2 px-1 pb-3 pt-1">
                   <span aria-hidden="true" className="h-px flex-1 bg-border" />
@@ -2809,9 +2397,6 @@ export function MessageListView({
                 onForkFromTurn={onForkFromTurn}
                 forkDisabled={forkBusy}
                 isThreadTail={item.isThreadTail}
-                compact={isCompact}
-                userGroupPos={userGroupPos}
-                turnIndices={turnIndices}
                 previousUserGroup={item.previousUserGroup}
                 checkKey={item.key}
                 onEditUserTurn={onEditUserTurn}
@@ -2860,8 +2445,6 @@ export function MessageListView({
       }
     },
     [
-      turnIndexData,
-      isCompact,
       userTurnHeader,
       userTurnFooter,
       interruptedKeys,
@@ -3018,6 +2601,7 @@ export function MessageListView({
   // user messages lie above it, and their outline is fetched while the rows
   // are shown. A server that doesn't report the count predates the outline
   // too; the navigator then covers the loaded window only.
+  const windowedDetail = isWindowedDetail(detail) ? detail : null
   const earlierUserCount = insightsInSidebar
     ? (windowedDetail?.user_turns_before_offset ?? 0)
     : 0
@@ -3065,15 +2649,14 @@ export function MessageListView({
     loadedSubAgents,
   ])
 
-  // The message the transcript is showing, which the navigator and compact
-  // minimap highlight: the one at the top of the viewport (or the one whose
-  // reply is there), or the latest once the view is at the end.
-  const showMinimap = isCompact && chatViewPrefs.minimap
-  const trackViewportTop = navDemanded || showMinimap
+  // The message the transcript is showing, which the navigator highlights:
+  // the one at the top of the viewport (or the one whose reply is there), or
+  // the latest once the view is at the end. Tracked only while the rows are
+  // shown — the list reports its top row only to a listener.
   const [viewportTop, setViewportTop] = useState<ViewportTop | null>(null)
   // Forgotten once nobody shows the rows, so showing them again never starts
   // from where the view was back then.
-  if (!trackViewportTop && viewportTop !== null) setViewportTop(null)
+  if (!navDemanded && viewportTop !== null) setViewportTop(null)
   // The last message the outline lists: the one whose replies the loaded
   // window starts with, when it starts inside a round.
   const earlierRoundTurnId = useMemo(() => {
@@ -3086,132 +2669,20 @@ export function MessageListView({
   }, [earlierOutlineState])
   const currentNavTurnId = useMemo(
     () =>
-      trackViewportTop && viewportTop != null
+      navDemanded && viewportTop != null
         ? currentNavTurnIdAt(threadItems, viewportTop, earlierRoundTurnId)
         : null,
-    [trackViewportTop, viewportTop, threadItems, earlierRoundTurnId]
+    [navDemanded, viewportTop, threadItems, earlierRoundTurnId]
   )
 
   const navJump = useMessageNavJump({
     conversationId,
-    threadIndexByTurnId: turnIndexData.threadIndexByAnyTurnId,
+    threadIndexByTurnId: loadedUserMessages.threadIndexByTurnId,
     scrollApiRef,
     smooth: chatAnimations,
     loadOlderTurnsThrough,
     held: !runtimeLive,
   })
-
-  // keh4l build: minimap click jump (reuses loadOlderTurnsThrough + scrollApi).
-  const fetchConversationId = session?.dbConversationId ?? conversationId
-  const handleMinimapJump = useCallback(
-    (entry: { turnIndex: number; turnId: string }) => {
-      const loadedIdx =
-        turnIndexData.threadIndexByTurnIndex.get(entry.turnIndex) ??
-        turnIndexData.threadIndexByAnyTurnId.get(entry.turnId) ??
-        null
-      navJump.select({
-        turnId: entry.turnId,
-        turnIndex: entry.turnIndex,
-        threadIndex: loadedIdx,
-        ordinal: 0,
-        label: "",
-        additions: 0,
-        deletions: 0,
-        files: [],
-        subAgents: [],
-        hasChanges: false,
-      })
-    },
-    [navJump, turnIndexData]
-  )
-
-  // keh4l build: citation backlink jump + 2s flash highlight on the target turn.
-  const flashTimerRef = useRef<number>(0)
-  const pendingCiteFlashRef = useRef<number | null>(null)
-  const triggerCiteFlash = useCallback((turnIndex: number) => {
-    const root = selectionBoxRef.current
-    if (!root) return false
-    const target = root.querySelector<HTMLElement>(
-      `[data-turn-indices~="${turnIndex}"], [data-turn-index="${turnIndex}"]`
-    )
-    if (!target) return false
-    window.clearTimeout(flashTimerRef.current)
-    target.removeAttribute("data-cite-flash")
-    // Force reflow so clicking the same citation twice replays the 2s flash.
-    void target.offsetWidth
-    target.setAttribute("data-cite-flash", "true")
-    flashTimerRef.current = window.setTimeout(() => {
-      target.removeAttribute("data-cite-flash")
-    }, 2000)
-    return true
-  }, [])
-
-  useEffect(
-    () => () => {
-      window.clearTimeout(flashTimerRef.current)
-    },
-    []
-  )
-
-  useEffect(() => {
-    const pendingIdx = pendingCiteFlashRef.current
-    if (pendingIdx === null) return
-    const threadIdx = turnIndexData.threadIndexByTurnIndex.get(pendingIdx)
-    if (threadIdx === undefined) return
-    pendingCiteFlashRef.current = null
-    const frame = requestAnimationFrame(() => {
-      scrollApiRef.current?.scrollToIndex(threadIdx, {
-        align: "center",
-        smooth: false,
-      })
-      requestAnimationFrame(() => {
-        triggerCiteFlash(pendingIdx)
-      })
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [turnIndexData, triggerCiteFlash])
-
-  const handleCitationJump = useCallback<CitationJumpHandler>(
-    async (citation) => {
-      if (citation.turnIndex === null) return false
-      const existing = turnIndexData.threadIndexByTurnIndex.get(
-        citation.turnIndex
-      )
-      if (existing !== undefined) {
-        scrollApiRef.current?.scrollToIndex(existing, {
-          align: "center",
-          smooth: chatAnimations,
-        })
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            triggerCiteFlash(citation.turnIndex!)
-          })
-        })
-        return true
-      }
-      if (citation.turnIndex >= turnsOffset) {
-        // Beyond the end of the current conversation (compacted / another device).
-        return false
-      }
-      pendingCiteFlashRef.current = citation.turnIndex
-      const reached = await loadOlderTurnsThrough(
-        conversationId,
-        citation.turnIndex
-      )
-      if (!reached) {
-        pendingCiteFlashRef.current = null
-      }
-      return reached
-    },
-    [
-      turnIndexData,
-      chatAnimations,
-      triggerCiteFlash,
-      turnsOffset,
-      loadOlderTurnsThrough,
-      conversationId,
-    ]
-  )
 
   // --- Session Details side panel ---------------------------------------------
   // The plan it shows: the live reply's latest plan block while it has one,
@@ -3374,12 +2845,7 @@ export function MessageListView({
       delegationBindings,
     ]
   )
-  // keh4l build: in compact view the working line inside the reply replaces
-  // `HeldLiveActivityBar`'s timer/speed strip; the bar above the composer only
-  // appears when background runs (`LiveRunsChip`) exist.
-  const activityShown = isCompact
-    ? liveRunList.count > 0
-    : turnLive || liveRunList.count > 0
+  const activityShown = turnLive || liveRunList.count > 0
   // Slides in over the composer as a turn starts or work starts running past
   // one, so the transcript above eases up instead of jumping. Goes at once
   // when neither is left, in the same commit the composer turns idle: a slide
@@ -3391,7 +2857,7 @@ export function MessageListView({
   const activityRow = (
     <SlideSlot className="shrink-0" show={activityShown} closeAtOnce>
       <LiveActivityBar
-        message={isCompact ? null : turnLive ? liveMessage : null}
+        message={turnLive ? liveMessage : null}
         runs={liveRunList}
         onStopAsyncTask={liveRuns?.onStopAsyncTask}
         agentName={liveRuns?.agentName}
@@ -3399,50 +2865,6 @@ export function MessageListView({
         paused={!surfaceVisible}
       />
     </SlideSlot>
-  )
-
-  const compactRound = useCompactRound(`${fold.epoch}:${fold.runId ?? ""}`)
-  const threadScrollRef = useRef<ThreadScrollHandle | null>(null)
-  // Opening or closing a fold, group or row keeps the line clicked where it
-  // was: a thread following its bottom would otherwise slide to the new end
-  // (or, closing near the end, the browser would clamp the scroll).
-  const holdInPlace = useCallback((element: Element, change: () => void) => {
-    const handle = threadScrollRef.current
-    const port = handle?.scrollRef.current
-    if (!handle || !port) {
-      change()
-      return
-    }
-    const before = element.getBoundingClientRect().top
-    handle.stopScroll()
-    change()
-    // The commit, the virtual list measuring the row and the send spacer
-    // growing back (closing near the end, the browser clamps the scroll
-    // until it does) land over a few frames: follow them, briefly, until the
-    // line has stayed put for three frames.
-    let frames = 0
-    let settled = 0
-    const restore = () => {
-      if (!element.isConnected) return
-      const moved = element.getBoundingClientRect().top - before
-      if (Math.abs(moved) >= 1) {
-        port.scrollTop += moved
-        settled = 0
-      } else {
-        settled += 1
-      }
-      frames += 1
-      if (frames < 12 && settled < 3) requestAnimationFrame(restore)
-    }
-    requestAnimationFrame(restore)
-  }, [])
-  const compactThreadValue = useMemo(
-    () => ({
-      round: compactRound,
-      liveMessage: turnLive ? liveMessage : null,
-      holdInPlace,
-    }),
-    [compactRound, turnLive, liveMessage, holdInPlace]
   )
 
   const hasRenderableContent = threadItems.length > 0 || Boolean(liveMessage)
@@ -3547,7 +2969,6 @@ export function MessageListView({
     <SessionViewerHost>
       <div
         ref={selectionBoxRef}
-        data-chat-view={chatViewPrefs.view}
         className="chat-motion-scope relative flex h-full min-h-0 flex-col"
       >
         {/* A query container: the rows' `chat-row-w` sizes the column
@@ -3562,15 +2983,7 @@ export function MessageListView({
                 : undefined
           }
         >
-          <ThreadScrollBridge handleRef={threadScrollRef} />
-          <AutoScrollOnSend
-            signal={sendSignal}
-            compact={isCompact}
-            anchorPadding={anchorPadding}
-            lastUserThreadIndex={turnIndexData.lastUserThreadIndex}
-            scrollApiRef={scrollApiRef}
-            onAnchorPaddingChange={setAnchorPadding}
-          />
+          <AutoScrollOnSend signal={sendSignal} />
           <VirtualizedMessageThread
             items={renderedThreadItems}
             getItemKey={getThreadItemKey}
@@ -3584,12 +2997,7 @@ export function MessageListView({
             loadingOlderLabel={t("loadingEarlier")}
             prependEpoch={session?.olderTurnsPrependEpoch ?? 0}
             prependScopeKey={conversationId}
-            contentProps={
-              anchorPadding > 0
-                ? { style: { paddingBottom: anchorPadding } }
-                : undefined
-            }
-            onViewportTopChange={trackViewportTop ? setViewportTop : undefined}
+            onViewportTopChange={navDemanded ? setViewportTop : undefined}
             keepLastMounted={extensionTimelineRendered}
           />
           {/* Stacked, not overlapping: both pin to the thread's bottom centre,
@@ -3645,26 +3053,6 @@ export function MessageListView({
             />
           </div>
         )}
-        {showMinimap && (
-          <TimelineMinimap
-            conversationId={fetchConversationId}
-            turnsOffset={turnsOffset}
-            prefixHash={windowedDetail?.prefix_hash ?? null}
-            localTurns={turnIndexData.localMinimapTurns}
-            activeTurnId={currentNavTurnId}
-            onJump={handleMinimapJump}
-          />
-        )}
-        <ThreadFindBar
-          conversationId={fetchConversationId}
-          isActive={isActive}
-          containerRef={selectionBoxRef}
-          scrollApiRef={scrollApiRef}
-          threadIndexByTurnIndex={turnIndexData.threadIndexByTurnIndex}
-          threadIndexByTurnId={turnIndexData.threadIndexByAnyTurnId}
-          localTurns={turnIndexData.localSearchTurns}
-          loadOlderTurnsThrough={loadOlderTurnsThrough}
-        />
         <CheckableSelectionBubble
           containerRef={selectionBoxRef}
           isVisible={isVisible}
@@ -3686,23 +3074,15 @@ export function MessageListView({
               conversationId={conversationId}
               openInDrawer={checksOpenInDrawer}
             >
-              <CompactThreadProvider value={compactThreadValue}>
-                <CitationJumpProvider onJump={handleCitationJump}>
-                  <RunningBackgroundAgentsProvider
-                    value={runningBackgroundAgents}
-                  >
-                    <TurnAgentProvider value={turnAgent}>
-                      <KnownInvocationsProvider value={knownInvocations}>
-                        <ExtensionSurfaceVisibleProvider
-                          visible={surfaceVisible}
-                        >
-                          {thread}
-                        </ExtensionSurfaceVisibleProvider>
-                      </KnownInvocationsProvider>
-                    </TurnAgentProvider>
-                  </RunningBackgroundAgentsProvider>
-                </CitationJumpProvider>
-              </CompactThreadProvider>
+              <RunningBackgroundAgentsProvider value={runningBackgroundAgents}>
+                <TurnAgentProvider value={turnAgent}>
+                  <KnownInvocationsProvider value={knownInvocations}>
+                    <ExtensionSurfaceVisibleProvider visible={surfaceVisible}>
+                      {thread}
+                    </ExtensionSurfaceVisibleProvider>
+                  </KnownInvocationsProvider>
+                </TurnAgentProvider>
+              </RunningBackgroundAgentsProvider>
             </MessageChecksProvider>
           </DelegationStatusIndexProvider>
         </ModelLabelProvider>
