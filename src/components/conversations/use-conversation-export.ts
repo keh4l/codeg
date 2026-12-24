@@ -11,61 +11,115 @@ import {
   ExportTooLongError,
 } from "@/lib/export-conversation"
 import { isWindowedDetail } from "@/lib/turn-window"
+import type { DbConversationDetail } from "@/lib/types"
 import { useExportLabels } from "@/lib/use-export-labels"
-import { getRuntimeSession } from "@/stores/conversation-runtime-store"
+import {
+  getRuntimeSession,
+  wholeTranscriptTurns,
+  type ConversationRuntimeSession,
+} from "@/stores/conversation-runtime-store"
+
+/** Whether a conversation has a transcript to export: a loaded detail, or turns
+ *  completed in this session (a draft-started tab never loads a detail). */
+export function hasExportableTranscript(
+  session: ConversationRuntimeSession | null | undefined
+): boolean {
+  return (
+    session != null && (session.detail != null || session.localTurns.length > 0)
+  )
+}
+
+/** Whether `detail` is a tail window, with older turns left out. */
+function isPartialDetail(detail: DbConversationDetail): boolean {
+  return isWindowedDetail(detail) && detail.turns_offset > 0
+}
+
+/**
+ * The whole transcript of conversation `id`. Indexed histories may keep even
+ * the full response to a tail window (fork), so the older pages are read too,
+ * each held to the same prefix: a concurrent rewrite must not silently leave
+ * a partial export.
+ */
+async function readWholeDetail(id: number): Promise<DbConversationDetail> {
+  const detail = await getFolderConversation(id)
+  if (!isWindowedDetail(detail) || detail.turns_offset === 0) return detail
+  const pages = [detail.turns]
+  let before = detail.turns_offset
+  let prefix = detail.prefix_hash
+  while (before > 0) {
+    const page = await getFolderConversationTurns(id, before, 250)
+    if (
+      page.turns_offset >= before ||
+      page.turns.length !== before - page.turns_offset ||
+      page.prefix_hash_before_index !== prefix
+    ) {
+      throw new Error("Conversation changed while exporting")
+    }
+    pages.push(page.turns)
+    before = page.turns_offset
+    prefix = page.prefix_hash
+  }
+  return { ...detail, turns: pages.reverse().flat(), turns_offset: 0 }
+}
 
 /**
  * Export a conversation — as Markdown, HTML or an image — from its loaded
  * transcript (the whole of it: a tail window is fetched in full first).
  * Each reports its outcome as a toast, the image also as a task. Shared by
  * the conversation panel's context menu and the phone's conversation menu.
+ *
+ * `runtimeConversationId` is the key the tab's session lives under when it is
+ * not the row id: a tab that started as a draft keeps its virtual one.
  */
-export function useConversationExport(conversationId: number | null) {
+export function useConversationExport(
+  conversationId: number | null,
+  runtimeConversationId?: number | null
+) {
   const t = useTranslations("Folder.conversation")
   const { addTask, updateTask } = useTaskContext()
   const exportLabels = useExportLabels()
 
   const getExportData = useCallback(async () => {
     if (!conversationId) return null
-    const session = getRuntimeSession(conversationId)
-    if (!session?.detail) return null
+    const sessionId = runtimeConversationId ?? conversationId
+    const session = getRuntimeSession(sessionId)
+    if (!session || !hasExportableTranscript(session)) return null
     let detail = session.detail
-    // The loaded detail may be a tail WINDOW (paginated loading); an export
-    // must cover the whole transcript, so fetch the legacy full response on
-    // demand. The window is full when it starts at offset 0.
-    if (isWindowedDetail(detail) && detail.turns_offset > 0) {
-      const id = session.dbConversationId ?? conversationId
-      detail = await getFolderConversation(id)
-      // Indexed histories may keep the response small even without a window.
-      // Export covers the older pages too. Require the same prefix on each
-      // read so a concurrent rewrite cannot silently create a partial export.
-      if (isWindowedDetail(detail) && detail.turns_offset > 0) {
-        const pages = [detail.turns]
-        let before = detail.turns_offset
-        let prefix = detail.prefix_hash
-        while (before > 0) {
-          const page = await getFolderConversationTurns(id, before, 250)
-          if (
-            page.turns_offset >= before ||
-            page.turns.length !== before - page.turns_offset ||
-            page.prefix_hash_before_index !== prefix
-          ) {
-            throw new Error("Conversation changed while exporting")
-          }
-          pages.push(page.turns)
-          before = page.turns_offset
-          prefix = page.prefix_hash
+    let turns = detail?.turns ?? []
+    // The loaded detail may be a tail WINDOW (paginated loading), or lack the
+    // turns completed since it was loaded, the agent's out-of-turn ones
+    // included; an export must cover the whole transcript, so fetch the legacy
+    // full response on demand. The window is full when it starts at offset 0.
+    if (
+      !detail ||
+      session.localTurns.length > 0 ||
+      session.backgroundTurns.length > 0 ||
+      session.pendingOutOfTurnContent ||
+      isPartialDetail(detail)
+    ) {
+      detail = await readWholeDetail(session.dbConversationId ?? conversationId)
+      // Against the session as it is now: a turn may have completed meanwhile.
+      const now = getRuntimeSession(sessionId) ?? session
+      turns = wholeTranscriptTurns(detail, now)
+      // A transcript that is gone (deleted, or under a session id the agent
+      // replaced) reads as an empty one, not as an error. There were turns to
+      // read, so what is loaded stands in when it is whole; an empty file is
+      // never passed off as the conversation.
+      if (turns.length === 0) {
+        if (now.detail && !isPartialDetail(now.detail)) {
+          detail = now.detail
+          turns = wholeTranscriptTurns(detail, now)
         }
-        detail = { ...detail, turns: pages.reverse().flat() }
+        if (turns.length === 0) throw new Error("The transcript is empty")
       }
     }
     return {
       summary: detail.summary,
-      turns: detail.turns,
+      turns,
       sessionStats: detail.session_stats,
       labels: exportLabels,
     }
-  }, [conversationId, exportLabels])
+  }, [conversationId, runtimeConversationId, exportLabels])
 
   const exportMarkdown = useCallback(async () => {
     try {

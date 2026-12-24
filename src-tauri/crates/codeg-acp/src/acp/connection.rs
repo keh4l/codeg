@@ -2173,11 +2173,16 @@ pub fn current_config_option_values(
 }
 
 fn current_model_id_from_opts(opts: &[SessionConfigOptionInfo]) -> Option<String> {
+    current_select_value(opts, "model")
+}
+
+/// The value the first option of `category` currently holds.
+fn current_select_value(opts: &[SessionConfigOptionInfo], category: &str) -> Option<String> {
     opts.iter()
-        .find(|o| o.category.as_deref() == Some("model"))
+        .find(|o| o.category.as_deref() == Some(category))
         .and_then(|o| {
-            // A model selector is always a `select`; any other kind carries no
-            // model id to report.
+            // These selectors are always a `select`; any other kind carries no
+            // id to report.
             let SessionConfigKindInfo::Select(sel) = &o.kind else {
                 return None;
             };
@@ -2329,11 +2334,11 @@ pub(crate) fn agent_debug_callback(
 /// codeg's own question and result tools ([`codeg_tool_auto_allow_option`]),
 /// and the history parser. So codeg turns lazy loading off, as it was through
 /// 1.1.83 (which takes the flag too). An option `qoder --acp` does not know
-/// makes it exit, but each release tried from 1.1.0 to 1.2.1 (1.1.0, 1.1.30,
+/// makes it exit, but each release tried from 1.1.0 to 1.2.3 (1.1.0, 1.1.30,
 /// 1.1.50, 1.1.64, 1.1.75, 1.1.81, 1.1.83, 1.1.84, 1.1.86, 1.1.87, 1.1.88,
 /// 1.1.89, 1.1.91, 1.1.98, 1.1.100, 1.1.103, 1.1.104, 1.1.105, 1.1.106,
-/// 1.1.107, 1.1.112, 1.2.1) takes `--settings`, and 1.1.30 and 1.1.64 open
-/// sessions with this one as without it.
+/// 1.1.107, 1.1.112, 1.2.1, 1.2.3) takes `--settings`, and 1.1.30 and 1.1.64
+/// open sessions with this one as without it.
 pub const QODER_LAUNCH_SETTINGS: &str = r#"{"mcp":{"lazyLoad":false}}"#;
 
 /// The arguments codeg adds after an npx agent's registry `args`: for Qoder,
@@ -3481,6 +3486,14 @@ pub async fn spawn_agent_connection(
             crate::parsers::antigravity::resolve_antigravity_sessions_dir_for_env(
                 &crate::parsers::AgentEnv::from_overrides(runtime_env.clone()),
             ),
+        );
+    }
+    if agent_type == AgentType::KimiCode {
+        initial_state.kimi_sessions_dir = Some(
+            crate::parsers::kimi_code::resolve_kimi_code_home_dir_for_env(
+                &crate::parsers::AgentEnv::from_overrides(runtime_env.clone()),
+            )
+            .join("sessions"),
         );
     }
     // A `codeg-cli` run's root: marked before anything can look, the codeg-mcp
@@ -8472,7 +8485,7 @@ fn build_grok_set_model_params(
 /// has no typed request for. Always opts into the 0.64.0
 /// `promptRequired` idle contract; codeg only enables native steering for
 /// adapters proven to honor it AND to keep the owning prompt in flight across
-/// the steered work (claude-agent-acp 0.65.0 / #958, codex-acp 2.4.0 / #593 —
+/// the steered work (claude-agent-acp 0.65.0 / #958, codex-acp 2.4.0 / #593, … —
 /// see [`synthesize_native_steering`] and
 /// `registry::steering_prompt_required_min_version`), but the caller still
 /// handles every outcome in case the proof was wrong.
@@ -9867,8 +9880,9 @@ fn build_client_capabilities(
         );
     }
     // Kimi Code reads `session.notices` alone of `clientCapabilities.session`
-    // (2.9.0, `AcpSession`'s `notices` flag), and uses it for one thing: a
-    // model request it is about to retry. With it, each retry is a `warning`
+    // (2.9.0, `AcpSession`'s `notices` flag), and uses it for a model request
+    // it is about to retry (from 2.11.0 also to say that its experimental
+    // `auto_review` is unavailable). With it, each retry is a `warning`
     // notice, which `kimi_retry_event` turns into the retry banner; without
     // it, the same text is a reply chunk ("Model request failed; retrying
     // (attempt N) · in 1s · rate_limit · 429 · …"), spliced into the live reply
@@ -9916,8 +9930,8 @@ fn build_new_session_request(
 }
 
 /// The `session/new` a connection sends: [`build_new_session_request`], except
-/// that a one-shot generation's Claude session is created with its own `_meta`
-/// (see `acp::one_shot::session_meta`). Never needed for load, resume or fork:
+/// that a one-shot generation's Claude or Codex session is created with its own
+/// `_meta` (see `acp::one_shot::session_meta`). Never needed for load, resume or fork:
 /// a one-shot connection only ever opens a fresh session.
 fn new_session_request_for(
     agent_type: AgentType,
@@ -12660,7 +12674,14 @@ async fn run_connection(
                             return Err(e);
                         }
                         let err_str = agent_error_text(&e);
-                        let forgotten_session = classify_session_load_error(&e);
+                        let opened_for_conversation = {
+                            let s = state.read().await;
+                            s.conversation_id.or(s.opened_conversation_id).is_some()
+                        };
+                        let forgotten_session = classify_session_load_error(&e).filter(|code| {
+                            opened_for_conversation
+                                || !codex_session_never_saved(agent_type, code)
+                        });
                         let recovers_locally =
                             recovers_load_failure_locally(agent_type, forgotten_session);
                         let require_existing_session = state.read().await.require_existing_session;
@@ -17040,7 +17061,7 @@ fn stop_reason_to_str(reason: StopReason) -> &'static str {
 /// How long after the answer to a prompt that a Stop cancelled codeg holds
 /// CodeBuddy's next prompt.
 ///
-/// CodeBuddy (2.171.0 through 2.191.3) answers a `session/prompt` that starts
+/// CodeBuddy (2.171.0 through 2.191.6) answers a `session/prompt` that starts
 /// within 500 ms of a `session/cancel` it took mid-turn with `cancelled`, and
 /// does not run the prompt or keep it in its history (`isCancelBarrierActive`
 /// in its ACP view). It arms that barrier while it handles the cancel, before
@@ -17121,7 +17142,7 @@ async fn wait_out_prompt_cancel(held: &mut HeldPrompt) {
 /// CodeBuddy's stop reason for a prompt codeg did not cancel.
 ///
 /// After a Stop that caught a permission request, CodeBuddy (2.171.0 through
-/// 2.191.3) answers the next prompt it runs `cancelled` even though that
+/// 2.191.6) answers the next prompt it runs `cancelled` even though that
 /// prompt ran to the end: its forwarding keeps the session's aborted signal
 /// from the Stop. Such an answer carries `_meta["codebuddy.ai/finishReason"]:
 /// "stop"`, which a cancelled run never has. A prompt codeg cancelled never
@@ -17181,7 +17202,7 @@ const ZCODE_FAILED_TURN_NOTICES: &[(&str, &str, bool)] = &[
 ];
 
 /// The notices `zcode-acp-server` streams as reply chunks of its own besides
-/// the failure ones above (`src/i18n.ts` at 0.118.3, every message there that
+/// the failure ones above (`src/i18n.ts` at 0.118.5, every message there that
 /// is one bracketed line, in each language): retries, recoveries, queued
 /// prompts, sandbox and filesystem-permission hints, sub-agent status lines.
 /// As (start, end), the text around the message's placeholders (the sub-agent
@@ -17341,6 +17362,54 @@ fn zcode_stop_reason(
         StopReason::Refusal
     } else {
         reason
+    }
+}
+
+/// How long [`kimi_stop_reason`] waits for Kimi Code to log the end of a turn it
+/// has already answered, and how often it looks. Measured on 2.11.0: under 20 ms.
+const KIMI_TURN_LOG_WAIT: std::time::Duration = std::time::Duration::from_millis(300);
+const KIMI_TURN_LOG_POLL: std::time::Duration = std::time::Duration::from_millis(10);
+
+/// A Kimi Code turn whose reply the output token limit cut off, told as
+/// `max_tokens`.
+///
+/// Kimi 2.11.0 answers such a prompt with a bare `end_turn`, so a reply that
+/// stops mid-sentence read as a finished one, to the user and to a delegation
+/// alike. Its session log has the reason
+/// (`parsers::kimi_code::newest_turn_was_cut_off`).
+async fn kimi_stop_reason(
+    state: &Arc<RwLock<SessionState>>,
+    session_id: &str,
+    reason: StopReason,
+    turn_started_at_ms: u64,
+) -> StopReason {
+    if reason != StopReason::EndTurn {
+        return reason;
+    }
+    let Some(dir) = state.read().await.kimi_sessions_dir.clone() else {
+        return reason;
+    };
+    let Some(since) = i64::try_from(turn_started_at_ms)
+        .ok()
+        .and_then(chrono::DateTime::<chrono::Utc>::from_timestamp_millis)
+    else {
+        return reason;
+    };
+    let session = session_id.to_string();
+    let cut_off = tokio::task::spawn_blocking(move || {
+        let deadline = std::time::Instant::now() + KIMI_TURN_LOG_WAIT;
+        loop {
+            let answer = crate::parsers::kimi_code::newest_turn_was_cut_off(&dir, &session, since);
+            if answer.is_some() || std::time::Instant::now() >= deadline {
+                return answer;
+            }
+            std::thread::sleep(KIMI_TURN_LOG_POLL);
+        }
+    })
+    .await;
+    match cut_off {
+        Ok(Some(true)) => StopReason::MaxTokens,
+        _ => reason,
     }
 }
 
@@ -17868,17 +17937,21 @@ const SESSION_GONE_MARKERS: &[&str] =
 /// `Slash command not supported in ACP integration: …` for a `/mcp` its ACP
 /// surface doesn't implement (issue #797) and keeps the session in its map;
 /// opencode wraps any provider-side turn error (rate limit, quota, invalid
-/// request) into -32603 and its very next prompt ends with `end_turn` (issue
-/// #659). Tearing the agent down for those is pure self-harm — the user waits
-/// out a full respawn for a turn that merely failed.
+/// request) into -32603 (an exhausted quota into -32003 since 2.6.7) and its
+/// very next prompt ends with `end_turn` (issue #659). Tearing the agent down
+/// for those is pure self-harm — the user waits out a full respawn for a turn
+/// that merely failed.
 ///
-/// Only five families stay terminal:
+/// Only six families stay terminal:
 ///  - `ResourceNotFound` — the agent has no record of the session id codeg
 ///    just prompted on, so the handle this connection holds is void.
 ///  - [`kimi_session_stale`] — Kimi Code's word that another process wrote the
 ///    session after this connection opened it. Every later prompt here fails
 ///    the same way, and the remedy Kimi names ("Close and reopen the
 ///    session") takes a new connection.
+///  - [`codebuddy_session_reset`] — CodeBuddy's word that a `/new` or `/clear`
+///    moved this connection off the session. Every later prompt here fails the
+///    same way.
 ///  - [`SESSION_GONE_MARKERS`] — the agent answered to say its session or
 ///    process is gone. Keeping the connection would leave an entry whose every
 ///    future prompt fails the same way.
@@ -17904,7 +17977,7 @@ fn prompt_rejection_is_terminal(e: &agent_client_protocol::Error) -> bool {
     if matches!(e.code, agent_client_protocol::schema::v1::ErrorCode::ResourceNotFound) {
         return true;
     }
-    if kimi_session_stale(e) {
+    if kimi_session_stale(e) || codebuddy_session_reset(e) {
         return true;
     }
     if codex_app_server_lost(e) == Some(false) {
@@ -17935,6 +18008,20 @@ fn kimi_session_stale(e: &agent_client_protocol::Error) -> bool {
         .and_then(|data| data.get("code"))
         .and_then(serde_json::Value::as_str)
         == Some("session.stale")
+}
+
+/// CodeBuddy's refusal of a prompt on a session its `/new` or `/clear` left
+/// behind: -32602 with `data.code: "SESSION_RESET"` and "Session … has been
+/// reset (e.g. by /new or /clear) and no longer accepts prompts. …" (since
+/// 2.191.5; before, the prompt was never answered). Only that process refuses
+/// it: a new one loads the session with its history and prompts normally
+/// (measured on 2.191.6).
+fn codebuddy_session_reset(e: &agent_client_protocol::Error) -> bool {
+    e.data
+        .as_ref()
+        .and_then(|data| data.get("code"))
+        .and_then(serde_json::Value::as_str)
+        == Some("SESSION_RESET")
 }
 
 /// Whether `e` is the runtime saying no answer can arrive on this connection
@@ -17980,6 +18067,17 @@ async fn defer_to_connection_report(
 ) -> agent_client_protocol::Error {
     tokio::time::sleep(CONNECTION_LOSS_GRACE).await;
     e
+}
+
+/// Whether a session no saved conversation is known for failed to open because
+/// Codex never wrote it: a new chat restarted before its first prompt ("restart
+/// to apply", Reconnect) asks for the session it was given, and Codex saves one
+/// only once it is prompted. There is nothing to lose, so the `session/new`
+/// fallback is right and the banner would strand an empty chat. Up to
+/// codex-acp 2.16.1 every unknown thread took that fallback, as a -32603 "no
+/// rollout found"; 2.17.0 answers -32002.
+fn codex_session_never_saved(agent_type: AgentType, code: &str) -> bool {
+    agent_type == AgentType::Codex && code == "resource_not_found"
 }
 
 /// Whether codeg can absorb a "the agent forgot this session" load failure by
@@ -18273,19 +18371,21 @@ impl TurnOutputProbe {
     /// The one of the turn's last reply chunks that told `failure`, whole.
     ///
     /// The retired standalone server worded its account as `failure.text`.
-    /// `agy acp` sends `\n⚠ <words>\n`, the words being what it stored
-    /// (`failure.told`): usually the raw executor error.
+    /// `agy acp` sends `\n⚠ <words>\n`, the words starting with what it stored
+    /// (`failure.told`): the raw executor error, or a sentence of its own that
+    /// a link or the raw error may follow.
     fn told(&self, failure: &crate::parsers::antigravity::TurnFailure) -> Option<&str> {
-        let says = |words: &str, chunk: &str| !words.trim().is_empty() && chunk == words.trim();
+        let (text, told) = (failure.text.trim(), failure.told.trim());
         self.antigravity_chunks
             .iter()
             .rev()
             .map(String::as_str)
             .find(|chunk| {
-                says(&failure.text, chunk)
-                    || chunk
-                        .strip_prefix('⚠')
-                        .is_some_and(|words| says(&failure.told, words.trim_start()))
+                (!text.is_empty() && *chunk == text)
+                    || (!told.is_empty()
+                        && chunk
+                            .strip_prefix('⚠')
+                            .is_some_and(|words| words.trim_start().starts_with(told)))
             })
     }
 
@@ -18524,9 +18624,23 @@ fn turn_failure_error_event(
             format!("{agent_type} refused to continue this turn."),
             None,
         ),
+        // Gemini CLI sends this only for `ContextWindowWillOverflow`: the next
+        // request would not fit. A reply cut off at the output limit it ends as
+        // a plain `end_turn`.
+        "max_tokens" if agent_type == AgentType::Gemini => (
+            "turn_failed_context_full",
+            format!(
+                "{agent_type} stopped because this conversation no longer fits the model's \
+                 context window. Start a new conversation to continue."
+            ),
+            None,
+        ),
         "max_tokens" => (
             "turn_failed_max_tokens",
-            format!("{agent_type} reached the maximum token limit for this turn."),
+            format!(
+                "{agent_type} hit the model's output token limit, so its reply was cut off. \
+                 Send a message to continue."
+            ),
             None,
         ),
         "max_turn_requests" => (
@@ -18570,6 +18684,49 @@ fn turn_failure_error_event(
         // delegation post-mortem.
         terminal: false,
     })
+}
+
+/// The evidence for a `max_tokens` stop: the model and thinking level it ran
+/// with, and how full the context was, which tells a small output cap from a
+/// full context window (issue #1567). The output cap itself is not on the wire.
+fn token_limit_details(state: &SessionState) -> String {
+    let mut lines = vec!["stop reason: max_tokens".to_string()];
+    let options = state.config_options.as_deref().unwrap_or_default();
+    for (label, category) in [("model", "model"), ("thinking level", "thought_level")] {
+        if let Some(value) = current_select_value(options, category) {
+            lines.push(format!("{label}: {value}"));
+        }
+    }
+    if let Some(usage) = state.usage.as_ref().filter(|usage| usage.size > 0) {
+        lines.push(format!(
+            "context: {} of {} tokens ({:.0}%)",
+            usage.used,
+            usage.size,
+            usage.used as f64 / usage.size as f64 * 100.0
+        ));
+    }
+    lines.join("\n")
+}
+
+/// Emit the [`turn_failure_error_event`] of a turn that ended on `reason_str`,
+/// if that is a failure.
+async fn emit_turn_failure(
+    state: &Arc<RwLock<SessionState>>,
+    emitter: &EventEmitter,
+    reason_str: &str,
+    agent_type: AgentType,
+    empty: Option<&EmptyTurnReport>,
+) {
+    let Some(mut event) = turn_failure_error_event(reason_str, agent_type, empty) else {
+        return;
+    };
+    if reason_str == "max_tokens" {
+        if let AcpEvent::Error { details, .. } = &mut event {
+            let snapshot = state.read().await;
+            *details = Some(token_limit_details(&snapshot));
+        }
+    }
+    emit_with_state(state, emitter, event).await;
 }
 
 /// Returns `Ok(None)` on normal exit (disconnect / command channel closed),
@@ -18952,9 +19109,10 @@ async fn run_conversation_loop(
                     s.asserted_config_values.clear();
                     crate::acp::ext_launch::take_pending_instructions(&mut s)
                 };
-                // Cursor's ACP store carries no per-turn timestamps at all
-                // (see `crate::turn_timings`), so codeg journals its own
-                // observation of the turn span: hash + ordinal here (before
+                // Cursor's ACP store omits root `turn_timings` (and older or
+                // run-record-free turns lack a complete prompt → `end_turn`
+                // wall span — see `crate::turn_timings`), so codeg journals its
+                // own observation of the turn span: hash + ordinal here (before
                 // the blocks are consumed), the send stamp after the
                 // `UserMessage` broadcast below, the append at TurnComplete.
                 // The hash of the outgoing text blocks is what the history
@@ -20006,6 +20164,8 @@ async fn run_conversation_loop(
                                 probe.zcode_last_chunk.as_deref(),
                                 probe.zcode_earlier_reply,
                             );
+                            let reason =
+                                kimi_stop_reason(state, &sid.0, reason, turn_started_at_ms).await;
                             if !tracked_terminal_tool_calls.is_empty() {
                                 poll_tracked_terminal_tool_calls(
                                     terminal_runtime.as_ref(),
@@ -20035,11 +20195,14 @@ async fn run_conversation_loop(
                             } else {
                                 finish_turn_reason(&probe, raw_reason_str, stderr_tail)
                             };
-                            if let Some(err_event) =
-                                turn_failure_error_event(reason_str, agent_type, empty_report.as_ref())
-                            {
-                                emit_with_state(state, emitter, err_event).await;
-                            }
+                            emit_turn_failure(
+                                state,
+                                emitter,
+                                reason_str,
+                                agent_type,
+                                empty_report.as_ref(),
+                            )
+                            .await;
                             // Clean completions only — a canceled/empty turn
                             // may be unpersisted (see journal_turn_span).
                             if reason_str == "end_turn" {
@@ -22462,10 +22625,12 @@ fn opencode_retry_event(
 /// ([`AcpEvent::TurnRetrying`]), or `None` for any other notice.
 ///
 /// Kimi (2.9.0) sends one `warning` notice per model request it is about to
-/// retry, and nothing else as a notice (`retryingToSessionUpdate` in its
-/// `acp-server/src/events-map.ts`). As toasts they would stack one per
-/// attempt, since each title names its attempt; the banner is where every
-/// other agent's retry goes, and it clears itself when the step streams again.
+/// retry (`retryingToSessionUpdate` in its `acp-server/src/events-map.ts`).
+/// Its only other notice, "Tool approval review unavailable" (2.11.0, with
+/// the experimental `auto_review` on), stays a toast. Retries as toasts would
+/// stack one per attempt, since each title names its attempt; the banner is
+/// where every other agent's retry goes, and it clears itself when the step
+/// streams again.
 /// The notice is built from structured fields, which are recovered here:
 ///
 /// - title `Model request failed; retrying (attempt N)`, `N` being Kimi's
@@ -26462,8 +26627,9 @@ fn resolve_rewritten_title(
 /// to reconnect ("MCP connection lost — reconnecting…", which 2.5.2 sends on
 /// every call to a tool whose server came back with a changed definition),
 /// from an MCP server's `authenticate` tool (the URL to open, then
-/// "Authorized — reconnecting <server>…"), and from the background-task wait
-/// (behind Kimi's `wait_for` flag).
+/// "Authorized — reconnecting <server>…"), and from a `TaskOutput` call that
+/// waits for a background task ("Waiting 5s / 20s · 1 background task still
+/// running", once a second; 2.11.0, before it `WaitFor` behind a flag).
 fn kimi_status_frame(
     agent_type: AgentType,
     fields: &agent_client_protocol::schema::v1::ToolCallUpdateFields,
@@ -31385,9 +31551,7 @@ async fn end_agent_turn(
     stop_reason: &str,
     origin: TurnCompletionOrigin,
 ) {
-    if let Some(error) = turn_failure_error_event(stop_reason, agent_type, None) {
-        emit_with_state(state, emitter, error).await;
-    }
+    emit_turn_failure(state, emitter, stop_reason, agent_type, None).await;
     emit_agent_initiated_turn_end(
         state, emitter, perms, agent_type, session_id, stop_reason, origin,
     )
@@ -39324,6 +39488,30 @@ mod tests {
             Some(&advertised),
             None
         ));
+        // Kimi Code ships steering in 2.11.0. Its canaries advertise it too,
+        // but are prereleases of the floor.
+        for (version, native) in [
+            ("2.11.0", true),
+            ("2.11.1", true),
+            ("2.10.2", false),
+            ("2.11.0-canary.20261223020331-93c9c80", false),
+        ] {
+            assert_eq!(
+                synthesize_native_steering(
+                    AgentType::KimiCode,
+                    Some(&advertised),
+                    Some(&Implementation::new("Kimi Code CLI", version)),
+                ),
+                native,
+                "kimi {version}"
+            );
+        }
+        // What 2.10.2 really sends: no `_meta` at all.
+        assert!(!synthesize_native_steering(
+            AgentType::KimiCode,
+            None,
+            Some(&Implementation::new("Kimi Code CLI", "2.10.2"))
+        ));
         // Runtime proof gate: 0.64.1 advertises steering identically but still
         // settles the owning prompt on a mid-generation `injected` (#934, fixed
         // in 0.65.0 by #958). Launch prefers a PATH-resolved install over the
@@ -45709,6 +45897,16 @@ mod tests {
             probe.told(&refused),
             Some("⚠ Error 403, Message: Not eligible.")
         );
+
+        // Behind its own sentence agy puts the raw error (1.6.3, verbatim but
+        // for the error) or an appeal link.
+        let own = "Our servers are experiencing high traffic right now, please try again in a \
+                   minute.";
+        let busy = failure(own, own);
+        assert_eq!(probe.told(&busy), None);
+        let told = format!("⚠ {own} (agent executor error: Error 503, Message: Busy.)");
+        probe.note_update(AgentType::Antigravity, &chunk(&format!("\n{told}\n")));
+        assert_eq!(probe.told(&busy), Some(told.as_str()));
     }
 
     /// The classifier's whole purpose is to separate "we went blind" from
@@ -46028,6 +46226,13 @@ mod tests {
             assert_eq!(code.as_deref(), Some(expected));
             assert!(details.is_none(), "{reason} must not carry details");
         }
+        // Gemini's `max_tokens` is a full context window.
+        let Some(AcpEvent::Error { code, .. }) =
+            turn_failure_error_event("max_tokens", AgentType::Gemini, None)
+        else {
+            panic!("max_tokens should produce an error event");
+        };
+        assert_eq!(code.as_deref(), Some("turn_failed_context_full"));
     }
 
     /// The synthesized reason for an `authRequired` prompt REJECTION
@@ -46114,7 +46319,7 @@ mod tests {
     }
 
     #[test]
-    fn a_one_shot_session_new_carries_the_one_shot_meta_for_claude_only() {
+    fn a_one_shot_session_new_carries_the_one_shot_meta() {
         let cwd = std::path::PathBuf::from("/tmp/codeg");
         let req = new_session_request_for(
             AgentType::ClaudeCode,
@@ -46142,15 +46347,44 @@ mod tests {
         assert!(!meta.contains_key("systemPrompt"));
         assert!(meta["claudeCode"].get("options").is_none());
 
-        // Other agents take no meta either way.
-        let req = new_session_request_for(
-            AgentType::Codex,
-            &cwd,
-            Vec::new(),
-            &ClaudeSessionOptions::new(false),
-            true,
-        );
-        assert!(req.meta.is_none());
+        // Codex is asked for an ephemeral session, and only for a one-shot; an
+        // agent without such options takes no meta either way.
+        for (agent_type, one_shot, expected) in [
+            (AgentType::Codex, true, true),
+            (AgentType::Codex, false, false),
+            (AgentType::OpenCode, true, false),
+        ] {
+            let req = new_session_request_for(
+                agent_type,
+                &cwd,
+                Vec::new(),
+                &ClaudeSessionOptions::new(false),
+                one_shot,
+            );
+            let ephemeral = req
+                .meta
+                .as_ref()
+                .is_some_and(|meta| meta["codex"]["ephemeral"] == serde_json::json!(true));
+            assert_eq!(ephemeral, expected, "{agent_type:?} one_shot={one_shot}");
+            assert_eq!(req.meta.is_some(), expected);
+        }
+    }
+
+    /// codex-acp 2.17.0's answer for a thread with no rollout, verbatim. Only
+    /// Codex's lost session is the empty chat's; a busy one never is.
+    #[test]
+    fn a_codex_session_never_saved_is_told_from_the_other_failures() {
+        let missing: agent_client_protocol::Error = serde_json::from_value(serde_json::json!({
+            "code": -32002,
+            "message": "Session not found: 019a0000-0000-7000-8000-000000000000",
+            "data": { "sessionId": "019a0000-0000-7000-8000-000000000000" }
+        }))
+        .unwrap();
+        let code = classify_session_load_error(&missing).expect("classified");
+        assert_eq!(code, "resource_not_found");
+        assert!(codex_session_never_saved(AgentType::Codex, code));
+        assert!(!codex_session_never_saved(AgentType::ClaudeCode, code));
+        assert!(!codex_session_never_saved(AgentType::Codex, "session_busy"));
     }
 
     /// The `loadSession` capability gate hands the failure ladder a synthetic
@@ -46337,6 +46571,24 @@ mod tests {
         }));
         assert!(!kimi_session_stale(&occupied));
         assert!(!prompt_rejection_is_terminal(&occupied));
+    }
+
+    // CodeBuddy 2.191.6, verbatim but for the shortened ids: the answer to
+    // every prompt on a session after a `/new` in it.
+    #[test]
+    fn a_reset_codebuddy_session_ends_the_connection() {
+        let reset: agent_client_protocol::Error = serde_json::from_value(serde_json::json!({
+            "code": -32602,
+            "message": "Session 01a2a348-2dd6 has been reset (e.g. by /new or /clear) and no \
+                        longer accepts prompts. Continue with session 01a2a348-4688.",
+            "data": {
+                "code": "SESSION_RESET",
+                "sessionId": "01a2a348-2dd6",
+                "newSessionId": "01a2a348-4688"
+            }
+        }))
+        .expect("codebuddy's error parses");
+        assert!(prompt_rejection_is_terminal(&reset), "{reset}");
     }
 
     /// Plays an agent over the raw pipe: waits for codeg's first frame (the
@@ -47496,6 +47748,77 @@ mod tests {
         );
         assert_eq!(current_model_id_from_opts(&[select("m", "model", "")]), None);
         assert_eq!(current_model_id_from_opts(&[]), None);
+    }
+
+    /// A `max_tokens` stop says what it ran with and how full the context was:
+    /// a small output cap and a full context window need different fixes, and
+    /// the stop reason alone names neither (issue #1567).
+    #[tokio::test]
+    async fn a_max_tokens_failure_carries_the_model_and_the_context_use() {
+        let select = |category: &str, current: &str| SessionConfigOptionInfo {
+            id: category.to_string(),
+            name: category.to_string(),
+            description: None,
+            category: Some(category.to_string()),
+            kind: SessionConfigKindInfo::Select(SessionConfigSelectInfo {
+                current_value: current.to_string(),
+                options: Vec::new(),
+                groups: Vec::new(),
+            }),
+            recommended_value: None,
+        };
+        let details_of = |state: Arc<RwLock<SessionState>>, reason: &'static str| async move {
+            emit_turn_failure(&state, &EventEmitter::Noop, reason, AgentType::Pi, None).await;
+            let guard = state.read().await;
+            let events = guard.recent_events_after(0).expect("events recorded");
+            assert_eq!(events.len(), 1);
+            match &events[0].payload {
+                AcpEvent::Error { details, .. } => details.clone(),
+                other => panic!("expected an error, got {other:?}"),
+            }
+        };
+        let new_state = || {
+            SessionState::new(
+                "conn-pi".to_string(),
+                AgentType::Pi,
+                None,
+                "win".to_string(),
+                None,
+            )
+        };
+
+        let mut state = new_state();
+        state.config_options = Some(vec![
+            select("model", "openrouter/deepseek-flash"),
+            select("thought_level", "max"),
+        ]);
+        state.usage = Some(crate::acp::session_state::UsageInfo {
+            used: 601_774,
+            size: 1_048_576,
+        });
+        assert_eq!(
+            details_of(Arc::new(RwLock::new(state)), "max_tokens")
+                .await
+                .as_deref(),
+            Some(
+                "stop reason: max_tokens\n\
+                 model: openrouter/deepseek-flash\n\
+                 thinking level: max\n\
+                 context: 601774 of 1048576 tokens (57%)"
+            )
+        );
+        // What the agent does not report is left out, and no other reason
+        // gains details.
+        assert_eq!(
+            details_of(Arc::new(RwLock::new(new_state())), "max_tokens")
+                .await
+                .as_deref(),
+            Some("stop reason: max_tokens")
+        );
+        assert_eq!(
+            details_of(Arc::new(RwLock::new(new_state())), "refusal").await,
+            None
+        );
     }
 
     /// A fork continues the conversation, so it must continue the conversation's
@@ -50397,6 +50720,57 @@ mod tests {
         assert_eq!(
             finish_turn_reason(&probe, "end_turn", &stderr).0,
             "end_turn"
+        );
+    }
+
+    /// Kimi answers a cut-off reply with a bare `end_turn` and logs the reason
+    /// just after, so the turn's end waits for the log.
+    #[tokio::test]
+    async fn a_cut_off_kimi_reply_ends_the_turn_on_max_tokens() {
+        const STARTED_AT_MS: u64 = 1_798_043_904_000;
+        let dir = tempfile::tempdir().unwrap();
+        let state = Arc::new(RwLock::new(SessionState::new(
+            "conn-kimi".to_string(),
+            AgentType::KimiCode,
+            None,
+            "win".to_string(),
+            None,
+        )));
+        // Not a built-in Kimi: nothing to read, nothing changes.
+        assert_eq!(
+            kimi_stop_reason(&state, "sess", StopReason::EndTurn, STARTED_AT_MS).await,
+            StopReason::EndTurn
+        );
+        state.write().await.kimi_sessions_dir = Some(dir.path().to_path_buf());
+
+        let log = dir.path().join("wd_app/sess/agents/main");
+        std::fs::create_dir_all(&log).unwrap();
+        let writer = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(30));
+            std::fs::write(
+                log.join("wire.jsonl"),
+                concat!(
+                    r#"{"type":"context.append_loop_event","agentId":"main","event":{"type":"step.end","turnId":"0","step":1,"finishReason":"max_tokens"},"time":1798043904120}"#,
+                    "\n",
+                    r#"{"type":"turn.ended","agentId":"main","turnId":0,"reason":"completed","time":1798043904126}"#,
+                    "\n",
+                ),
+            )
+            .unwrap();
+        });
+        assert_eq!(
+            kimi_stop_reason(&state, "sess", StopReason::EndTurn, STARTED_AT_MS).await,
+            StopReason::MaxTokens
+        );
+        writer.join().unwrap();
+        assert_eq!(
+            kimi_stop_reason(&state, "sess", StopReason::Cancelled, STARTED_AT_MS).await,
+            StopReason::Cancelled
+        );
+        // A later turn that logs nothing keeps its own end.
+        assert_eq!(
+            kimi_stop_reason(&state, "sess", StopReason::EndTurn, STARTED_AT_MS + 1_000).await,
+            StopReason::EndTurn
         );
     }
 

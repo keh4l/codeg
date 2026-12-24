@@ -193,6 +193,7 @@
       "sectionDescription": "El espacio entre los paneles del espacio de trabajo, como las conversaciones, los archivos y el terminal.",
       "options": {
         "compact": "Compacto",
+        "medium": "Medio",
         "roomy": "Amplio"
       }
     },
@@ -1314,7 +1315,7 @@
       "suppressUnstableFeaturesWarningAria": "Ocultar el aviso de funciones en desarrollo de Codex",
       "suppressUnstableFeaturesWarningHint": "Oculta el aviso \"Under-development features enabled\" de codex.",
       "sandboxGroupTitle": "Sandbox y aprobaciones",
-      "sandboxGroupHint": "Valores por defecto del hilo en el ~/.codex/config.toml global, compartidos con codex CLI e IDE. Las peticiones normales usan el ajuste del compositor, y desde codex-acp 2.16.1 sus «Workspace access» y «Auto review» conservan las carpetas con escritura extra y el acceso a la red definidos aquí. Reinicia la sesión para aplicarlos.",
+      "sandboxGroupHint": "Valores por defecto del hilo en el ~/.codex/config.toml global, compartidos con codex CLI e IDE. Las peticiones normales, y desde codex-acp 2.17.0 también /goal, usan el ajuste del compositor, y desde la 2.16.1 sus «Workspace access» y «Auto review» conservan las carpetas con escritura extra y el acceso a la red definidos aquí. Reinicia la sesión para aplicarlos.",
       "sandboxShadowedWarning": "config.toml define default_permissions, así que codex usa ese perfil de permisos e ignora sandbox_mode. Quita default_permissions para usar los controles de abajo.",
       "sandboxPermissionsTableWarning": "config.toml tiene perfiles [permissions] pero no default_permissions, así que codex no arranca. Define default_permissions en el editor de abajo.",
       "approvalPolicyLabel": "Política de aprobación",
@@ -3722,7 +3723,8 @@
           "sessionLoadPermissionsMismatch": "{agent} no puede volver a abrir esta conversación: los permisos con los que se guardó no coinciden con ninguno de los modos que {agent} ofrece ahora, por ejemplo porque una directiva administrada quitó ese modo. Elige un modo de sandbox en la configuración de {agent} y recarga, o inicia una conversación nueva.",
           "sessionArchived": "La sesión anterior fue archivada por {agent}. Ejecuta {command} en una terminal para restaurarla y recargarla, o inicia una conversación nueva.",
           "turnFailedRefusal": "{agent} rechazó continuar este turno. Suele indicar un error de backend o pasarela. Revisa los registros del agente.",
-          "turnFailedMaxTokens": "{agent} alcanzó el límite máximo de tokens para este turno.",
+          "turnFailedMaxTokens": "{agent} alcanzó el límite de tokens de salida del modelo y su respuesta quedó cortada. Envía un mensaje para continuar o, si vuelve a ocurrir, aumenta el máximo de tokens de salida del modelo.",
+          "turnFailedContextFull": "{agent} se detuvo porque esta conversación ya no cabe en la ventana de contexto del modelo. Inicia una conversación nueva o cambia a un modelo con una ventana más grande.",
           "turnFailedMaxTurnRequests": "{agent} alcanzó el número máximo de solicitudes permitidas para este turno.",
           "turnFailedUnknown": "{agent} finalizó el turno con un motivo de parada no reconocido.",
           "turnFailedAuthRequired": "{agent} necesita que inicies sesión de nuevo antes de ejecutar este turno. Inicia sesión desde Ajustes y vuelve a enviar el mensaje.",
@@ -3881,6 +3883,7 @@
         "mentionGroupAssistant": "Asistentes",
         "mentionManageAssistants": "Gestionar asistentes…",
         "promptSuggestionHint": "Espacio para usar",
+        "writeWhileOffline": "Escribe ahora y envía al conectar",
         "stopping": "Deteniendo…"
       },
       "messageQueue": {
@@ -5178,7 +5181,9 @@
     "spaceRing": "SpaceRing",
     "connect": {
       "title": "Añadir dispositivo",
-      "description": "Escanea con el móvil o ábrelo en el navegador de otro ordenador para usar el Codeg de este ordenador desde ese dispositivo.",
+      "description": "Escanea con la app de Codeg en el móvil, o ábrelo en el navegador de otro ordenador, para usar el Codeg de este ordenador desde ese dispositivo.",
+      "appTitle": "Descarga la app de Codeg",
+      "appDownload": "Descargar para {platform}",
       "tabRelay": "Cualquier red · Escanear para vincular",
       "tabDirect": "Acceso directo",
       "loading": "Cargando…",
@@ -5202,8 +5207,8 @@
       "relayNoneOnlineDetail": "Los relays que activaste aún no se han conectado. El código QR aparecerá aquí cuando lo hagan.",
       "relaySteps": {
         "scan": {
-          "title": "Escanea el código QR",
-          "detail": "Con la cámara del móvil; Codeg se abre en el navegador"
+          "title": "Escanea con la app de Codeg",
+          "detail": "¿Sin la app? También sirve la cámara del móvil, que abre Codeg en el navegador"
         },
         "verify": {
           "title": "Comprueba los dígitos",
@@ -5220,7 +5225,7 @@
       "relayChooser": "Relay por el que abre el código QR",
       "via": "Por {relay}",
       "directOffTitle": "El acceso directo está desactivado",
-      "directOffDetail": "Al activarlo, los dispositivos de la misma red pueden abrir el Codeg de este ordenador en un navegador.",
+      "directOffDetail": "Al activarlo, los dispositivos de la misma red pueden abrir el Codeg de este ordenador en la app de Codeg o en un navegador.",
       "turnOn": "Activar",
       "confirmStartTitle": "¿Abrir Codeg a la red local?",
       "confirmStartDescription": "El acceso directo escuchará en {address}. Cualquier dispositivo de la misma red podrá acceder a Codeg con el token de acceso, incluidos sus terminales y agentes.",
@@ -6346,7 +6351,20 @@
     "versionChangedDescription": "Esta página sigue en la versión {version}. Recárgala para usar la versión del servidor.",
     "reloadPage": "Recargar",
     "relayRefusedTitle": "Conexión rechazada",
-    "relayRefusedDescription": "Codeg en el ordenador rechazó este dispositivo. Recarga para volver a conectar; si lo sigue rechazando, conecta este dispositivo de nuevo desde el ordenador."
+    "relayRefusedDescription": "Codeg en el ordenador rechazó este dispositivo. Recarga para volver a conectar; si lo sigue rechazando, conecta este dispositivo de nuevo desde el ordenador.",
+    "connecting": "Conectando…",
+    "reconnecting": "Reconectando…",
+    "phoneOffline": "El teléfono no tiene conexión",
+    "deviceOffline": "Este dispositivo no tiene conexión",
+    "serverUnreachable": "No se puede acceder al servidor",
+    "computerOffline": "{name} no está en línea",
+    "computerUnreachable": "No se puede acceder a {name}",
+    "theComputer": "el ordenador",
+    "retry": "Reintentar",
+    "retrying": "Reintentando…",
+    "phoneRemovedTitle": "Este teléfono se ha eliminado",
+    "phoneRemovedDescription": "El ordenador ya no acepta este teléfono. Vuelve a añadir el ordenador para seguir usándolo aquí.",
+    "addAgain": "Volver a añadir"
   },
   "RelayApp": {
     "uploadTooLarge": "Con el acceso por relay no se pueden subir archivos de más de 512 MB."
@@ -15185,6 +15203,9 @@
         "autoAnswer": "Responder permisos automáticamente",
         "autoAnswerHint": "Permite que esta extensión responda por ti a las solicitudes de permiso de los agentes (cuentan su hook y permissions/respond). Desactivado: sus respuestas nunca tienen efecto y las solicitudes te llegan como siempre. Lo proporciona Codeg.",
         "autoAnswerFailed": "No se pudo cambiar la respuesta automática de permisos",
+        "keepPages": "Mantener las páginas abiertas en segundo plano",
+        "keepPagesHint": "Cuando vas a otra página, las páginas de esta extensión se quedan como las dejaste. Siguen ejecutándose y usando memoria. Desactivado: una página se cierra en cuanto sales de ella y se vuelve a cargar cuando regresas.",
+        "keepPagesFailed": "No se pudo cambiar si las páginas se mantienen abiertas",
         "noOtherSettings": "No tiene más ajustes.",
         "fromCodeg": "Proporcionado por Codeg"
       },

@@ -2,7 +2,8 @@
 // the share sheet, the save dialog, the status bar's style, signing in to
 // SpaceRing in the system browser, the Universal Links that start a
 // scene, and push notifications (`Push.swift`), called from the app's Rust
-// only; and swiping back from the screen's edge (`SwipeBack.swift`).
+// only; swiping back from the screen's edge (`SwipeBack.swift`); and the code
+// scanner's picture kept upright (`ScannerRotation.swift`).
 
 import AuthenticationServices
 import ObjectiveC
@@ -41,6 +42,33 @@ private let sceneDelegateClass = "TaoSceneDelegate"
 private let callbackHost = "codeg.app"
 private let callbackPath = "/srn/callback"
 
+/// Has the system decide once more where the status bar goes in the scene's
+/// windows. An iPhone Duo runs it down the side of the screen, unless the
+/// window's view controller keeps it on top; the system asks when the window
+/// gets the controller. tao's window gets it before there is a scene, which
+/// counts as keeping it on top: the bar was drawn down the side all the same,
+/// over a page told to stay clear of the top.
+private func placeStatusBarAgain(in scene: UIWindowScene) {
+  guard #available(iOS 27.1, *) else { return }
+  for window in scene.windows {
+    guard let controller = window.rootViewController else { continue }
+    window.rootViewController = nil
+    window.rootViewController = controller
+  }
+}
+
+/// Gives every page the whole screen from its first layout on. Every page here
+/// asks for it (`viewport-fit=cover`) and keeps clear of the bars itself, but
+/// WebKit lays a new page out within the safe area until it has read that, and
+/// on iOS 18 may never send the full height after: the page stayed short by
+/// both bars, its tab bar well above the bottom of the screen. WebKit takes
+/// the height from the scroll view's insets as it lays the web view out, so
+/// have it do so again in case it already has.
+private func fillScreen(_ webview: WKWebView) {
+  webview.scrollView.contentInsetAdjustmentBehavior = .never
+  webview.setNeedsLayout()
+}
+
 class CodegNativePlugin: Plugin, UIDocumentPickerDelegate,
   ASWebAuthenticationPresentationContextProviding
 {
@@ -59,6 +87,7 @@ class CodegNativePlugin: Plugin, UIDocumentPickerDelegate,
   private let swipeBack = SwipeBack()
 
   @objc public override func load(webview: WKWebView) {
+    fillScreen(webview)
     swipeBack.attach(to: webview)
   }
 
@@ -217,12 +246,13 @@ class CodegNativePlugin: Plugin, UIDocumentPickerDelegate,
     try? handler.send(LinkEvent(url: link))
   }
 
-  /// Catches the Universal Links a scene is started with: wraps the scene
-  /// delegate's `scene(_:willConnectTo:options:)`. Done once, when the
+  /// Catches the Universal Links a scene is started with, and has the system
+  /// place the status bar again: wraps the scene delegate's
+  /// `scene(_:willConnectTo:options:)`. Done once, when the
   /// plugin is made: the app sets up on `didFinishLaunching` (it declares no
   /// scene manifest), before any scene connects. Without scenes (an older
   /// lifecycle), the app's delegate gets the links and tao hands them on.
-  fileprivate func catchSceneLinks() {
+  fileprivate func followSceneStart() {
     guard let delegate = NSClassFromString(sceneDelegateClass) else { return }
     let selector = NSSelectorFromString("scene:willConnectToSession:options:")
     guard let method = class_getInstanceMethod(delegate, selector) else { return }
@@ -234,6 +264,7 @@ class CodegNativePlugin: Plugin, UIDocumentPickerDelegate,
       AnyObject, UIScene, UISceneSession, UIScene.ConnectionOptions
     ) -> Void = { [weak self] sceneDelegate, scene, session, options in
       original(sceneDelegate, selector, scene, session, options)
+      if let scene = scene as? UIWindowScene { placeStatusBarAgain(in: scene) }
       for activity in options.userActivities
       where activity.activityType == NSUserActivityTypeBrowsingWeb {
         if let url = activity.webpageURL {
@@ -275,7 +306,8 @@ class CodegNativePlugin: Plugin, UIDocumentPickerDelegate,
 @_cdecl("init_plugin_codeg_native")
 func initPlugin() -> Plugin {
   let plugin = CodegNativePlugin()
-  plugin.catchSceneLinks()
+  plugin.followSceneStart()
+  keepScannerUpright()
   PushCenter.shared.start()
   return plugin
 }

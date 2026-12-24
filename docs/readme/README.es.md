@@ -251,7 +251,7 @@
   - Intervenir es lo predeterminado; “Enviar mientras el agente responde” en Ajustes → General → Pestañas y entrada lo cambia a la cola, solo en este dispositivo.
   - Teclas (se cambian en Ajustes → Atajos): Enter envía de la forma predeterminada; ⌘/Ctrl+Enter de la otra; ⌘/Ctrl+Shift+Enter mete en el turno el mensaje en cola más antiguo; Alt+↑ con el cursor al inicio del cuadro edita el último en cola.
   - Los comandos con barra siempre van a la cola, y también una intervención mientras el agente compacta su contexto.
-- Cómo llega una intervención: Claude Code, Codex, DeepSeek 0.14.0+, Devin, Grok, Kiro (solo texto) y Antigravity 1.5.0+ la reciben en el turno en curso y la leen tras el paso actual. Cualquier otro agente detiene el turno y empieza de nuevo en la misma sesión con tu mensaje: la respuesta interrumpida se pliega en “Intento interrumpido por un mensaje”, el paso en curso se pierde y los subagentes que delegó siguen trabajando. Grok sin intervención nativa solo usa la cola (su cancelación también detiene la herramienta en marcha).
+- Cómo llega una intervención: Claude Code, Codex, DeepSeek 0.14.0+, Devin, Grok, Kimi Code 2.11.0+, Kiro (solo texto) y Antigravity 1.5.0+ la reciben en el turno en curso y la leen tras el paso actual. Cualquier otro agente detiene el turno y empieza de nuevo en la misma sesión con tu mensaje: la respuesta interrumpida se pliega en “Intento interrumpido por un mensaje”, el paso en curso se pierde y los subagentes que delegó siguen trabajando. Grok sin intervención nativa solo usa la cola (su cancelación también detiene la herramienta en marcha).
 - Un mensaje con intervención se marca “Intervención”, y “Intervención · pendiente de lectura” mientras va de camino; las marcas sobreviven a una recarga.
 - La cola vive en el servidor: todas las ventanas y dispositivos ven la misma, y sobrevive a recargas y reinicios. En el ordenador se muestra con burbujas punteadas al final de la conversación, en el móvil encima del cuadro de texto; cada mensaje se puede enviar ahora (al turno en curso, o como turno nuevo si está inactivo), editar, quitar y reordenar arrastrando. El servidor envía el siguiente cuando un turno termina con normalidad, aunque todos los navegadores estén cerrados, y lleva los resultados de subtareas que aún no se entregaron.
 - Detener, un turno que acaba en error (límite de uso, red…) o reiniciar el servidor pausa la cola: encima del cuadro aparece “Cola en pausa” con “Continuar”; Continuar, Enter con el cuadro vacío o un mensaje nuevo la reanudan. Si al detener había una intervención de camino, se avisa de que no se entregó, con un botón para devolverla al cuadro.
@@ -322,7 +322,7 @@
 
 - La versión oficial transmite en vivo los turnos iniciados por Codex (desde la 0.51.0, como continuaciones de `/goal`), Kimi Code (desde la 0.52.0) y Grok, pero un turno que Claude Code retoma por sí solo tras un comando en segundo plano (`run_in_background`), un Monitor o un subagente en segundo plano seguía dejando la conversación como terminada (En revisión), sin botón de detener ni aviso al acabar.
 - Esta versión trata ese turno de Claude Code como cualquier otro: la conversación pasa a En curso, la pestaña y la barra lateral lo muestran activo y aparece Detener; al terminar pasa a Revisión, notifica y envía los mensajes en cola.
-- El contenido se sigue leyendo en directo de la transcripción de Claude Code. El botón Detener de la fila de tarea en segundo plano equivale al del cuadro de mensaje. Requiere claude-agent-acp 0.97.0 o posterior (incluye 0.118.1).
+- El contenido se sigue leyendo en directo de la transcripción de Claude Code. El botón Detener de la fila de tarea en segundo plano equivale al del cuadro de mensaje. Requiere claude-agent-acp 0.97.0 o posterior (incluye 0.119.2).
 - Un mensaje enviado mientras corre ese turno lo cierra primero y se entrega a Claude Code, que lo integra en el turno activo para responder.
 - En los turnos autónomos de Codex, Grok y Kimi Code, la versión oficial solo marca la conexión como activa; esta versión también pone la conversación En curso en la barra lateral y la pestaña.
 
@@ -360,14 +360,14 @@
     <td width="50%" valign="top">📱 <strong>Interfaz para el móvil</strong><br/>Móviles y tabletas abren por defecto una interfaz dedicada en <code>/mobile</code>: pestañas Sesiones, Asistente, Tareas y Configuración en la parte inferior, ajustes adaptados al móvil y lista y detalle uno junto al otro en una tableta ancha.</td>
   </tr>
   <tr>
-    <td colspan="2" valign="top">🏝️ <strong>Diseño en islas en el escritorio</strong><br/>El espacio de trabajo de escritorio se dibuja como islas redondeadas, con un espaciado Compacto o Amplio en «Espaciado entre islas» de Configuración → Apariencia; el control de radio de esquina ahora llega a todas las esquinas. Las conversaciones no leídas muestran un icono azul en la barra lateral, la barra de estado se queda solo con los iconos cuando falta espacio y la página de nueva conversación ya no muestra las tarjetas de modo «Desarrollo de código / Ofimática».</td>
+    <td colspan="2" valign="top">🏝️ <strong>Diseño en islas en el escritorio</strong><br/>El espacio de trabajo de escritorio se dibuja como islas redondeadas, con un espaciado Compacto, Medio o Amplio en «Espaciado entre islas» de Configuración → Apariencia; el control de radio de esquina ahora llega a todas las esquinas. Las conversaciones no leídas muestran un icono azul en la barra lateral, la barra de estado se queda solo con los iconos cuando falta espacio y la página de nueva conversación ya no muestra las tarjetas de modo «Desarrollo de código / Ofimática».</td>
   </tr>
 </table>
 
 <details>
 <summary><strong>Extensiones</strong></summary>
 
-Las extensiones están activadas de forma predeterminada. Puedes desactivarlas en las funciones experimentales de Configuración → General. Revisa el origen y los permisos antes de instalar. Los ganchos funcionan con la cola de mensajes del servidor de esta versión, que se puede pausar y reanudar.
+Las extensiones están activadas de forma predeterminada. Puedes desactivarlas en las funciones experimentales de Configuración → General. Revisa el origen y los permisos antes de instalar. Los ganchos funcionan con la cola de mensajes del servidor de esta versión, que se puede pausar y reanudar. Las páginas de extensiones ahora se cierran al salir; para conservarlas, activa «Mantener las páginas abiertas en segundo plano» en los ajustes de la extensión.
 
 - [Extensiones](../extensions.md)
 - [SDK](https://docs.codeg.app/reference/extensions/)
@@ -400,13 +400,14 @@ Un asistente con su propia configuración y memoria puede delegar tareas, seguir
 - Un navegador en un móvil o una tableta va a <code>/mobile</code> por defecto; el espacio de trabajo de escritorio ofrece el cambio con un aviso de una línea. Todas las páginas de Configuración se abren dentro de la pestaña Configuración del móvil, incluidas las páginas Traducción y Generación de imágenes de esta versión.
 - Las pestañas de la interfaz móvil no se escriben en las pestañas abiertas compartidas, así que nunca cambian las pestañas de tu ordenador; «Sincronizar pestañas de conversación entre ventanas» solo afecta a las ventanas de escritorio.
 - Las interacciones de móvil que esta versión añadió a la interfaz web (mantener pulsado para seleccionar texto, intervenir y poner en cola, el siguiente mensaje sugerido) siguen funcionando allí. El siguiente mensaje sugerido ahora se acepta con Espacio (o Tab) tanto en el ordenador como en el móvil.
+- La lista del teléfono oculta por defecto las conversaciones completadas (las fijadas, en curso o que te esperan siguen visibles); «Mostrar conversaciones completadas», en el filtro, las vuelve a mostrar.
 
 </details>
 
 <details>
 <summary><strong>Actualizaciones y correcciones de agentes</strong></summary>
 
-El adaptador de Claude Code pasa a 0.118.1 y el de Codex a 2.16.1; Antigravity 1.6.1, OpenCode 2.6.6, Cline, Hermes, CodeBuddy, Grok, Qoder, ZCode y Command Code también se actualizan, y las imágenes de los prompts se leen de vuelta correctamente en Kimi Code 2.10.1 y Cursor. Los ajustes de variables de entorno de un agente personalizado ahora siguen la CLI que realmente ejecuta, y TRAE CLI gana un interruptor de modo Max (contexto de 1M) en el cuadro de mensaje. Otras correcciones: un campo de contraseña en macOS ya no bloquea los métodos de entrada CJK; el clic central en Linux pega la selección PRIMARY; los caracteres UTF-8 partidos entre lecturas del terminal ya no salen corruptos; las consultas sobre varias tareas delegadas se agrupan en una sola fila; y los asistentes personales ya no terminan una ronda mientras hay trabajo en segundo plano, y retiran las solicitudes de aprobación que ya no aplican.
+El adaptador de Claude Code pasa a 0.119.2 y el de Codex a 2.17.0; Antigravity 1.6.3, OpenCode 2.6.7, Cline, Hermes, CodeBuddy, Grok, Qoder, ZCode y Command Code también se actualizan, y las imágenes de los prompts se leen de vuelta correctamente en Kimi Code 2.11.0 y Cursor. Los ajustes de variables de entorno de un agente personalizado ahora siguen la CLI que realmente ejecuta, y TRAE CLI gana un interruptor de modo Max (contexto de 1M) en el cuadro de mensaje. Otras correcciones: un campo de contraseña en macOS ya no bloquea los métodos de entrada CJK; el clic central en Linux pega la selección PRIMARY; los caracteres UTF-8 partidos entre lecturas del terminal ya no salen corruptos; las consultas sobre varias tareas delegadas se agrupan en una sola fila; y los asistentes personales ya no terminan una ronda mientras hay trabajo en segundo plano, y retiran las solicitudes de aprobación que ya no aplican.
 
 </details>
 

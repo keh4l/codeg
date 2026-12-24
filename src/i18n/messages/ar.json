@@ -193,6 +193,7 @@
       "sectionDescription": "المسافة بين لوحات مساحة العمل، مثل المحادثات والملفات والطرفية.",
       "options": {
         "compact": "مضغوط",
+        "medium": "متوسط",
         "roomy": "واسع"
       }
     },
@@ -1314,7 +1315,7 @@
       "suppressUnstableFeaturesWarningAria": "إخفاء تحذير Codex الخاص بالميزات قيد التطوير",
       "suppressUnstableFeaturesWarningHint": "يُخفي إشعار \"Under-development features enabled\" في codex.",
       "sandboxGroupTitle": "بيئة العزل والموافقات",
-      "sandboxGroupHint": "قيم افتراضية للسلاسل في ملف ~/.codex/config.toml العام، مشتركة مع codex CLI وIDE. تتبع الطلبات العادية إعداد مربع الكتابة، ومنذ codex-acp 2.16.1 يحتفظ فيه «Workspace access» و«Auto review» بالمجلدات الإضافية القابلة للكتابة والوصول إلى الشبكة المضبوطة هنا. أعد تشغيل الجلسة لتطبيقها.",
+      "sandboxGroupHint": "قيم افتراضية للسلاسل في ملف ~/.codex/config.toml العام، مشتركة مع codex CLI وIDE. تتبع الطلبات العادية، و/goal منذ codex-acp 2.17.0، إعداد مربع الكتابة، ومنذ 2.16.1 يحتفظ فيه «Workspace access» و«Auto review» بالمجلدات الإضافية القابلة للكتابة والوصول إلى الشبكة المضبوطة هنا. أعد تشغيل الجلسة لتطبيقها.",
       "sandboxShadowedWarning": "يضبط config.toml قيمة default_permissions، لذا يستخدم codex ملف الصلاحيات ذاك ويتجاهل sandbox_mode. احذف default_permissions لاستخدام الخيارات أدناه.",
       "sandboxPermissionsTableWarning": "يحتوي config.toml على ملفات [permissions] دون default_permissions، لذا لا يبدأ codex. اضبط default_permissions في المحرر الخام أدناه.",
       "approvalPolicyLabel": "سياسة الموافقة",
@@ -3722,7 +3723,8 @@
           "sessionLoadPermissionsMismatch": "لا يستطيع {agent} إعادة فتح هذه المحادثة: الأذونات التي حُفظت بها لا تطابق أيًّا من الأوضاع التي يوفّرها {agent} الآن، مثلًا لأن سياسة مُدارة أزالت ذلك الوضع. اختر وضع صندوق حماية في إعدادات {agent} ثم أعد التحميل، أو ابدأ محادثة جديدة.",
           "sessionArchived": "تمت أرشفة الجلسة السابقة من جهة {agent}. شغّل {command} في الطرفية لاستعادتها وإعادة تحميلها، أو ابدأ محادثة جديدة.",
           "turnFailedRefusal": "رفض {agent} متابعة هذه الجولة. يدل ذلك غالبًا على خطأ في الخلفية أو البوابة. يرجى مراجعة سجلات الوكيل.",
-          "turnFailedMaxTokens": "بلغ {agent} الحد الأقصى للرموز المسموح بها في هذه الجولة.",
+          "turnFailedMaxTokens": "بلغ {agent} الحد الأقصى لرموز الإخراج في النموذج، فانقطع رده. أرسل رسالة للمتابعة، أو ارفع الحد الأقصى لرموز الإخراج للنموذج إذا تكرر ذلك.",
+          "turnFailedContextFull": "توقف {agent} لأن هذه المحادثة لم تعد تتسع لها نافذة سياق النموذج. ابدأ محادثة جديدة، أو انتقل إلى نموذج بنافذة سياق أكبر.",
           "turnFailedMaxTurnRequests": "بلغ {agent} الحد الأقصى لعدد الطلبات المسموح بها في هذه الجولة.",
           "turnFailedUnknown": "أنهى {agent} الجولة بسبب توقف غير معروف.",
           "turnFailedAuthRequired": "يحتاج {agent} إلى تسجيل دخولك من جديد قبل تنفيذ هذه الجولة. سجّل الدخول من الإعدادات ثم أعد إرسال الرسالة.",
@@ -3881,6 +3883,7 @@
         "mentionGroupAssistant": "المساعدون",
         "mentionManageAssistants": "إدارة المساعدين…",
         "promptSuggestionHint": "المسافة للاستخدام",
+        "writeWhileOffline": "اكتب الآن وأرسل بعد الاتصال",
         "stopping": "جارٍ الإيقاف…"
       },
       "messageQueue": {
@@ -5178,7 +5181,9 @@
     "spaceRing": "SpaceRing",
     "connect": {
       "title": "إضافة جهاز",
-      "description": "امسح الرمز بهاتفك، أو افتحه في متصفح على حاسوب آخر، لتستخدم Codeg الموجود على هذا الحاسوب من ذلك الجهاز.",
+      "description": "امسح الرمز بتطبيق Codeg على هاتفك، أو افتحه في متصفح على حاسوب آخر، لتستخدم Codeg الموجود على هذا الحاسوب من ذلك الجهاز.",
+      "appTitle": "نزّل تطبيق Codeg",
+      "appDownload": "تنزيل لـ {platform}",
       "tabRelay": "أي شبكة · امسح للإقران",
       "tabDirect": "الوصول المباشر",
       "loading": "جارٍ التحميل…",
@@ -5202,8 +5207,8 @@
       "relayNoneOnlineDetail": "المُرحِّلات التي فعّلتها لم تتصل بعد. سيظهر رمز QR هنا حالما يتصل أحدها.",
       "relaySteps": {
         "scan": {
-          "title": "امسح رمز QR",
-          "detail": "بكاميرا الهاتف، فيُفتح Codeg في المتصفح"
+          "title": "امسح باستخدام تطبيق Codeg",
+          "detail": "ليس لديك التطبيق؟ يمكنك المسح بكاميرا الهاتف أيضًا، فيُفتح Codeg في المتصفح"
         },
         "verify": {
           "title": "طابِق الأرقام",
@@ -5220,7 +5225,7 @@
       "relayChooser": "المُرحِّل الذي يُفتح عبره رمز QR",
       "via": "عبر {relay}",
       "directOffTitle": "الوصول المباشر متوقف",
-      "directOffDetail": "بعد تفعيله، يمكن للأجهزة على الشبكة نفسها فتح Codeg الموجود على هذا الحاسوب في المتصفح.",
+      "directOffDetail": "بعد تفعيله، يمكن للأجهزة على الشبكة نفسها فتح Codeg الموجود على هذا الحاسوب في تطبيق Codeg أو في المتصفح.",
       "turnOn": "تفعيل",
       "confirmStartTitle": "فتح Codeg للشبكة المحلية؟",
       "confirmStartDescription": "سيستمع الوصول المباشر على {address}. يمكن لأي جهاز على الشبكة نفسها الوصول إلى Codeg برمز الوصول، بما في ذلك الطرفيات والوكلاء.",
@@ -6346,7 +6351,20 @@
     "versionChangedDescription": "لا تزال هذه الصفحة على الإصدار {version}. أعد تحميلها لاستخدام إصدار الخادم.",
     "reloadPage": "إعادة التحميل",
     "relayRefusedTitle": "رُفض الاتصال",
-    "relayRefusedDescription": "رفض Codeg على الحاسوب هذا الجهاز. أعد تحميل الصفحة للاتصال مجددًا؛ وإذا استمر الرفض، فاربط هذا الجهاز من جديد من الحاسوب."
+    "relayRefusedDescription": "رفض Codeg على الحاسوب هذا الجهاز. أعد تحميل الصفحة للاتصال مجددًا؛ وإذا استمر الرفض، فاربط هذا الجهاز من جديد من الحاسوب.",
+    "connecting": "جارٍ الاتصال…",
+    "reconnecting": "جارٍ إعادة الاتصال…",
+    "phoneOffline": "الهاتف غير متصل بالشبكة",
+    "deviceOffline": "هذا الجهاز غير متصل بالشبكة",
+    "serverUnreachable": "تعذر الوصول إلى الخادم",
+    "computerOffline": "{name} غير متصل",
+    "computerUnreachable": "تعذر الوصول إلى {name}",
+    "theComputer": "الحاسوب",
+    "retry": "إعادة المحاولة",
+    "retrying": "جارٍ المحاولة…",
+    "phoneRemovedTitle": "تمت إزالة هذا الهاتف",
+    "phoneRemovedDescription": "لم يعد الحاسوب يقبل هذا الهاتف. أضف الحاسوب من جديد لمتابعة استخدامه هنا.",
+    "addAgain": "الإضافة من جديد"
   },
   "RelayApp": {
     "uploadTooLarge": "لا يمكن رفع ملفات أكبر من 512 ميغابايت عند الوصول عبر المُرحِّل."
@@ -15185,6 +15203,9 @@
         "autoAnswer": "الرد على الأذونات تلقائيًا",
         "autoAnswerHint": "يسمح لهذا الامتداد بالرد على طلبات أذونات الوكلاء نيابةً عنك (يُحتسب خطافه و⁦permissions/respond⁩ كلاهما). عند الإيقاف لا تسري ردوده أبدًا وتصلك الطلبات كالمعتاد. يوفّره ⁦Codeg⁩.",
         "autoAnswerFailed": "تعذّر تغيير الرد التلقائي على الأذونات",
+        "keepPages": "إبقاء الصفحات مفتوحة في الخلفية",
+        "keepPagesHint": "عند الانتقال إلى صفحة أخرى تبقى صفحات هذا الامتداد كما تركتها، وتستمر في العمل واستخدام الذاكرة. عند الإيقاف تُغلق الصفحة فور مغادرتها ويُعاد تحميلها عند عودتك.",
+        "keepPagesFailed": "تعذّر تغيير إبقاء الصفحات مفتوحة",
         "noOtherSettings": "لا توجد إعدادات أخرى.",
         "fromCodeg": "مقدَّم من Codeg"
       },

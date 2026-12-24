@@ -251,7 +251,7 @@
   - Steering is the default; “Sending while the agent replies” in Settings → General → Tabs & input switches it to queueing, on this device only.
   - Keys (changeable in Settings → Shortcuts): Enter sends the default way; ⌘/Ctrl+Enter the other way; ⌘/Ctrl+Shift+Enter steers the oldest queued message in; Alt+↑ with the caret at the start of the composer edits the latest queued one.
   - Slash commands always queue, and so does a steer while the agent is compacting its context.
-- How a steer arrives: Claude Code, Codex, DeepSeek 0.14.0+, Devin, Grok, Kiro (text only) and Antigravity 1.5.0+ take it into the running turn and read it after the step at hand. Any other agent has its turn stopped and started again in the same session with your message: the reply that was cut off folds into “Attempt cut off by a steer”, the step in progress is lost, and the sub-agents it delegated keep running. Grok without native steering only queues (its cancel takes the running tool down too).
+- How a steer arrives: Claude Code, Codex, DeepSeek 0.14.0+, Devin, Grok, Kimi Code 2.11.0+, Kiro (text only) and Antigravity 1.5.0+ take it into the running turn and read it after the step at hand. Any other agent has its turn stopped and started again in the same session with your message: the reply that was cut off folds into “Attempt cut off by a steer”, the step in progress is lost, and the sub-agents it delegated keep running. Grok without native steering only queues (its cancel takes the running tool down too).
 - A steered message is marked “Steer”, and “Steer · waiting to be read” while it is on its way; the marks survive a reload.
 - The queue lives on the server: every window and device sees the same one, and it survives reloads and restarts. On a computer it shows as dashed bubbles at the end of the conversation, on a phone above the composer; each message can be sent now (into the running turn, or as a new turn when idle), edited, removed and dragged into order. The server sends the next one when a turn ends normally, even with every browser closed, and it carries any sub-task results not yet delivered.
 - A stop, a turn that ends in an error (rate limit, network…) or a server restart pauses the queue: “Queue paused” with “Continue” shows above the composer; Continue, Enter in an empty composer or a new message lets it go. A steer still on its way when you stop is reported as not delivered, with a button to put it back in the composer.
@@ -322,7 +322,7 @@
 
 - The official build streams self-started turns from Codex (since 0.51.0, such as `/goal` continuations), Kimi Code (since 0.52.0) and Grok, but a turn Claude Code starts itself after a background command (`run_in_background`), a Monitor or a background sub-agent finishes still leaves the conversation looking finished (Review): the composer shows Send, nothing stops the turn, and no notification comes when it ends.
 - This build runs Claude Code's self-started turn like any other: the conversation turns In Progress, its tab and sidebar entry show it running, and the composer offers Stop; when it ends it is marked Review and notified like any turn, and queued messages go out.
-- The turn's content is still read from Claude Code's transcript and shown live, as before. The Stop on the “Claude Code is working” row in the background task list does the same as the composer's Stop. Needs claude-agent-acp 0.97.0 or later (this build ships 0.118.1).
+- The turn's content is still read from Claude Code's transcript and shown live, as before. The Stop on the “Claude Code is working” row in the background task list does the same as the composer's Stop. Needs claude-agent-acp 0.97.0 or later (this build ships 0.119.2).
 - A message you send while such a turn runs ends that turn first, then goes to Claude Code (which folds it into the running turn and answers it there).
 - For self-started turns from Codex, Grok and Kimi Code, the official build switches the connection to running without updating the conversation row; this build also moves the row to In Progress so the sidebar and tab strip reflect it.
 
@@ -360,14 +360,14 @@
     <td width="50%" valign="top">📱 <strong>Phone UI</strong><br/>Phones and tablets open a dedicated <code>/mobile</code> UI by default: Sessions, Assistant, Tasks and Settings tabs along the bottom, settings laid out for a phone, and list and detail side by side on a wide tablet.</td>
   </tr>
   <tr>
-    <td colspan="2" valign="top">🏝️ <strong>Island layout on the desktop</strong><br/>The desktop workspace is drawn as rounded islands, with a compact or roomy gap under Settings → Appearance; the corner radius slider now reaches every corner. Unread conversations show a blue icon in the sidebar, the status bar drops its labels when space runs out, and the new conversation page no longer shows the Code / Office mode cards.</td>
+    <td colspan="2" valign="top">🏝️ <strong>Island layout on the desktop</strong><br/>The desktop workspace is drawn as rounded islands, with a compact, medium or roomy gap under Settings → Appearance; the corner radius slider now reaches every corner. Unread conversations show a blue icon in the sidebar, the status bar drops its labels when space runs out, and the new conversation page no longer shows the Code / Office mode cards.</td>
   </tr>
 </table>
 
 <details>
 <summary><strong>Extensions</strong></summary>
 
-Extensions are on by default. You can turn them off under experimental features in Settings → General. Review the source and permissions before installing. Extension hooks work with this build's server-side message queue, including pause and resume.
+Extensions are on by default. You can turn them off under experimental features in Settings → General. Review the source and permissions before installing. Extension hooks work with this build's server-side message queue, including pause and resume. Extension pages now close when you leave them; to keep them, turn on “Keep pages open in the background” in that extension's settings.
 
 - [Extensions](../extensions.md)
 - [SDK](https://docs.codeg.app/reference/extensions/)
@@ -400,13 +400,14 @@ Give an assistant its own settings and memory so it can delegate work, follow pu
 - A browser on a phone or tablet goes to <code>/mobile</code> by default; the desktop workspace offers a switch with a one-line banner. Every Settings page opens inside the phone's Settings tab, including this build's Translation and Image generation pages.
 - The phone UI's tabs are not written to the shared open tabs, so it never changes the tabs on your computer; "Sync open conversation tabs across windows" only concerns desktop windows.
 - The phone interactions this build added to the web UI (long-press text selection, steering and queueing, the suggested next message) keep working there. The suggested next message is now taken with Space (or Tab) on both computers and phones.
+- The phone list leaves completed conversations out by default (pinned ones and those running or waiting on you stay); “Show completed conversations” in the filter brings them back.
 
 </details>
 
 <details>
 <summary><strong>Agent updates and fixes</strong></summary>
 
-The Claude Code adapter moves to 0.118.1 and the Codex adapter to 2.16.1; Antigravity 1.6.1, OpenCode 2.6.6, Cline, Hermes, CodeBuddy, Grok, Qoder, ZCode and Command Code are updated too, and prompt images read back correctly for Kimi Code 2.10.1 and Cursor. A custom agent's environment knobs now follow the CLI it actually runs, and TRAE CLI gets a Max Mode (1M context) switch in the composer. Other fixes: a password field on macOS no longer locks out CJK input methods; middle-click on Linux pastes the PRIMARY selection; UTF-8 characters split across terminal reads no longer garble; checks on several delegated tasks are grouped into one row; and personal assistants no longer end a round while background work runs, and withdraw approval requests that no longer apply.
+The Claude Code adapter moves to 0.119.2 and the Codex adapter to 2.17.0; Antigravity 1.6.3, OpenCode 2.6.7, Cline, Hermes, CodeBuddy, Grok, Qoder, ZCode and Command Code are updated too, and prompt images read back correctly for Kimi Code 2.11.0 and Cursor. A custom agent's environment knobs now follow the CLI it actually runs, and TRAE CLI gets a Max Mode (1M context) switch in the composer. Other fixes: a password field on macOS no longer locks out CJK input methods; middle-click on Linux pastes the PRIMARY selection; UTF-8 characters split across terminal reads no longer garble; checks on several delegated tasks are grouped into one row; and personal assistants no longer end a round while background work runs, and withdraw approval requests that no longer apply.
 
 </details>
 

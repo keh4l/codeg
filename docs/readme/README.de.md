@@ -251,7 +251,7 @@
   - Einwerfen ist Standard; „Senden, während der Agent antwortet“ unter Einstellungen → Allgemein → Tabs & Eingabe stellt auf Einreihen um, nur auf diesem Gerät.
   - Tasten (änderbar unter Einstellungen → Tastenkürzel): Enter sendet auf die Standardart; ⌘/Ctrl+Enter auf die andere; ⌘/Ctrl+Shift+Enter wirft die älteste wartende Nachricht ein; Alt+↑ mit dem Cursor am Anfang des Eingabefelds bearbeitet die neueste wartende.
   - Slash-Befehle werden immer eingereiht, ebenso ein Einwurf, während der Agent seinen Kontext verdichtet.
-- Wie ein Einwurf ankommt: Claude Code, Codex, DeepSeek ab 0.14.0, Devin, Grok, Kiro (nur Text) und Antigravity ab 1.5.0 nehmen ihn in die laufende Runde auf und lesen ihn nach dem aktuellen Schritt. Bei allen anderen Agenten wird die Runde abgebrochen und in derselben Sitzung mit deiner Nachricht neu begonnen: Die abgebrochene Antwort wird zu „Durch Einwurf abgebrochener Versuch“ zusammengeklappt, der laufende Schritt geht verloren, delegierte Subagenten arbeiten weiter. Grok ohne nativen Einwurf reiht nur ein (sein Abbruch beendet auch das laufende Werkzeug).
+- Wie ein Einwurf ankommt: Claude Code, Codex, DeepSeek ab 0.14.0, Devin, Grok, Kimi Code 2.11.0+, Kiro (nur Text) und Antigravity ab 1.5.0 nehmen ihn in die laufende Runde auf und lesen ihn nach dem aktuellen Schritt. Bei allen anderen Agenten wird die Runde abgebrochen und in derselben Sitzung mit deiner Nachricht neu begonnen: Die abgebrochene Antwort wird zu „Durch Einwurf abgebrochener Versuch“ zusammengeklappt, der laufende Schritt geht verloren, delegierte Subagenten arbeiten weiter. Grok ohne nativen Einwurf reiht nur ein (sein Abbruch beendet auch das laufende Werkzeug).
 - Eine eingeworfene Nachricht ist mit „Einwurf“ markiert, unterwegs mit „Einwurf · wartet aufs Lesen“; die Markierungen bleiben nach dem Neuladen.
 - Die Warteschlange liegt auf dem Server: Alle Fenster und Geräte sehen dieselbe, und sie übersteht Neuladen und Neustarts. Am Computer erscheint sie als gestrichelte Blasen am Ende des Gesprächs, auf dem Handy über dem Eingabefeld; jede Nachricht lässt sich sofort senden (in die laufende Runde, oder als neue Runde, wenn nichts läuft), bearbeiten, entfernen und per Ziehen umsortieren. Der Server sendet die nächste, wenn eine Runde normal endet – auch wenn alle Browser geschlossen sind – und nimmt noch nicht zugestellte Ergebnisse von Teilaufgaben mit.
 - Stopp, eine Runde, die mit einem Fehler endet (Ratenlimit, Netzwerk …), oder ein Serverneustart pausiert die Warteschlange: Über dem Eingabefeld erscheint „Warteschlange pausiert“ mit „Fortsetzen“; Fortsetzen, Enter im leeren Eingabefeld oder eine neue Nachricht geben sie frei. Ein Einwurf, der beim Stopp noch unterwegs war, wird als nicht zugestellt gemeldet – mit einer Schaltfläche, die ihn ins Eingabefeld zurücklegt.
@@ -322,7 +322,7 @@
 
 - Die offizielle Version streamt selbst gestartete Durchgänge von Codex (seit 0.51.0, z. B. `/goal`-Fortsetzungen), Kimi Code (seit 0.52.0) und Grok, aber ein Durchgang, den Claude Code nach einem Hintergrundbefehl (`run_in_background`), einem Monitor oder einem Hintergrund-Sub-Agent startet, ließ die Unterhaltung weiter als abgeschlossen (Prüfung) erscheinen — ohne Stopp-Button und ohne Abschlussmeldung.
 - Dieser Build behandelt selbst gestartete Claude-Code-Durchgänge wie reguläre Durchgänge: Die Unterhaltung wechselt auf „In Arbeit“, Tab und Seitenleiste zeigen sie als laufend und das Eingabefeld bietet Stopp; am Ende folgen Prüfstatus, Benachrichtigung und das Absenden wartender Nachrichten.
-- Der Inhalt wird wie bisher live aus dem Claude-Code-Transkript gelesen. Der Stopp-Button in der Hintergrundaufgaben-Zeile wirkt wie der im Eingabefeld. Erfordert claude-agent-acp 0.97.0 oder neuer (0.118.1 enthalten).
+- Der Inhalt wird wie bisher live aus dem Claude-Code-Transkript gelesen. Der Stopp-Button in der Hintergrundaufgaben-Zeile wirkt wie der im Eingabefeld. Erfordert claude-agent-acp 0.97.0 oder neuer (0.119.2 enthalten).
 - Eine Nachricht während dieses Durchgangs beendet ihn zuerst und übergibt sie an Claude Code, das sie in den laufenden Durchgang übernimmt.
 - Bei selbst gestarteten Codex-, Grok- und Kimi-Code-Durchgängen setzt die offizielle Version nur die Verbindung auf laufend; dieser Build schaltet zusätzlich den Unterhaltungsstatus auf „In Arbeit“, damit Seitenleiste und Tableiste synchron bleiben.
 
@@ -360,14 +360,14 @@
     <td width="50%" valign="top">📱 <strong>Handy-Oberfläche</strong><br/>Handys und Tablets öffnen standardmäßig eine eigene <code>/mobile</code>-Oberfläche: unten die Tabs Sitzungen, Assistent, Aufgaben und Einstellungen, Einstellungen fürs Handy neu angeordnet und auf einem breiten Tablet Liste und Detail nebeneinander.</td>
   </tr>
   <tr>
-    <td colspan="2" valign="top">🏝️ <strong>Insel-Layout auf dem Desktop</strong><br/>Der Desktop-Arbeitsbereich besteht aus abgerundeten Inseln, mit kompaktem oder großzügigem Abstand über „Inselabstand“ unter Einstellungen → Darstellung; der Eckenradius-Regler wirkt jetzt auf alle Ecken. Ungelesene Unterhaltungen zeigen in der Seitenleiste ein blaues Symbol, die Statusleiste blendet bei Platzmangel ihre Beschriftungen aus, und die Seite für eine neue Unterhaltung zeigt die Moduskarten „Code-Entwicklung / Büroarbeit“ nicht mehr.</td>
+    <td colspan="2" valign="top">🏝️ <strong>Insel-Layout auf dem Desktop</strong><br/>Der Desktop-Arbeitsbereich besteht aus abgerundeten Inseln, mit kompaktem, mittlerem oder großzügigem Abstand über „Inselabstand“ unter Einstellungen → Darstellung; der Eckenradius-Regler wirkt jetzt auf alle Ecken. Ungelesene Unterhaltungen zeigen in der Seitenleiste ein blaues Symbol, die Statusleiste blendet bei Platzmangel ihre Beschriftungen aus, und die Seite für eine neue Unterhaltung zeigt die Moduskarten „Code-Entwicklung / Büroarbeit“ nicht mehr.</td>
   </tr>
 </table>
 
 <details>
 <summary><strong>Erweiterungen</strong></summary>
 
-Erweiterungen sind standardmäßig aktiv. Du kannst sie unter den experimentellen Funktionen in Einstellungen → Allgemein abschalten. Prüfe vor der Installation die Quelle und die Berechtigungen. Die Hooks arbeiten mit der serverseitigen Nachrichtenwarteschlange dieses Builds, die sich weiterhin anhalten und fortsetzen lässt.
+Erweiterungen sind standardmäßig aktiv. Du kannst sie unter den experimentellen Funktionen in Einstellungen → Allgemein abschalten. Prüfe vor der Installation die Quelle und die Berechtigungen. Die Hooks arbeiten mit der serverseitigen Nachrichtenwarteschlange dieses Builds, die sich weiterhin anhalten und fortsetzen lässt. Erweiterungsseiten werden jetzt beim Verlassen geschlossen; um sie zu behalten, aktivierst du in den Einstellungen der Erweiterung „Seiten im Hintergrund geöffnet lassen“.
 
 - [Erweiterungen](../extensions.md)
 - [SDK](https://docs.codeg.app/reference/extensions/)
@@ -400,13 +400,14 @@ Assistenten mit eigenen Einstellungen und Gedächtnis können Aufgaben delegiere
 - Ein Browser auf Handy oder Tablet landet standardmäßig auf <code>/mobile</code>; der Desktop-Arbeitsbereich bietet den Wechsel mit einem einzeiligen Banner an. Jede Einstellungsseite öffnet sich im Tab „Einstellungen“ des Handys, auch die Seiten „Übersetzung“ und „Bildgenerierung“ dieses Builds.
 - Die Tabs der Handy-Oberfläche werden nicht in die gemeinsamen geöffneten Tabs geschrieben und ändern daher nie die Tabs auf deinem Computer; „Konversationstabs fensterübergreifend synchronisieren“ betrifft nur Desktop-Fenster.
 - Die Handy-Bedienung, die dieser Build der Web-Oberfläche hinzugefügt hat (Text per langem Drücken auswählen, Einwerfen und Einreihen, die vorgeschlagene nächste Nachricht), funktioniert dort weiter. Die vorgeschlagene nächste Nachricht wird jetzt am Computer wie am Handy mit der Leertaste (oder Tab) übernommen.
+- Die Liste auf dem Telefon blendet abgeschlossene Unterhaltungen standardmäßig aus (angeheftete, laufende und auf dich wartende bleiben); „Abgeschlossene Konversationen anzeigen“ im Filter blendet sie wieder ein.
 
 </details>
 
 <details>
 <summary><strong>Agentenupdates und Korrekturen</strong></summary>
 
-Der Claude-Code-Adapter steigt auf 0.118.1 und der Codex-Adapter auf 2.16.1; Antigravity 1.6.1, OpenCode 2.6.6, Cline, Hermes, CodeBuddy, Grok, Qoder, ZCode und Command Code sind ebenfalls aktualisiert, und Bilder in Prompts werden bei Kimi Code 2.10.1 und Cursor korrekt zurückgelesen. Die Umgebungsvariablen-Schalter eines benutzerdefinierten Agenten richten sich jetzt nach der CLI, die er tatsächlich ausführt, und TRAE CLI bekommt im Eingabefeld einen Schalter für den Max-Modus (1M Kontext). Weitere Korrekturen: Ein Passwortfeld unter macOS sperrt keine CJK-Eingabemethoden mehr; ein Mittelklick unter Linux fügt die PRIMARY-Auswahl ein; UTF-8-Zeichen, die über mehrere Terminal-Lesevorgänge verteilt sind, werden nicht mehr verstümmelt; Abfragen mehrerer delegierter Aufgaben werden in einer Zeile zusammengefasst; und persönliche Assistenten beenden keine Runde mehr, während Hintergrundarbeit läuft, und ziehen nicht mehr gültige Freigabeanfragen zurück.
+Der Claude-Code-Adapter steigt auf 0.119.2 und der Codex-Adapter auf 2.17.0; Antigravity 1.6.3, OpenCode 2.6.7, Cline, Hermes, CodeBuddy, Grok, Qoder, ZCode und Command Code sind ebenfalls aktualisiert, und Bilder in Prompts werden bei Kimi Code 2.11.0 und Cursor korrekt zurückgelesen. Die Umgebungsvariablen-Schalter eines benutzerdefinierten Agenten richten sich jetzt nach der CLI, die er tatsächlich ausführt, und TRAE CLI bekommt im Eingabefeld einen Schalter für den Max-Modus (1M Kontext). Weitere Korrekturen: Ein Passwortfeld unter macOS sperrt keine CJK-Eingabemethoden mehr; ein Mittelklick unter Linux fügt die PRIMARY-Auswahl ein; UTF-8-Zeichen, die über mehrere Terminal-Lesevorgänge verteilt sind, werden nicht mehr verstümmelt; Abfragen mehrerer delegierter Aufgaben werden in einer Zeile zusammengefasst; und persönliche Assistenten beenden keine Runde mehr, während Hintergrundarbeit läuft, und ziehen nicht mehr gültige Freigabeanfragen zurück.
 
 </details>
 

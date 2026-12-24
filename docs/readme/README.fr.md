@@ -251,7 +251,7 @@
   - Intervenir est le comportement par défaut ; « Envoyer pendant que l'agent répond » dans Réglages → Général → Onglets et saisie passe à la file d'attente, sur cet appareil seulement.
   - Touches (modifiables dans Réglages → Raccourcis) : Entrée envoie de la façon par défaut ; ⌘/Ctrl+Entrée de l'autre ; ⌘/Ctrl+Maj+Entrée fait intervenir le plus ancien message en attente ; Alt+↑ avec le curseur au début de la zone de saisie modifie le dernier en attente.
   - Les commandes slash sont toujours mises en attente, de même qu'une intervention pendant que l'agent compacte son contexte.
-- Comment arrive une intervention : Claude Code, Codex, DeepSeek 0.14.0+, Devin, Grok, Kiro (texte seul) et Antigravity 1.5.0+ la prennent dans le tour en cours et la lisent après l'étape en cours. Pour tout autre agent, le tour est arrêté puis relancé dans la même session avec votre message : la réponse coupée se replie en « Tentative interrompue par une intervention », l'étape en cours est perdue et les sous-agents délégués continuent. Grok sans intervention native ne fait que mettre en attente (son annulation arrête aussi l'outil en cours).
+- Comment arrive une intervention : Claude Code, Codex, DeepSeek 0.14.0+, Devin, Grok, Kimi Code 2.11.0+, Kiro (texte seul) et Antigravity 1.5.0+ la prennent dans le tour en cours et la lisent après l'étape en cours. Pour tout autre agent, le tour est arrêté puis relancé dans la même session avec votre message : la réponse coupée se replie en « Tentative interrompue par une intervention », l'étape en cours est perdue et les sous-agents délégués continuent. Grok sans intervention native ne fait que mettre en attente (son annulation arrête aussi l'outil en cours).
 - Un message d'intervention est marqué « Intervention », et « Intervention · en attente de lecture » tant qu'il est en route ; les marques survivent à un rechargement.
 - La file vit sur le serveur : toutes les fenêtres et tous les appareils voient la même, et elle survit aux rechargements et redémarrages. Sur ordinateur, elle s'affiche en bulles pointillées à la fin de la conversation, sur téléphone au-dessus de la zone de saisie ; chaque message peut être envoyé tout de suite (dans le tour en cours, ou comme nouveau tour au repos), modifié, retiré et réordonné par glisser. Le serveur envoie le suivant quand un tour se termine normalement, même si tous les navigateurs sont fermés, avec les résultats de sous-tâches pas encore livrés.
 - Un arrêt, un tour qui finit en erreur (limite de débit, réseau…) ou un redémarrage du serveur met la file en pause : « File en pause » et « Reprendre » s'affichent au-dessus de la zone de saisie ; Reprendre, Entrée dans une zone vide ou un nouveau message la relancent. Une intervention encore en route au moment de l'arrêt est signalée comme non transmise, avec un bouton pour la remettre dans la zone de saisie.
@@ -322,7 +322,7 @@
 
 - La version officielle diffuse en direct les tours lancés par Codex (depuis la 0.51.0, comme les suites de `/goal`), Kimi Code (depuis la 0.52.0) et Grok, mais un tour que Claude Code reprend seul après une commande en arrière-plan (`run_in_background`), un Monitor ou un sous-agent d’arrière-plan laissait encore la conversation à l’état terminé (À réviser), sans bouton Arrêter ni notification.
 - Cette version traite ces tours de Claude Code comme un tour normal : la conversation passe en cours dans la barre latérale et l’onglet, le champ propose Arrêter, et à la fin le statut, la notification et la file d’attente suivent normalement.
-- Le contenu reste lu en direct depuis la transcription de Claude Code. Le bouton Arrêter de la ligne de tâche en arrière-plan agit comme celui du champ de saisie. Nécessite claude-agent-acp 0.97.0 ou plus récent (0.118.1 inclus).
+- Le contenu reste lu en direct depuis la transcription de Claude Code. Le bouton Arrêter de la ligne de tâche en arrière-plan agit comme celui du champ de saisie. Nécessite claude-agent-acp 0.97.0 ou plus récent (0.119.2 inclus).
 - Un message envoyé pendant ce tour y met d’abord fin puis est transmis à Claude Code, qui l’intègre au tour en cours pour répondre.
 - Pour les tours autonomes de Codex, Grok et Kimi Code, la version officielle ne met à jour que la connexion ; cette version fait aussi passer l’état de la conversation en cours dans la barre latérale et l’onglet.
 
@@ -360,14 +360,14 @@
     <td width="50%" valign="top">📱 <strong>Interface pour téléphone</strong><br/>Téléphones et tablettes ouvrent par défaut une interface dédiée <code>/mobile</code> : onglets Sessions, Assistant, Tâches et Paramètres en bas de l’écran, réglages mis en page pour un téléphone, et liste et détail côte à côte sur une tablette large.</td>
   </tr>
   <tr>
-    <td colspan="2" valign="top">🏝️ <strong>Disposition en îlots sur ordinateur</strong><br/>L’espace de travail de bureau se présente en îlots arrondis, avec un espacement Compact ou Aéré sous « Espacement des îlots » dans Paramètres → Apparence ; le curseur de rayon des coins s’applique désormais à tous les coins. Les conversations non lues affichent une icône bleue dans la barre latérale, la barre d’état ne garde que ses icônes quand la place manque, et la page de nouvelle conversation n’affiche plus les cartes de mode « Développement / Bureautique ».</td>
+    <td colspan="2" valign="top">🏝️ <strong>Disposition en îlots sur ordinateur</strong><br/>L’espace de travail de bureau se présente en îlots arrondis, avec un espacement Compact, Moyen ou Aéré sous « Espacement des îlots » dans Paramètres → Apparence ; le curseur de rayon des coins s’applique désormais à tous les coins. Les conversations non lues affichent une icône bleue dans la barre latérale, la barre d’état ne garde que ses icônes quand la place manque, et la page de nouvelle conversation n’affiche plus les cartes de mode « Développement / Bureautique ».</td>
   </tr>
 </table>
 
 <details>
 <summary><strong>Extensions</strong></summary>
 
-Les extensions sont activées par défaut. Vous pouvez les désactiver dans les fonctions expérimentales de Paramètres → Général. Vérifiez la source et les permissions avant l’installation. Les hooks fonctionnent avec la file de messages du serveur propre à cette version, que vous pouvez toujours suspendre et reprendre.
+Les extensions sont activées par défaut. Vous pouvez les désactiver dans les fonctions expérimentales de Paramètres → Général. Vérifiez la source et les permissions avant l’installation. Les hooks fonctionnent avec la file de messages du serveur propre à cette version, que vous pouvez toujours suspendre et reprendre. Les pages d'extension se ferment désormais quand on les quitte ; pour les conserver, activez « Garder les pages ouvertes en arrière-plan » dans les réglages de l'extension.
 
 - [Extensions](../extensions.md)
 - [SDK](https://docs.codeg.app/reference/extensions/)
@@ -400,13 +400,14 @@ Un assistant qui dispose de ses propres réglages et de sa mémoire peut répart
 - Un navigateur sur téléphone ou tablette va par défaut sur <code>/mobile</code> ; l’espace de travail de bureau propose d’y basculer via un bandeau d’une ligne. Chaque page des Paramètres s’ouvre dans l’onglet Paramètres du téléphone, y compris les pages Traduction et Génération d’images de cette version.
 - Les onglets de l’interface téléphone ne sont pas écrits dans les onglets ouverts partagés, ils ne modifient donc jamais les onglets de votre ordinateur ; « Synchroniser les onglets de conversation entre les fenêtres » ne concerne que les fenêtres de bureau.
 - Les interactions sur téléphone que cette version a ajoutées à l’interface web (appui long pour sélectionner du texte, intervenir et mettre en attente, le message suivant suggéré) continuent de fonctionner. Le message suivant suggéré se prend désormais avec Espace (ou Tab), sur ordinateur comme sur téléphone.
+- La liste sur téléphone masque par défaut les conversations terminées (les épinglées, en cours ou en attente de vous restent) ; « Afficher les conversations terminées », dans le filtre, les réaffiche.
 
 </details>
 
 <details>
 <summary><strong>Mises à jour et correctifs des agents</strong></summary>
 
-L’adaptateur Claude Code passe à 0.118.1 et l’adaptateur Codex à 2.16.1 ; Antigravity 1.6.1, OpenCode 2.6.6, Cline, Hermes, CodeBuddy, Grok, Qoder, ZCode et Command Code sont aussi mis à jour, et les images des prompts sont correctement relues pour Kimi Code 2.10.1 et Cursor. Les réglages de variables d’environnement d’un agent personnalisé suivent désormais la CLI qu’il exécute réellement, et TRAE CLI gagne un interrupteur de mode Max (contexte de 1M) dans la zone de saisie. Autres correctifs : un champ de mot de passe sur macOS ne bloque plus les méthodes de saisie CJK ; le clic du milieu sous Linux colle la sélection PRIMARY ; les caractères UTF-8 coupés entre deux lectures du terminal ne sont plus corrompus ; les vérifications de plusieurs tâches déléguées sont regroupées sur une seule ligne ; et les assistants personnels ne terminent plus un tour tant qu’un travail en arrière-plan tourne, et retirent les demandes d’approbation devenues caduques.
+L’adaptateur Claude Code passe à 0.119.2 et l’adaptateur Codex à 2.17.0 ; Antigravity 1.6.3, OpenCode 2.6.7, Cline, Hermes, CodeBuddy, Grok, Qoder, ZCode et Command Code sont aussi mis à jour, et les images des prompts sont correctement relues pour Kimi Code 2.11.0 et Cursor. Les réglages de variables d’environnement d’un agent personnalisé suivent désormais la CLI qu’il exécute réellement, et TRAE CLI gagne un interrupteur de mode Max (contexte de 1M) dans la zone de saisie. Autres correctifs : un champ de mot de passe sur macOS ne bloque plus les méthodes de saisie CJK ; le clic du milieu sous Linux colle la sélection PRIMARY ; les caractères UTF-8 coupés entre deux lectures du terminal ne sont plus corrompus ; les vérifications de plusieurs tâches déléguées sont regroupées sur une seule ligne ; et les assistants personnels ne terminent plus un tour tant qu’un travail en arrière-plan tourne, et retirent les demandes d’approbation devenues caduques.
 
 </details>
 

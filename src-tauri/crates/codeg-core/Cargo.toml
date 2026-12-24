@@ -68,6 +68,7 @@ tauri-plugin-notification = { workspace = true, optional = true }
 [target.'cfg(target_os = "macos")'.dependencies]
 aes-gcm = { version = "0.10", optional = true }
 mac-notification-sys = { workspace = true }
+objc2 = { workspace = true }
 rand = { workspace = true, optional = true }
 rusqlite = { workspace = true, optional = true }
 tempfile = { workspace = true, optional = true }

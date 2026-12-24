@@ -251,7 +251,7 @@
   - Intervir é o padrão; “Enviar enquanto o agente responde” em Configurações → Geral → Abas e entrada muda para a fila, só neste dispositivo.
   - Teclas (alteráveis em Configurações → Atalhos): Enter envia do jeito padrão; ⌘/Ctrl+Enter do outro; ⌘/Ctrl+Shift+Enter coloca no turno a mensagem mais antiga da fila; Alt+↑ com o cursor no início da caixa edita a última da fila.
   - Comandos de barra sempre vão para a fila, assim como uma intervenção enquanto o agente compacta o contexto.
-- Como uma intervenção chega: Claude Code, Codex, DeepSeek 0.14.0+, Devin, Grok, Kiro (só texto) e Antigravity 1.5.0+ a recebem no turno em andamento e a leem depois da etapa atual. Qualquer outro agente tem o turno parado e recomeçado na mesma sessão com a sua mensagem: a resposta interrompida se recolhe em “Tentativa interrompida por uma intervenção”, a etapa em andamento se perde e os subagentes delegados continuam. Grok sem intervenção nativa só usa a fila (o cancelamento dele também para a ferramenta em execução).
+- Como uma intervenção chega: Claude Code, Codex, DeepSeek 0.14.0+, Devin, Grok, Kimi Code 2.11.0+, Kiro (só texto) e Antigravity 1.5.0+ a recebem no turno em andamento e a leem depois da etapa atual. Qualquer outro agente tem o turno parado e recomeçado na mesma sessão com a sua mensagem: a resposta interrompida se recolhe em “Tentativa interrompida por uma intervenção”, a etapa em andamento se perde e os subagentes delegados continuam. Grok sem intervenção nativa só usa a fila (o cancelamento dele também para a ferramenta em execução).
 - Uma mensagem de intervenção é marcada “Intervenção”, e “Intervenção · aguardando leitura” enquanto está a caminho; as marcas sobrevivem a um recarregamento.
 - A fila fica no servidor: todas as janelas e dispositivos veem a mesma, e ela sobrevive a recarregamentos e reinícios. No computador aparece em balões tracejados no fim da conversa, no celular acima da caixa de texto; cada mensagem pode ser enviada agora (no turno em andamento, ou como turno novo se estiver ocioso), editada, removida e reordenada arrastando. O servidor envia a próxima quando um turno termina normalmente, mesmo com todos os navegadores fechados, levando os resultados de subtarefas ainda não entregues.
 - Parar, um turno que termina em erro (limite de uso, rede…) ou reiniciar o servidor pausa a fila: acima da caixa aparece “Fila pausada” com “Continuar”; Continuar, Enter com a caixa vazia ou uma mensagem nova liberam a fila. Uma intervenção ainda a caminho quando você para é avisada como não entregue, com um botão para devolvê-la à caixa.
@@ -322,7 +322,7 @@
 
 - A versão oficial transmite ao vivo os turnos iniciados pelo Codex (desde a 0.51.0, como continuações de `/goal`), Kimi Code (desde a 0.52.0) e Grok, mas um turno que o Claude Code retoma sozinho após um comando em segundo plano (`run_in_background`), um Monitor ou um subagente em segundo plano ainda deixava a conversa como encerrada (Revisão), sem botão de parar nem notificação.
 - Esta versão trata esse turno do Claude Code como qualquer outro: a conversa vai para Em andamento, a aba e a barra lateral mostram que está rodando e o campo oferece Parar; ao terminar marca para revisão, notifica e envia a fila.
-- O conteúdo continua sendo lido ao vivo da transcrição do Claude Code. O botão Parar na linha da tarefa em segundo plano faz o mesmo que o do campo de mensagem. Requer claude-agent-acp 0.97.0 ou mais recente (inclui 0.118.1).
+- O conteúdo continua sendo lido ao vivo da transcrição do Claude Code. O botão Parar na linha da tarefa em segundo plano faz o mesmo que o do campo de mensagem. Requer claude-agent-acp 0.97.0 ou mais recente (inclui 0.119.2).
 - Uma mensagem enviada durante esse turno encerra o turno primeiro e segue para o Claude Code, que a incorpora ao turno em execução para responder.
 - Nos turnos autônomos do Codex, Grok e Kimi Code, a versão oficial muda apenas a conexão para ativa; esta versão também muda o status da conversa para Em andamento na barra lateral e na aba.
 
@@ -360,14 +360,14 @@
     <td width="50%" valign="top">📱 <strong>Interface para celular</strong><br/>Celulares e tablets abrem por padrão uma interface dedicada em <code>/mobile</code>: abas Sessões, Assistente, Tarefas e Configurações na parte de baixo, configurações organizadas para o celular e lista e detalhe lado a lado num tablet largo.</td>
   </tr>
   <tr>
-    <td colspan="2" valign="top">🏝️ <strong>Layout em ilhas no desktop</strong><br/>O espaço de trabalho no desktop é desenhado como ilhas arredondadas, com espaçamento Compacto ou Amplo em “Espaçamento entre ilhas”, em Configurações → Aparência; o controle de raio dos cantos agora vale para todos os cantos. Conversas não lidas mostram um ícone azul na barra lateral, a barra de status fica só com os ícones quando falta espaço, e a página de nova conversa não mostra mais os cartões de modo “Desenvolvimento / Escritório”.</td>
+    <td colspan="2" valign="top">🏝️ <strong>Layout em ilhas no desktop</strong><br/>O espaço de trabalho no desktop é desenhado como ilhas arredondadas, com espaçamento Compacto, Médio ou Amplo em “Espaçamento entre ilhas”, em Configurações → Aparência; o controle de raio dos cantos agora vale para todos os cantos. Conversas não lidas mostram um ícone azul na barra lateral, a barra de status fica só com os ícones quando falta espaço, e a página de nova conversa não mostra mais os cartões de modo “Desenvolvimento / Escritório”.</td>
   </tr>
 </table>
 
 <details>
 <summary><strong>Extensões</strong></summary>
 
-As extensões ficam ativadas por padrão. Você pode desativá-las nos recursos experimentais em Configurações → Geral. Confira a origem e as permissões antes de instalar. Os hooks funcionam com a fila de mensagens no servidor desta versão, que ainda pode ser pausada e retomada.
+As extensões ficam ativadas por padrão. Você pode desativá-las nos recursos experimentais em Configurações → Geral. Confira a origem e as permissões antes de instalar. Os hooks funcionam com a fila de mensagens no servidor desta versão, que ainda pode ser pausada e retomada. As páginas de extensões agora fecham quando você sai delas; para mantê-las, ative “Manter as páginas abertas em segundo plano” nas configurações da extensão.
 
 - [Extensões](../extensions.md)
 - [SDK](https://docs.codeg.app/reference/extensions/)
@@ -400,13 +400,14 @@ Um assistente com configuração e memória próprias pode delegar tarefas, acom
 - Um navegador no celular ou tablet vai para <code>/mobile</code> por padrão; o espaço de trabalho no desktop oferece a troca com um aviso de uma linha. Todas as páginas de Configurações abrem dentro da aba Configurações do celular, incluindo as páginas Tradução e Geração de imagens desta versão.
 - As abas da interface do celular não são gravadas nas abas abertas compartilhadas, então nunca mudam as abas do seu computador; “Sincronizar abas de conversa entre janelas” só vale para as janelas do desktop.
 - As interações de celular que esta versão adicionou à interface web (toque longo para selecionar texto, intervir e pôr na fila, a próxima mensagem sugerida) continuam funcionando ali. A próxima mensagem sugerida agora é aceita com Espaço (ou Tab) tanto no computador quanto no celular.
+- A lista no telefone oculta por padrão as conversas concluídas (as fixadas, em execução ou esperando por você continuam); “Mostrar conversas concluídas”, no filtro, as mostra de novo.
 
 </details>
 
 <details>
 <summary><strong>Atualizações e correções de agentes</strong></summary>
 
-O adaptador do Claude Code passa para 0.118.1 e o do Codex para 2.16.1; Antigravity 1.6.1, OpenCode 2.6.6, Cline, Hermes, CodeBuddy, Grok, Qoder, ZCode e Command Code também foram atualizados, e as imagens dos prompts voltam a ser lidas corretamente no Kimi Code 2.10.1 e no Cursor. As opções de variáveis de ambiente de um agente personalizado agora seguem a CLI que ele realmente executa, e o TRAE CLI ganha uma chave de modo Max (contexto de 1M) no campo de mensagem. Outras correções: um campo de senha no macOS não bloqueia mais os métodos de entrada CJK; o clique do meio no Linux cola a seleção PRIMARY; caracteres UTF-8 divididos entre leituras do terminal não saem mais corrompidos; consultas a várias tarefas delegadas são agrupadas numa só linha; e os assistentes pessoais não encerram mais uma rodada enquanto há trabalho em segundo plano, e retiram pedidos de aprovação que deixaram de valer.
+O adaptador do Claude Code passa para 0.119.2 e o do Codex para 2.17.0; Antigravity 1.6.3, OpenCode 2.6.7, Cline, Hermes, CodeBuddy, Grok, Qoder, ZCode e Command Code também foram atualizados, e as imagens dos prompts voltam a ser lidas corretamente no Kimi Code 2.11.0 e no Cursor. As opções de variáveis de ambiente de um agente personalizado agora seguem a CLI que ele realmente executa, e o TRAE CLI ganha uma chave de modo Max (contexto de 1M) no campo de mensagem. Outras correções: um campo de senha no macOS não bloqueia mais os métodos de entrada CJK; o clique do meio no Linux cola a seleção PRIMARY; caracteres UTF-8 divididos entre leituras do terminal não saem mais corrompidos; consultas a várias tarefas delegadas são agrupadas numa só linha; e os assistentes pessoais não encerram mais uma rodada enquanto há trabalho em segundo plano, e retiram pedidos de aprovação que deixaram de valer.
 
 </details>
 

@@ -37,6 +37,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
 import { cn, copyTextFromMenu } from "@/lib/utils"
+import { useWebLinkDown } from "@/hooks/use-web-link"
 import { useShortcutSettings } from "@/hooks/use-shortcut-settings"
 import { imageFilesFromClipboardApi } from "@/lib/clipboard-images"
 import { toErrorMessage } from "@/lib/app-error"
@@ -595,12 +596,17 @@ export function MessageInput({
   }, [knownInvocations])
   const { shortcuts } = useShortcutSettings()
   const effectiveDraftStorageKey = draftStorageKey ?? null
-  const resolvedPlaceholder = placeholder ?? t("askAnything")
+  // The link to the server is down: a draft can still be written, nothing
+  // can be sent (nor queued: a queued message would go out by itself later).
+  const linkDown = useWebLinkDown()
+  const resolvedPlaceholder = linkDown
+    ? t("writeWhileOffline")
+    : (placeholder ?? t("askAnything"))
   // The predicted follow-up prompt, only where sending it could follow: never
   // mid-turn (Enter then queues or steers), never into a queued message being
   // edited, never into a composer that cannot send.
   const offeredSuggestion =
-    !isPrompting && !disabled && !isEditingQueueItem
+    !isPrompting && !disabled && !linkDown && !isEditingQueueItem
       ? promptSuggestion?.trim() || null
       : null
   // A suggestion takes the placeholder's place, drawn with its "Space to
@@ -2039,6 +2045,7 @@ export function MessageInput({
     // save go through. Mirrors the legacy textarea's keydown guard.
     if (disabled && !isPrompting && !queueOnSubmit && !isEditingQueueItem)
       return
+    if (linkDown && !isEditingQueueItem) return
     // An image whose web/remote upload hasn't settled has no server-side uri
     // yet — the transport would strip its base64 and the backend would have
     // nothing to hydrate. Block ALL three branches below (send / enqueue /
@@ -2106,6 +2113,7 @@ export function MessageInput({
     resetComposer()
   }, [
     disabled,
+    linkDown,
     hasUploadingImage,
     tAttach,
     t,
@@ -2128,14 +2136,15 @@ export function MessageInput({
   // and Cmd+Z still has the original.
   // Saving a queue edit is not a send and goes through untouched.
   const handleSubmit = useCallback(() => {
-    if (!translateOnSend || isEditingQueueItem) {
+    // Nothing to translate while the link is down: `handleSend` keeps the draft.
+    if (!translateOnSend || isEditingQueueItem || linkDown) {
       handleSend()
       return
     }
     void translateNow().then((ready) => {
       if (ready) handleSend()
     })
-  }, [translateOnSend, isEditingQueueItem, handleSend, translateNow])
+  }, [translateOnSend, isEditingQueueItem, linkDown, handleSend, translateNow])
 
   const handleTranslateShortcut = useCallback(() => {
     if (!composerTranslation.available) return false
@@ -2160,7 +2169,7 @@ export function MessageInput({
   // hydrate from yet), since the enqueue fallback below bypasses its gate.
   const [steering, setSteering] = useState(false)
   const handleSteerClick = useCallback(async () => {
-    if (!onSteer || steering) return
+    if (!onSteer || steering || linkDown) return
     if (hasUploadingImage) {
       toast.error(tAttach("attachUploadInProgress"))
       return
@@ -2247,6 +2256,7 @@ export function MessageInput({
   }, [
     onSteer,
     steering,
+    linkDown,
     hasUploadingImage,
     tAttach,
     buildDraft,
@@ -2269,7 +2279,7 @@ export function MessageInput({
   const followUpBridge = useFollowUpComposerBridge(attachmentTabId)
   const submitFollowUp = useCallback(
     (alternate: boolean, forced?: Exclude<FollowUpAction, "send">) => {
-      if (!isPrompting || isEditingQueueItem || !onEnqueue) {
+      if (!isPrompting || isEditingQueueItem || !onEnqueue || linkDown) {
         handleSubmit()
         return
       }
@@ -2300,6 +2310,7 @@ export function MessageInput({
       isPrompting,
       isEditingQueueItem,
       onEnqueue,
+      linkDown,
       handleSubmit,
       buildDraft,
       onSteer,
@@ -2560,13 +2571,13 @@ export function MessageInput({
       <FollowUpSendButton
         behavior={followUpBehavior}
         canSteer={Boolean(onSteer) && !composerIsSlash}
-        disabled={steering || composerTranslation.translating}
+        disabled={steering || linkDown || composerTranslation.translating}
         onSubmit={submitFollowUp}
       />
     ) : (
       <Button
         onClick={requestStop}
-        disabled={stopRequested}
+        disabled={stopRequested || linkDown}
         aria-busy={stopRequested || undefined}
         variant="destructive"
         size="icon"
@@ -2586,6 +2597,7 @@ export function MessageInput({
     // comes back to the composer).
     <Button
       onClick={onCancel}
+      disabled={linkDown}
       variant="destructive"
       size="icon"
       className="h-8 w-8"
@@ -2599,7 +2611,10 @@ export function MessageInput({
       <Button
         onClick={handleSubmit}
         disabled={
-          disabled || !hasSendableContent || composerTranslation.translating
+          disabled ||
+          linkDown ||
+          !hasSendableContent ||
+          composerTranslation.translating
         }
         size="icon"
         className="h-8 w-8"
