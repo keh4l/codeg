@@ -1408,7 +1408,7 @@ checksum = "0c9ea0ac24bc397ab3c98583a3c9ba74fa56b09a4449bbe172b9b1ddb016027a"
 
 [[package]]
 name = "codeg"
-version = "0.58.1"
+version = "0.59.0"
 dependencies = [
  "aes-gcm 0.10.3",
  "agent-client-protocol",
@@ -1535,7 +1535,7 @@ dependencies = [
 
 [[package]]
 name = "codeg-acp"
-version = "0.58.1"
+version = "0.59.0"
 dependencies = [
  "agent-client-protocol",
  "async-trait",
@@ -1595,7 +1595,7 @@ dependencies = [
 
 [[package]]
 name = "codeg-base"
-version = "0.58.1"
+version = "0.59.0"
 dependencies = [
  "chrono",
  "dirs 6.0.0",
@@ -1614,7 +1614,7 @@ dependencies = [
 
 [[package]]
 name = "codeg-cli"
-version = "0.58.1"
+version = "0.59.0"
 dependencies = [
  "clap",
  "codeg-extension",
@@ -1634,7 +1634,7 @@ dependencies = [
 
 [[package]]
 name = "codeg-computer-helper"
-version = "0.58.1"
+version = "0.59.0"
 dependencies = [
  "base64 0.22.1",
  "codeg-protocol",
@@ -1659,7 +1659,7 @@ dependencies = [
 
 [[package]]
 name = "codeg-core"
-version = "0.58.1"
+version = "0.59.0"
 dependencies = [
  "aes-gcm 0.10.3",
  "agent-client-protocol",
@@ -1713,7 +1713,7 @@ dependencies = [
 
 [[package]]
 name = "codeg-db-schema"
-version = "0.58.1"
+version = "0.59.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -1727,7 +1727,7 @@ dependencies = [
 
 [[package]]
 name = "codeg-extension"
-version = "0.58.1"
+version = "0.59.0"
 dependencies = [
  "async-trait",
  "codeg-base",
@@ -1753,7 +1753,7 @@ dependencies = [
 
 [[package]]
 name = "codeg-harness"
-version = "0.58.1"
+version = "0.59.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -1805,7 +1805,7 @@ dependencies = [
 
 [[package]]
 name = "codeg-history"
-version = "0.58.1"
+version = "0.59.0"
 dependencies = [
  "agent-client-protocol",
  "base64 0.22.1",
@@ -1841,7 +1841,7 @@ dependencies = [
 
 [[package]]
 name = "codeg-macros"
-version = "0.58.1"
+version = "0.59.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1850,7 +1850,7 @@ dependencies = [
 
 [[package]]
 name = "codeg-mcp"
-version = "0.58.1"
+version = "0.59.0"
 dependencies = [
  "async-trait",
  "codeg-base",
@@ -1928,7 +1928,7 @@ dependencies = [
 
 [[package]]
 name = "codeg-personal-agent"
-version = "0.58.1"
+version = "0.59.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -1969,7 +1969,7 @@ dependencies = [
 
 [[package]]
 name = "codeg-protocol"
-version = "0.58.1"
+version = "0.59.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -2038,7 +2038,7 @@ dependencies = [
 
 [[package]]
 name = "codeg-relay-client"
-version = "0.58.1"
+version = "0.59.0"
 dependencies = [
  "bytes",
  "codeg-relay",
@@ -2059,7 +2059,7 @@ dependencies = [
 
 [[package]]
 name = "codeg-relay-proto"
-version = "0.58.1"
+version = "0.59.0"
 dependencies = [
  "base64 0.22.1",
  "data-encoding",
@@ -2079,7 +2079,7 @@ dependencies = [
 
 [[package]]
 name = "codeg-work"
-version = "0.58.1"
+version = "0.59.0"
 dependencies = [
  "async-trait",
  "axum",
