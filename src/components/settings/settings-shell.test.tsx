@@ -55,6 +55,7 @@ describe("settingsNavItemsFor", () => {
       "/settings/quick-messages",
       "/settings/browser",
       "/settings/computer-use",
+      "/settings/voice",
       "/settings/shortcuts",
       "/settings/version-control",
       "/settings/chat-channels",
@@ -142,7 +143,7 @@ describe("settingsNavItemsFor", () => {
       ["basics", ["appearance", "general"]],
       ["agents", ["collaboration", "agents", "model_providers"]],
       ["content", ["translation", "image_generation", "quick_messages"]],
-      ["control", ["browser", "computer_use", "shortcuts"]],
+      ["control", ["browser", "computer_use", "voice", "shortcuts"]],
       [
         "upkeep",
         ["version_control", "chat_channels", "remote_access", "logs", "system"],

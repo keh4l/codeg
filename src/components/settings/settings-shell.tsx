@@ -37,6 +37,7 @@ const SETTINGS_NAV_GROUP: Record<SettingsNavLabelKey, SettingsNavGroup> = {
   quick_messages: "content",
   browser: "control",
   computer_use: "control",
+  voice: "control",
   shortcuts: "control",
   version_control: "upkeep",
   chat_channels: "upkeep",

@@ -539,7 +539,7 @@ describe("ConversationDetailPanel send-path hardening", () => {
     // (keh4l build: the dependency list wraps, and a queue kept on the server
     // is never flushed here at all.)
     expect(effectWithDeps).toMatch(
-      /\}, \[[^\]]*\bqueueSteerInFlight\b[^\]]*\beditInFlight\b[^\]]*\]\)$/
+      /\}, \[[^\]]*\bqueueSteerInFlight\b[^\]]*\beditInFlight\b[^\]]*\bqueueHeadInEdit\b[^\]]*\]\)$/
     )
     expect(effectWithDeps).toContain("if (mqServerMode) return")
     // An edited message between its rewind and its send holds it the same
@@ -547,6 +547,9 @@ describe("ConversationDetailPanel send-path hardening", () => {
     // first turn, so the timer re-checks the ref too.
     expect(effectWithDeps).toContain("if (editInFlight) return")
     expect(effectWithDeps).toContain("if (editInFlightRef.current) return")
+    // So does the next message while it is open for editing: sent as it was, it
+    // would go out again with the correction.
+    expect(effectWithDeps).toContain("if (queueHeadInEdit) return")
 
     const steerStart = source.indexOf("const handleQueueSteer = useCallback")
     expect(steerStart).toBeGreaterThan(-1)

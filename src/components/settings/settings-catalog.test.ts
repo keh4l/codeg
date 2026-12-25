@@ -86,6 +86,7 @@ describe("settings catalog", () => {
       "browser",
       "computer-use",
       "translation",
+      "voice",
     ])
     expect(ids("system")).toEqual(["remote-access", "system", "logs"])
   })

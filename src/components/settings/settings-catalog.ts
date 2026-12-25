@@ -10,6 +10,7 @@ import {
   Keyboard,
   Languages,
   MessageSquareText,
+  Mic,
   MonitorCog,
   Palette,
   SendHorizontal,
@@ -53,6 +54,7 @@ export type SettingsNavLabelKey =
   | "quick_messages"
   | "shortcuts"
   | "version_control"
+  | "voice"
   | "chat_channels"
   | "system"
   | "remote_access"
@@ -161,6 +163,13 @@ export const SETTINGS_CATALOG = [
     labelKey: "computer_use",
     icon: MonitorCog,
     phone: { group: "preferences", order: 5 },
+  },
+  {
+    id: "voice",
+    href: "/settings/voice",
+    labelKey: "voice",
+    icon: Mic,
+    phone: { group: "preferences", order: 7 },
   },
   {
     // Keyboard shortcuts mean nothing without a keyboard.

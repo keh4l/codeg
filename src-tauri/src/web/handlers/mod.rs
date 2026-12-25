@@ -74,6 +74,7 @@ pub mod translation;
 pub mod usage_limits;
 mod upload_jail;
 pub mod version_control;
+pub mod voice;
 pub mod web_server;
 pub mod work_task;
 pub mod workspace_files;

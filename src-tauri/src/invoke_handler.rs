@@ -92,6 +92,7 @@ groups![
     group_10, group_11, group_12, group_13, group_14, group_15, group_16, group_17, group_18,
     group_19, group_20, group_21, group_22, group_23, group_24, extensions, relay, direct,
     keh4l,
+    voice,
 ];
 
 /// `crate::commands::browser`
@@ -1158,6 +1159,28 @@ mod keh4l {
         crate::commands::image_gen::image_gen_job_status,
         crate::commands::image_gen::image_gen_load_image,
         crate::commands::remote_images::remote_image_base,
+    }
+}
+
+/// `crate::commands::voice`, `crate::commands::voice_mic`, voice input
+mod voice {
+    command_group! {
+        crate::commands::voice::voice_get_status,
+        crate::commands::voice::voice_get_settings,
+        crate::commands::voice::voice_set_settings,
+        crate::commands::voice::voice_model_download,
+        crate::commands::voice::voice_model_cancel,
+        crate::commands::voice::voice_model_delete,
+        crate::commands::voice::voice_prepare,
+        crate::commands::voice::voice_cloud_test,
+        crate::commands::voice::voice_start,
+        crate::commands::voice::voice_append,
+        crate::commands::voice::voice_finish,
+        crate::commands::voice::voice_polish_prepare,
+        crate::commands::voice::voice_polish,
+        crate::commands::voice::voice_cancel,
+        crate::commands::voice_mic::voice_mic_permission,
+        crate::commands::voice_mic::voice_open_mic_settings,
     }
 }
 
