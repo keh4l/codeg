@@ -53,7 +53,7 @@ pub fn codeg_mcp_wait_cap(agent_type: AgentType) -> Option<Duration> {
         | AgentType::DeepSeek => return None,
         // These never receive codeg-mcp (no MCP over the wire), but give them
         // the safe value rather than none should that ever change.
-        AgentType::OpenClaw | AgentType::Cline | AgentType::Pi => 20,
+        AgentType::OpenClaw | AgentType::Cline | AgentType::Pi | AgentType::Copilot => 20,
         AgentType::Custom(_) => 20,
     };
     Some(Duration::from_secs(secs))

@@ -171,6 +171,9 @@ pub struct GetFolderConversationParams {
     pub window_max_bytes: Option<usize>,
     #[serde(default)]
     pub window_max_user_turns: Option<usize>,
+    /// Leave out what the agent said (the transcript has it).
+    #[serde(default)]
+    pub without_replies: bool,
 }
 
 pub async fn get_folder_conversation(
@@ -195,6 +198,7 @@ pub async fn get_folder_conversation(
         &state.emitter,
         params.conversation_id,
         window,
+        params.without_replies,
     )
     .await?;
     crate::web::image_refs::respond(result, params.image_refs, params.tool_bodies).await
@@ -342,6 +346,10 @@ pub struct CreateConversationParams {
     pub folder_id: i32,
     pub agent_type: AgentType,
     pub title: Option<String>,
+    /// The source the user picked, if they did; else the conversation begins
+    /// on the one of the connection its first message goes out on.
+    #[serde(default)]
+    pub agent_instance: Option<codeg_protocol::agent::AgentInstanceId>,
 }
 
 pub async fn create_conversation(
@@ -349,13 +357,16 @@ pub async fn create_conversation(
     Json(params): Json<CreateConversationParams>,
 ) -> Result<Json<i32>, AppCommandError> {
     let db = &state.db;
-    let result = conv_commands::create_conversation_core(
+    let result = conv_commands::create_conversation_core_on(
         &db.conn,
         params.folder_id,
         params.agent_type,
+        params.agent_instance.as_ref(),
         params.title,
+        None,
     )
     .await?;
+    conv_commands::begins_by_hand(&db.conn, result, params.agent_instance.as_ref()).await?;
     conv_commands::emit_conversation_upsert(&state.emitter, &db.conn, result).await;
     Ok(Json(result))
 }
@@ -401,6 +412,10 @@ pub struct CreateAskConversationParams {
     pub folder_id: i32,
     pub agent_type: AgentType,
     pub title: Option<String>,
+    /// The source the user picked, if they did; else the conversation begins
+    /// on the one of the connection its first message goes out on.
+    #[serde(default)]
+    pub agent_instance: Option<codeg_protocol::agent::AgentInstanceId>,
 }
 
 pub async fn create_ask_conversation(
@@ -413,6 +428,7 @@ pub async fn create_ask_conversation(
         params.parent_conversation_id,
         params.folder_id,
         params.agent_type,
+        params.agent_instance.as_ref(),
         params.title,
     )
     .await?;
@@ -472,22 +488,26 @@ pub struct CreateChatConversationParams {
     /// Reuse an eagerly-created scratch dir (from `create_chat_dir`) instead of
     /// minting a new one, so the ACP cwd stays put across the first send.
     pub existing_dir: Option<String>,
+    /// The source the user picked, if they did; else the conversation begins
+    /// on the one of the connection its first message goes out on.
+    #[serde(default)]
+    pub agent_instance: Option<codeg_protocol::agent::AgentInstanceId>,
 }
 
 pub async fn create_chat_conversation(
     Extension(state): Extension<Arc<AppState>>,
     Json(params): Json<CreateChatConversationParams>,
 ) -> Result<Json<conv_commands::CreateChatConversationResult>, AppCommandError> {
-    let result = conv_commands::create_chat_conversation_core(
+    let result = conv_commands::create_chat_conversation_and_broadcast_core(
+        &state.emitter,
         &state.db.conn,
         &state.data_dir,
         params.agent_type,
+        params.agent_instance.as_ref(),
         params.title,
         params.existing_dir.as_deref(),
     )
     .await?;
-    conv_commands::emit_conversation_upsert(&state.emitter, &state.db.conn, result.conversation_id)
-        .await;
     Ok(Json(result))
 }
 
@@ -537,9 +557,13 @@ pub async fn update_conversation_title(
     conv_commands::update_conversation_title_core(
         &state.db.conn,
         params.conversation_id,
-        params.title,
+        params.title.clone(),
     )
     .await?;
+    state
+        .connection_manager
+        .rename_live_session(params.conversation_id, &params.title)
+        .await;
     conv_commands::emit_conversation_upsert(&state.emitter, &state.db.conn, params.conversation_id)
         .await;
     conv_commands::sync_conversation_title_to_channels_core(

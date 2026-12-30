@@ -62,24 +62,39 @@ fn envelopes(frame: &Value, sub: &str) -> Vec<Value> {
     }
 }
 
-/// Read until `stop` matches an envelope; returns everything seen.
-async fn read_until(
-    ws: &mut TestWebSocket,
-    sub: &str,
-    secs: u64,
-    stop: impl Fn(&Value) -> bool,
-) -> Vec<Value> {
-    let deadline = Instant::now() + Duration::from_secs(secs);
-    let mut seen = Vec::new();
-    loop {
-        let frame = next_frame(ws, deadline).await;
-        for env in envelopes(&frame, sub) {
-            let done = stop(&env);
-            seen.push(env);
-            if done {
-                return seen;
-            }
+/// Everything the socket has delivered so far: the legacy `event` / `replay`
+/// envelopes of subscription `s`, and the connection's `agent://event`
+/// payloads (the transcript).
+#[derive(Default)]
+struct Seen {
+    legacy: Vec<Value>,
+    agent: Vec<Value>,
+}
+
+fn absorb(seen: &mut Seen, frame: &Value, conn: &str) {
+    for env in envelopes(frame, "s") {
+        seen.legacy.push(env);
+    }
+    if frame["channel"] == "agent://event" {
+        let payload = &frame["payload"];
+        if payload["connection_id"] == conn {
+            seen.agent.push(payload.clone());
         }
+    }
+}
+
+/// Read frames until `stop` holds over everything seen so far.
+async fn pump_until(
+    ws: &mut TestWebSocket,
+    seen: &mut Seen,
+    conn: &str,
+    secs: u64,
+    stop: impl Fn(&Seen) -> bool,
+) {
+    let deadline = Instant::now() + Duration::from_secs(secs);
+    while !stop(seen) {
+        let frame = next_frame(ws, deadline).await;
+        absorb(seen, &frame, conn);
     }
 }
 
@@ -87,12 +102,26 @@ fn is_turn_complete(env: &Value) -> bool {
     env["type"] == "turn_complete"
 }
 
+/// The text of the assistant's replies in `events`: what an item was created
+/// with (`item.upsert`) and every piece appended to it (`item.append_text`).
 fn streamed_text(events: &[Value]) -> String {
-    events
-        .iter()
-        .filter(|e| e["type"] == "content_delta")
-        .filter_map(|e| e["text"].as_str())
-        .collect()
+    let mut out = String::new();
+    for e in events {
+        match e["type"].as_str() {
+            Some("item.append_text") if e["channel"] == "text" => {
+                out.push_str(e["text"].as_str().unwrap_or_default());
+            }
+            Some("item.upsert") if e["item"]["type"] == "assistant_text" => {
+                out.push_str(e["item"]["text"].as_str().unwrap_or_default());
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+fn turn_done(events: &[Value]) -> bool {
+    events.iter().any(|e| e["type"] == "turn.completed")
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -171,6 +200,15 @@ async fn fake_agent_connect_prompt_permission_cancel() {
         .expect("fake agent listed");
     assert_eq!(agent["installed_version"], "0.1.0", "{agent}");
 
+    // 0.61's source model: a kind with no connection cannot start, even a
+    // custom one. The fake agent runs on its own settings alone.
+    call(
+        &server,
+        "source_add_found",
+        json!({ "kind": "custom:fake-acp", "which": "own" }),
+    )
+    .await;
+
     let folder = call(
         &server,
         "open_folder",
@@ -212,10 +250,14 @@ async fn fake_agent_connect_prompt_permission_cancel() {
         "subscription_id": "s",
         "connection_id": connection_id,
         "since_seq": null,
+        // 0.61: a client that does not say it reads the transcript is told
+        // to update instead of being sent the session.
+        "reads_transcript": true,
     }))
     .await;
     let snapshot = next_frame(&mut ws, Instant::now() + Duration::from_secs(5)).await;
     assert_eq!(snapshot["type"], "snapshot", "{snapshot}");
+    let mut seen = Seen::default();
 
     // Wait for the session to come up before prompting.
     let deadline = Instant::now() + Duration::from_secs(20);
@@ -244,43 +286,69 @@ async fn fake_agent_connect_prompt_permission_cancel() {
     };
 
     // 1. A whole scripted turn arrives, in order, as text, tools and plan.
+    let (legacy_from, agent_from) = (seen.legacy.len(), seen.agent.len());
     call(&server, "acp_prompt", prompt("@scenario budget-turn")).await;
-    let turn = read_until(&mut ws, "s", 30, is_turn_complete).await;
-    let text = streamed_text(&turn);
+    pump_until(&mut ws, &mut seen, &connection_id, 30, |s| {
+        turn_done(&s.agent[agent_from..])
+            && s.legacy[legacy_from..].iter().any(is_turn_complete)
+    })
+    .await;
+    let turn = &seen.agent[agent_from..];
+    let legacy = &seen.legacy[legacy_from..];
+    let text = streamed_text(turn);
     assert!(
         text.chars().count() >= 3000,
         "streamed {} chars",
         text.chars().count()
     );
-    for kind in [
-        "thinking",
-        "tool_call",
-        "tool_call_update",
-        "plan_update",
-        "usage_update",
-    ] {
+    let item_types: Vec<&str> = turn
+        .iter()
+        .filter(|e| e["type"] == "item.upsert")
+        .filter_map(|e| e["item"]["type"].as_str())
+        .collect();
+    for kind in ["reasoning", "tool_call", "todo"] {
         assert!(
-            turn.iter().any(|e| e["type"] == kind),
-            "no {kind} in the turn"
+            item_types.contains(&kind),
+            "no {kind} item in the turn: {item_types:?}"
         );
     }
-    let seqs: Vec<u64> = turn.iter().filter_map(|e| e["seq"].as_u64()).collect();
+    assert!(
+        legacy.iter().any(|e| e["type"] == "usage_update"),
+        "no usage_update in the turn"
+    );
+    let seqs: Vec<u64> = legacy.iter().filter_map(|e| e["seq"].as_u64()).collect();
     assert!(
         seqs.windows(2).all(|w| w[0] < w[1]),
         "seq strictly increasing"
     );
+    let seqs: Vec<u64> = turn.iter().filter_map(|e| e["seq"].as_u64()).collect();
+    assert!(
+        seqs.windows(2).all(|w| w[0] < w[1]),
+        "transcript seq strictly increasing"
+    );
     let turn_bytes: usize = turn.iter().map(|e| e.to_string().len()).sum();
     println!(
-        "budget-turn through a real agent: {} envelopes, {} bytes, {} chars streamed",
+        "budget-turn through a real agent: {} transcript envelopes, {} legacy events, {} bytes, {} chars streamed",
         turn.len(),
+        legacy.len(),
         turn_bytes,
         text.chars().count()
     );
 
     // 2. A permission request round-trips; a duplicate answer is harmless.
+    let agent_from = seen.agent.len();
     call(&server, "acp_prompt", prompt("@scenario permission")).await;
-    let asked = read_until(&mut ws, "s", 20, |e| e["type"] == "permission_request").await;
-    let request = asked.last().unwrap();
+    pump_until(&mut ws, &mut seen, &connection_id, 20, |s| {
+        s.agent[agent_from..].iter().any(|e| e["type"] == "request.open")
+    })
+    .await;
+    let request = seen.agent[agent_from..]
+        .iter()
+        .find(|e| e["type"] == "request.open")
+        .expect("request.open")
+        ["request"]
+        .clone();
+    assert_eq!(request["type"], "approval", "{request}");
     let request_id = request["request_id"]
         .as_str()
         .expect("request id")
@@ -292,25 +360,50 @@ async fn fake_agent_connect_prompt_permission_cancel() {
             .json(&json!({ "connectionId": connection_id, "requestId": request_id, "optionId": "allow" }))
             .await;
     }
-    let after = read_until(&mut ws, "s", 20, is_turn_complete).await;
+    let (legacy_from, agent_from) = (seen.legacy.len(), seen.agent.len());
+    pump_until(&mut ws, &mut seen, &connection_id, 20, |s| {
+        turn_done(&s.agent[agent_from..])
+            && s.legacy[legacy_from..].iter().any(is_turn_complete)
+    })
+    .await;
+    let after = &seen.agent[agent_from..];
     assert!(
-        streamed_text(&after).contains("已删除"),
+        streamed_text(after).contains("已删除"),
         "allowed branch ran: {:?}",
-        streamed_text(&after)
+        streamed_text(after)
     );
 
     // 3. Cancelling a long stream ends the turn as cancelled, promptly.
+    let agent_from = seen.agent.len();
     call(&server, "acp_prompt", prompt("@scenario long-idle")).await;
-    read_until(&mut ws, "s", 20, |e| e["type"] == "content_delta").await;
+    pump_until(&mut ws, &mut seen, &connection_id, 20, |s| {
+        s.agent[agent_from..]
+            .iter()
+            .any(|e| e["type"] == "item.append_text")
+    })
+    .await;
     let cancelled_at = Instant::now();
+    let (legacy_from, agent_from) = (seen.legacy.len(), seen.agent.len());
     call(
         &server,
         "acp_cancel",
         json!({ "connectionId": connection_id }),
     )
     .await;
-    let end = read_until(&mut ws, "s", 20, is_turn_complete).await;
-    let complete = end.last().unwrap();
+    pump_until(&mut ws, &mut seen, &connection_id, 20, |s| {
+        turn_done(&s.agent[agent_from..])
+            && s.legacy[legacy_from..].iter().any(is_turn_complete)
+    })
+    .await;
+    let complete = seen.legacy[legacy_from..]
+        .iter()
+        .find(|e| is_turn_complete(e))
+        .expect("turn complete");
+    assert_eq!(complete["stop_reason"], "cancelled", "{complete}");
+    let complete = seen.agent[agent_from..]
+        .iter()
+        .find(|e| e["type"] == "turn.completed")
+        .expect("turn.completed");
     assert_eq!(complete["stop_reason"], "cancelled", "{complete}");
     assert!(
         cancelled_at.elapsed() < Duration::from_secs(5),

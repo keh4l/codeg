@@ -254,6 +254,7 @@ mod tests {
                 parent_conversation_id: 7,
                 parent_tool_use_id: format!("tool-{child}"),
                 agent_type: AgentType::Codex,
+                agent_instance: None,
                 task: "do x".into(),
                 working_dir: None,
                 requested_working_dir: None,

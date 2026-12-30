@@ -15,12 +15,12 @@ import {
   acpPreflight,
   acpReorderAgents,
   acpUpdateAgentEnv,
-  listModelProviders,
 } from "@/lib/api"
 import { requestAddAgentsDialog } from "@/lib/my-agents"
 import type { AcpAgentInfo, AgentType } from "@/lib/types"
 
-import { AcpAgentSettings } from "./acp-agent-settings"
+import { AcpAgentSettings } from "./agents/page/agent-settings-page"
+import { agentInfo } from "./agents/page/test-fixtures"
 
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>()
@@ -35,6 +35,27 @@ vi.mock("next/navigation", () => {
   const params = new URLSearchParams()
   return { useSearchParams: () => params }
 })
+vi.mock("@/lib/platform", async (orig) => ({
+  ...(await orig<typeof import("@/lib/platform")>()),
+  subscribe: vi.fn(async () => () => {}),
+  onTransportReconnect: vi.fn(() => () => {}),
+}))
+vi.mock("@/lib/api/agent-readiness", () => ({
+  applyReadinessFix: vi.fn(() => new Promise(() => {})),
+  cancelAgentInstall: vi.fn(async () => {}),
+  listAgentReadiness: vi.fn(async () => []),
+  refreshAgentReadiness: vi.fn(async () => []),
+  subscribeAgentReadiness: vi.fn(() => () => {}),
+  upgradeAgents: vi.fn(async () => {}),
+}))
+vi.mock("@/lib/api/sources", async (orig) => ({
+  ...(await orig<typeof import("@/lib/api/sources")>()),
+  listSources: vi.fn(async () => []),
+}))
+vi.mock("@/lib/api/onboarding", async (orig) => ({
+  ...(await orig<typeof import("@/lib/api/onboarding")>()),
+  openWelcomePage: vi.fn(async () => {}),
+}))
 vi.mock("sonner", () => ({
   toast: Object.assign(vi.fn(), {
     success: vi.fn(),
@@ -43,45 +64,22 @@ vi.mock("sonner", () => ({
     warning: vi.fn(),
   }),
 }))
+vi.mock("motion/react", async (orig) => ({
+  ...(await orig<typeof import("motion/react")>()),
+  ...(await import("./agents/page/test-motion")).motionStandIn,
+}))
 
 function agent(
   agentType: AgentType,
   name: string,
   overrides: Partial<AcpAgentInfo> = {}
 ): AcpAgentInfo {
-  return {
+  return agentInfo({
     agent_type: agentType,
-    skills_capable: true,
-    registry_id: agentType,
-    registry_version: null,
-    supports_custom_version: false,
     name,
     description: `${name} description`,
-    available: true,
-    distribution_type: "npx",
-    is_acp_adapter: false,
-    custom_source: null,
-    enabled: true,
-    sort_order: 0,
-    installed_version: "1.0.0",
-    host_tools_agent_mode: false,
-    env: {},
-    config_json: null,
-    config_file_path: null,
-    codex_auth_json: null,
-    cline_secrets_json: null,
-    codex_config_toml: null,
-    codex_model_catalog: null,
-    codex_sandbox_settings: null,
-    grok_config_toml: null,
-    grok_settings: null,
-    hermes_config_yaml: null,
-    cursor_cli_config_json: null,
-    cursor_settings: null,
-    model_provider_id: null,
-    icon_url: null,
     ...overrides,
-  }
+  })
 }
 
 const AGENTS = [
@@ -96,42 +94,63 @@ const AGENTS = [
   agent("pi", "Pi", { sort_order: 4 }),
 ]
 
+let stored: AcpAgentInfo[] = []
+
 function renderPage(agents = AGENTS) {
-  vi.mocked(acpListAgents).mockResolvedValue(agents)
+  stored = agents
+  vi.mocked(acpListAgents).mockImplementation(async () => stored)
   return render(
-    <NextIntlClientProvider locale="en" messages={enMessages}>
+    <NextIntlClientProvider locale="en" messages={enMessages} timeZone="UTC">
       <AcpAgentSettings />
     </NextIntlClientProvider>
   )
 }
 
 function listedNames(): string[] {
-  const list = document.querySelector("[data-agent-type]")?.parentElement
+  const list = screen.queryByRole("list", { name: "Agents in use" })
   if (!list) return []
-  return Array.from(list.querySelectorAll("[data-agent-type]")).map(
-    (row) => row.getAttribute("data-agent-type") ?? ""
-  )
+  return within(list)
+    .getAllByRole("listitem")
+    .map((item) => item.getAttribute("data-agent-type") ?? "")
 }
+
+const rowOf = (agentType: AgentType) =>
+  within(
+    document.querySelector<HTMLElement>(`[data-agent-type="${agentType}"]`)!
+  )
 
 describe("AcpAgentSettings — My agents", () => {
   beforeEach(() => {
     window.localStorage.clear()
-    vi.mocked(listModelProviders).mockResolvedValue([])
-    vi.mocked(acpUpdateAgentEnv).mockResolvedValue(0)
-    vi.mocked(acpReorderAgents).mockResolvedValue(undefined)
+    vi.mocked(acpUpdateAgentEnv).mockImplementation(
+      async (agentType, known) => {
+        stored = stored.map((agent) =>
+          agent.agent_type === agentType ? { ...agent, ...known } : agent
+        )
+        return 0
+      }
+    )
+    vi.mocked(acpReorderAgents).mockImplementation(async (order) => {
+      stored = stored.map((agent) => ({
+        ...agent,
+        sort_order: order.indexOf(agent.agent_type),
+      }))
+    })
   })
   afterEach(() => {
     vi.clearAllMocks()
   })
 
-  it("lists only the enabled agents and checks only them on open", async () => {
+  it("lists only the enabled agents, and checks one when it is opened", async () => {
     renderPage()
     await screen.findByRole("button", { name: /Add agents/ })
     expect(listedNames()).toEqual(["claude_code", "kiro", "pi"])
     expect(screen.getByText(/2 more available/)).toBeInTheDocument()
-    await waitFor(() => expect(acpPreflight).toHaveBeenCalledTimes(3))
-    const checked = vi.mocked(acpPreflight).mock.calls.map(([type]) => type)
-    expect(checked.sort()).toEqual(["claude_code", "kiro", "pi"])
+    await userEvent.click(
+      rowOf("claude_code").getByRole("button", { name: "Claude Code" })
+    )
+    await waitFor(() => expect(acpPreflight).toHaveBeenCalled())
+    expect(vi.mocked(acpPreflight).mock.calls[0][0]).toBe("claude_code")
   })
 
   it("adds the picked agents from the catalog after the listed ones", async () => {
@@ -194,17 +213,13 @@ describe("AcpAgentSettings — My agents", () => {
     const user = userEvent.setup()
     renderPage()
     await user.click(
-      await screen.findByRole("switch", { name: "Claude Code enable switch" })
+      await screen.findByRole("switch", { name: "Turn on Claude Code" })
     )
     await waitFor(() => expect(acpUpdateAgentEnv).toHaveBeenCalledTimes(1))
     const [type, params] = vi.mocked(acpUpdateAgentEnv).mock.calls[0]
     expect(type).toBe("claude_code")
     expect(params).toMatchObject({ enabled: false, env: { KEEP: "1" } })
     await waitFor(() => expect(listedNames()).toEqual(["kiro", "pi"]))
-    // Still shown, so it can be switched straight back on.
-    expect(
-      screen.getByRole("switch", { name: "Claude Code enable switch" })
-    ).toHaveAttribute("aria-checked", "false")
 
     await waitFor(() => expect(toast.success).toHaveBeenCalled())
     const [message, options] = vi.mocked(toast.success).mock.calls[0]

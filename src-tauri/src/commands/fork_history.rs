@@ -179,6 +179,8 @@ impl ForkView {
             summary,
             turns,
             session_stats: crate::parsers::compute_session_stats(&self.native_tail),
+            agent_stats: Vec::new(),
+            turn_agents: Vec::new(),
             transcript_watermark: self.watermark,
             in_flight_user_turn_id: None,
             turns_offset: Some(offset),
@@ -187,6 +189,7 @@ impl ForkView {
             user_turns_before_offset: Some(meta.user_before),
             prefix_hash: Some(meta.prefix_hash),
             uncovered_prefix_max_ts: meta.uncovered_prefix_max_ts,
+            incomplete: false,
         })
     }
 

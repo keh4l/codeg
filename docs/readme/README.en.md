@@ -43,27 +43,26 @@
   </tr>
   <tr>
     <td width="50%" valign="top">🗂️ <strong>Only the agents you use</strong><br/>Settings lists only the agents you added; the rest wait in “Add agents”, searchable and added several at a time. A new install enables only what is installed here, so the new-conversation picker stays short.</td>
-    <td width="50%" valign="top">📋 <strong>Long-press to select text on a phone</strong><br/>Long-pressing text in a reply or the message box brings up the phone's own selection handles and copy menu instead of the conversation menu; select a reply with a finger and Copy Text / Quote / Ask appear under the message box, clear of the phone's menu.</td>
-  </tr>
-  <tr>
     <td width="50%" valign="top">🔁 <strong>Restart the server from the web</strong><br/>Settings → System gains “Restart codeg”: codeg deployed on a server restarts without logging in to the server, and the page reconnects by itself; restoring a backup on a server now restarts to apply it, too.</td>
+  </tr>
+  <tr>
     <td width="50%" valign="top">⏯️ <strong>Sub-agents pick up where an error stopped them</strong><br/>When a delegated sub-agent stops because the network dropped, its quota ran out, its sign-in expired or the provider returned an error, the main agent can have it carry on in its original session, with its context and half-done work intact, instead of starting over in a new one.</td>
-  </tr>
-  <tr>
     <td width="50%" valign="top">🧭 <strong>Grouped Settings</strong><br/>The Settings nav sits under five headings; busy pages gather related options on one card, every page has a title, and on a phone a dropdown no longer squeezes its description into a sliver.</td>
+  </tr>
+  <tr>
     <td width="50%" valign="top">↩️ <strong>Sub-agents wake the main agent when done</strong><br/>When a delegated sub-agent finishes, its result goes back to the main agent by itself: an idle main agent starts a new turn and carries on, a busy one gets it in the current turn, and if you are just sending a message, it goes along with that. The main agent can end its turn once it has handed out the work instead of waiting around to check for results.</td>
-  </tr>
-  <tr>
     <td width="50%" valign="top">🌿 <strong>Sub-agents work in their own worktree</strong><br/>The main agent can have a sub-agent change code in a separate git worktree and branch, so several working side by side stay out of each other's way; each delegation can set its own model and reasoning effort, and a sub-agent that has finished can be given more work in the same session.</td>
+  </tr>
+  <tr>
     <td width="50%" valign="top">🗣️ <strong>Steer while the agent works</strong><br/>While the agent replies, the send key puts your message into the running turn, and the agent reads it after the step at hand; hold ⌘/Ctrl to queue it for after the turn instead. Every agent can be steered. Queued messages live on the server, so they survive a reload and follow you to another device; a stop or an error pauses the queue until you say go.</td>
-  </tr>
-  <tr>
     <td width="50%" valign="top">📄 <strong>Antigravity file cards open up</strong><br/>A read shows its contents and line numbers, a new file its contents, and an overwrite, append or edit the actual before/after diff, still there when you reopen the conversation.</td>
-    <td width="50%" valign="top">🛰️ <strong>Snappy over a remote link</strong><br/>Using the web app over a public IP: about a second from reload to typing, the last round of a long conversation visible within a second, and no more “Connecting” when you switch back to a conversation you just saw. A network hiccup is caught up on its own: no reconnect notice, no lost text.</td>
   </tr>
   <tr>
+    <td width="50%" valign="top">🛰️ <strong>Snappy over a remote link</strong><br/>Using the web app over a public IP: about a second from reload to typing, the last round of a long conversation visible within a second, and no more “Connecting” when you switch back to a conversation you just saw. A network hiccup is caught up on its own: no reconnect notice, no lost text.</td>
     <td width="50%" valign="top">⚡ <strong>Buttons react at once, replies flow evenly</strong><br/>Approve, rename, delete, stop and steer take effect the moment you press them. A request that didn't get through is retried and never runs twice; only a real failure undoes the change, with a notice. On a slow link a reply no longer jumps in bursts but appears at a steady pace.</td>
-    <td width="50%" valign="top">🏃 <strong>Shown as running when Claude Code carries on by itself</strong><br/>When a background command, Monitor or background sub-agent finishes, Claude Code carries on by itself. This build shows that turn as running with a Stop button and marks it for review only when it ends; Codex and Grok self-started turns also flip the sidebar and tab row back to In Progress.</td>
+  </tr>
+  <tr>
+    <td colspan="2" valign="top">🏃 <strong>Shown as running when Claude Code carries on by itself</strong><br/>When a background command, Monitor or background sub-agent finishes, Claude Code carries on by itself. This build shows that turn as running with a Stop button and marks it for review only when it ends; Codex and Grok self-started turns also flip the sidebar and tab row back to In Progress.</td>
   </tr>
   <tr>
     <td colspan="2" valign="top">🔐 <strong>Mac updates without repeated Keychain prompts</strong><br/>Codeg encrypts the tokens, keys, and sign-ins it manages on this Mac. After the one-time import, updates no longer access the Keychain for them.</td>
@@ -72,7 +71,7 @@
     <td colspan="2" valign="top">🔀 <strong>Fork to another agent</strong><br/>Right-click a conversation to fork its history into Claude Code, Codex, Google Antigravity, Kiro CLI, Cursor, or Grok. The new conversation opens with the previous messages in the same working directory.</td>
   </tr>
   <tr>
-    <td colspan="2" valign="top">🛠️ <strong>Maintained independently</strong><br/>Development and releases now use this repository’s <code>main</code>. Upstream changes are no longer merged on a schedule. Some changes from before the transition: The built-in Kiro CLI, the first thing this build added, has been part of the official build since 0.36.0. Claude Code thinking summaries use the official build's switch from 0.41.3-1 on: “Show Claude's thinking summaries” in Settings → Agents → Claude Code, off by default. From 0.46.0-1 the suggested next message is filled in the official way, now with Space or Tab. From 0.49.0 on, creating and editing assistants uses the official build's Personal Assistants (built-in natural-language creation and updates with confirmation cards and undo). The mobile open-tabs switcher and automatic mobile tab pinning have been part of the official build since 0.50.2 (the title bar's count button switches open conversations and files). Live streaming for Codex self-started turns joined the official build in 0.51.0; this build keeps Claude Code self-started turns and sidebar In Progress syncing.</td>
+    <td colspan="2" valign="top">🛠️ <strong>Maintained independently</strong><br/>Development and releases now use this repository’s <code>main</code>. Upstream changes are no longer merged on a schedule. Some changes from before the transition: The built-in Kiro CLI, the first thing this build added, has been part of the official build since 0.36.0. Claude Code thinking summaries use the official build's switch from 0.41.3-1 on: “Show Claude's thinking summaries” in Settings → Agents → Claude Code, off by default. From 0.46.0-1 the suggested next message is filled in the official way, now with Space or Tab. From 0.49.0 on, creating and editing assistants uses the official build's Personal Assistants (built-in natural-language creation and updates with confirmation cards and undo). The mobile open-tabs switcher and automatic mobile tab pinning have been part of the official build since 0.50.2 (the title bar's count button switches open conversations and files). Live streaming for Codex self-started turns joined the official build in 0.51.0; this build keeps Claude Code self-started turns and sidebar In Progress syncing. Long-press text selection on a phone joined the official build in 0.61.0 (the actions for a selection made with a finger sit in a bar below the message area, and a long press in the message box no longer opens the conversation menu).</td>
   </tr>
 </table>
 
@@ -163,18 +162,6 @@
 - When codeg has no settings for an agent yet (a fresh install, or a built-in added by a later release), it enables the agent only if it is detected as installed here. Codeg counts an agent as installed once the ACP adapter or CLI it runs is in place, so a fresh install often has none and the list starts empty: pick from “Add agents”. An agent you install later is not added by itself, and existing settings are never changed.
 - After upgrading from an earlier build with agents in “My agents” that aren't installed, a hint at the top of the list offers once to “Keep only the installed” ones or keep things as they are (the choice is remembered per device).
 - In a new conversation's agent settings (in the composer), the agent list down the side ends with a “+” that opens “Add agents”. With no agent enabled, the notice shown there has a button that opens “Add agents” too.
-
-</details>
-
-<details>
-<summary><strong>Long-press to select text on a phone</strong>: details</summary>
-<br/>
-
-- In the official build the whole conversation area and the message box carry menus of their own, and a long press with a finger opens them too: hold a reply for about 0.7 s and the conversation menu (New Conversation, Export Conversation, …) appears; on Android the event the long press sends is cancelled as well, which cancels the phone's own word selection. Over HTTPS, a long press in the message box opens its own Cut / Copy / Select all menu. The phone's selection handles and copy menu never appear, so text in replies and in the message box is hard to copy.
-- This build leaves a long press with a finger or a pen to the phone: selecting, dragging the handles, copying and pasting are the phone's own. A right click with a mouse still opens both menus, on a computer with a touch screen too.
-- In the official build, the Copy Text / Quote / Ask bubble for a selected reply sits next to the selection, and so does the phone's menu, above it or below as the phone decides; a page can neither read nor move it, so the two often land on top of each other. In this build, a selection made with a finger puts these buttons and the number of characters selected under the message box, standing in for the folder and branch row until the selection goes; the phone's menu can't reach past the message box. Ask takes the question right in that row. A selection made with a mouse still gets the bubble above it.
-- The message box menu's Quick messages are also under the “+” at the bottom left of the message box; translating a message has its own button.
-- On iOS, the system menu for ordinary text on a web page has no Select All (only text fields do); to copy a whole reply, use the copy button under it.
 
 </details>
 
@@ -282,7 +269,7 @@
   | Switch back to a conversation you just saw | 6.3 s (reloads everything) | 0.2 s |
   | Gap between text updates while replying (median / 95th percentile) | 366 / 460–731 ms | 34–38 / 66–100 ms |
 
-- Connection: the server turns Nagle off and uses BBR congestion control (packet loss is no longer taken for congestion), and keeps the kernel's queue of unsent data small so a heartbeat never waits behind a large payload. The WebSocket gains a `codeg-events.v2` subprotocol: streamed text is merged into one frame every 100 ms, and large frames are compressed and split. The page checks every 5 seconds and only treats 15 seconds of silence as a lost connection; it then reconnects right away and receives only the events it missed. Recovering within 8 seconds shows no notice, and an outage of 3 or 8 seconds needs no reconnect at all. The desktop app connected to a remote server uses v2 too.
+- Connection: the server turns Nagle off and uses BBR congestion control (packet loss is no longer taken for congestion), and keeps the kernel's queue of unsent data small so a heartbeat never waits behind a large payload. The WebSocket gains a `codeg-events.v2` subprotocol, and large frames are compressed and split; streamed reply text is merged into one frame every 100 ms (a merged frame carries `first_seq`, and overlap with a snapshot is trimmed when attaching). The page checks every 5 seconds and only treats 15 seconds of silence as a lost connection; it then reconnects right away and receives only the events it missed. Recovering within 8 seconds shows no notice, and an outage of 3 or 8 seconds needs no reconnect at all. The desktop app connected to a remote server uses v2 too.
 - Opening a conversation: screenshots load separately, on demand, as a thumbnail first, and are not downloaded again once seen. Tool output over 24 KB is sent as its beginning and end only, with the full text fetched when you expand it. The first screen fetches only the latest rounds, by size. The server caches parsed Claude Code conversations and parses again only when the transcript changes.
 - Switching conversations: leaving a conversation parks its agent instead of disconnecting it, and switching back picks it up directly. Pressing or hovering a conversation in the sidebar starts fetching it. Parked agents take memory, so the server keeps at most 6 idle ones and disconnects the longest unused beyond that.
 - Startup: hashed static files are cached for good; reloading goes straight to the workspace; the 20 requests startup needs are combined into one and sent before the page scripts have finished downloading.
@@ -362,12 +349,24 @@
   <tr>
     <td colspan="2" valign="top">🏝️ <strong>Island layout on the desktop</strong><br/>The desktop workspace is drawn as rounded islands, with a compact, medium or roomy gap under Settings → Appearance; the corner radius slider now reaches every corner. Unread conversations show a blue icon in the sidebar, the status bar drops its labels when space runs out, and the new conversation page no longer shows the Code / Office mode cards.</td>
   </tr>
+  <tr>
+    <td width="50%" valign="top">🔀 <strong>Switch agent mid-conversation</strong><br/>Pick another agent under the settings button in the composer and it takes over from your next message, knowing what was said before; switch back the same way.</td>
+    <td width="50%" valign="top">🔑 <strong>Several accounts and providers per agent</strong><br/>Sign in to more than one account, add API keys or keep what your terminal uses, and pick one for each conversation; when one runs out, the next takes over, Codeg waits for the reset, or it asks you.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">🐙 <strong>GitHub Copilot built in</strong><br/>On your Copilot subscription or your own API key; conversations from its terminal can be imported.</td>
+    <td width="50%" valign="top">🔎 <strong>Search what was said</strong><br/>⌘K or Ctrl+K also finds your messages and the agents' answers and opens the conversation at that message; ⌘F or Ctrl+F steps through matches in the open one. The index stays on your computer and can be turned off under Settings → General.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">💾 <strong>Carry on after closing or a crash</strong><br/>A reply that was cut off offers Continue; you can also have Codeg carry on by itself after a restart under Settings → General.</td>
+    <td width="50%" valign="top">🎨 <strong>Extension themes</strong><br/>Extension themes can dress the whole interface, from the background to buttons and cards; the first, Winter Fairytale, is installed from Harness → Extensions and chosen under Settings → Appearance.</td>
+  </tr>
 </table>
 
 <details>
 <summary><strong>Extensions</strong></summary>
 
-Extensions are on by default. You can turn them off under experimental features in Settings → General. Review the source and permissions before installing. Extension hooks work with this build's server-side message queue, including pause and resume. Extension pages now close when you leave them; to keep them, turn on “Keep pages open in the background” in that extension's settings.
+Extensions are on by default. You can turn them off under experimental features in Settings → General. Review the source and permissions before installing. Extension hooks work with this build's server-side message queue, including pause and resume. Extension pages now close when you leave them; to keep them, turn on “Keep pages open in the background” in that extension's settings. Extension themes can dress the whole interface, from the background to buttons, cards and the pages of other extensions.
 
 - [Extensions](../extensions.md)
 - [SDK](https://docs.codeg.app/reference/extensions/)
@@ -387,7 +386,7 @@ Give an assistant its own settings and memory so it can delegate work, follow pu
 <details>
 <summary><strong>Remote access and relays</strong></summary>
 
-- Off by default. SpaceRing's hosted relay (<code>relay.codeg.app</code>) is used only after you sign in to a SpaceRing account and pick a region under Settings → Remote access; you can also use only your own relay ([hosting guide](../relay-hosting.md)). A relay only forwards end-to-end encrypted traffic and cannot read it.
+- Off by default. SpaceRing's hosted relay (<code>relay.codeg.app</code>) is used only after you sign in to a SpaceRing account and pick a region under Settings → Remote access; you can also use only your own relay ([hosting guide](../relay-hosting.md)). A relay can use your network proxy or bypass it. A relay only forwards end-to-end encrypted traffic and cannot read it.
 - A new device scans a QR code or pastes a pairing link, and gets in only after you compare the code and allow it on this computer; a device that came in through a relay cannot manage remote access itself. Direct access now gives each browser its own token, and you can remove them one by one from the device list.
 - This build's transport work (compressed, split event frames, batched requests, instant buttons) keeps working through the relay tunnel.
 - Upstream also ships native iOS/Android apps and a push gateway. This repository does not publish those apps and keeps its own signing and update URLs; their code stays in the repository with the sync and is not part of the desktop or server builds.
@@ -399,7 +398,7 @@ Give an assistant its own settings and memory so it can delegate work, follow pu
 
 - A browser on a phone or tablet goes to <code>/mobile</code> by default; the desktop workspace offers a switch with a one-line banner. Every Settings page opens inside the phone's Settings tab, including this build's Translation and Image generation pages.
 - The phone UI's tabs are not written to the shared open tabs, so it never changes the tabs on your computer; "Sync open conversation tabs across windows" only concerns desktop windows.
-- The phone interactions this build added to the web UI (long-press text selection, steering and queueing, the suggested next message) keep working there. The suggested next message is now taken with Space (or Tab) on both computers and phones.
+- The phone interactions this build added to the web UI (steering and queueing, the suggested next message) keep working there; long-press text selection uses the official build's since 0.61.0. The suggested next message is now taken with Space (or Tab) on both computers and phones.
 - The phone list leaves completed conversations out by default (pinned ones and those running or waiting on you stay); “Show completed conversations” in the filter brings them back.
 
 </details>
@@ -407,7 +406,7 @@ Give an assistant its own settings and memory so it can delegate work, follow pu
 <details>
 <summary><strong>Agent updates and fixes</strong></summary>
 
-The Claude Code adapter moves to 0.119.2 and the Codex adapter to 2.17.0; Antigravity 1.6.3, OpenCode 2.6.7, Cline, Hermes, CodeBuddy, Grok, Qoder, ZCode and Command Code are updated too, and prompt images read back correctly for Kimi Code 2.11.0 and Cursor. A custom agent's environment knobs now follow the CLI it actually runs, and TRAE CLI gets a Max Mode (1M context) switch in the composer. Other fixes: a password field on macOS no longer locks out CJK input methods; middle-click on Linux pastes the PRIMARY selection; UTF-8 characters split across terminal reads no longer garble; checks on several delegated tasks are grouped into one row; and personal assistants no longer end a round while background work runs, and withdraw approval requests that no longer apply.
+Claude Code, Codex and Pi no longer need an adapter: Codeg runs your own copy with its sign-in and settings (installing and keeping it up to date when it isn't there); GitHub Copilot is built in; from OpenCode 2.6.6 you can write to it while it works, fork from any reply, and edit a message and put the files back; ZCode 4.2.1 and later does the same, and imports conversations from the app; Grok takes messages while it works, and you can fork any reply and edit your messages; Kimi Code 2.12.0 or later can edit messages, and Pi can fork from any reply. Codex can use a 1M context and set when it compacts a conversation; `/status` in Claude Code shows the version, model, account, usage and limits. DeepSeek ACP moves to 0.15.0; Antigravity 1.6.5, CodeBuddy 2.192.0, Cursor 2026.12.23, Grok 1.0.122, Hermes Agent 1.1.2, Kimi Code 2.11.1 and Qoder 1.2.7.
 
 </details>
 

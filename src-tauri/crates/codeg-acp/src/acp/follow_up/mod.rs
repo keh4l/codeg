@@ -701,6 +701,11 @@ impl Engine {
             Ok(PromptSendOutcome::Denied(_)) => {
                 self.undelivered(&connection_id, pending).await;
             }
+            Ok(PromptSendOutcome::AlreadyContinued) => {
+                // Nothing was sent: the turn this message was queued behind is
+                // gone, so hand the message back as undelivered.
+                self.undelivered(&connection_id, pending).await;
+            }
             Err(err) => {
                 tracing::warn!(target: "codeg_lib::acp::follow_up", "[follow-up] restart prompt failed: {err}");
                 self.requeue_steer(&connection_id, pending, None).await;

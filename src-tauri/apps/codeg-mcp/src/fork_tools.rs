@@ -216,23 +216,16 @@ fn extend_delegate_schema(tools: &mut Value) {
             json!({
                 "type": "string",
                 "enum": ["shared", "worktree"],
-                "description": "Where the sub-agent works. \"shared\" (default): in working_dir, \
-                    the same files you work on. \"worktree\": in a new git worktree on its own \
-                    branch (delegate/<id>), made from the commit your checkout is on — your \
-                    UNCOMMITTED changes are not in it. Use it for parallel tasks that edit code, so \
-                    they never touch the same files. The result tells you the worktree's path and \
-                    branch: review its changes and merge the branch yourself with git, or leave \
-                    that to the user. Needs a git repository with at least one commit."
+                "description": "Where the sub-agent works: \"shared\" (default, in working_dir) \
+                    or \"worktree\" (a new git worktree and branch delegate/<id>; your \
+                    uncommitted changes are not in it; merge the branch yourself)."
             }),
         );
         props.insert(
             "model".into(),
             json!({
                 "type": "string",
-                "description": "The model this sub-agent runs on, for this task only — over \
-                    the assistant's or the user's default. Use a model id the target agent \
-                    offers; an unavailable one fails at once with the list to pick from. Omit to \
-                    use the default."
+                "description": "Model for this sub-agent task only; omit for the default."
             }),
         );
         props.insert(
@@ -240,10 +233,8 @@ fn extend_delegate_schema(tools: &mut Value) {
             json!({
                 "type": "object",
                 "additionalProperties": { "type": "string" },
-                "description": "Other launch options for this task only, as option id → \
-                    value id, e.g. {\"reasoning_effort\": \"high\"}. Ids are the target \
-                    agent's own; a value it does not offer fails at once with the choices, an \
-                    option it does not have is ignored."
+                "description": "Other launch options for this task only, e.g. \
+                    {\"reasoning_effort\":\"high\"}."
             }),
         );
     }
@@ -260,8 +251,7 @@ fn note_continue(tools: &mut Value) {
         }
         if let Some(Value::String(description)) = tool.get_mut("description") {
             description.push_str(
-                " To give a finished, failed or canceled task new work in the same session, \
-                 use continue_delegation instead.",
+                " To continue a finished task, use continue_delegation."
             );
         }
     }
@@ -694,6 +684,7 @@ mod tests {
             features: crate::companion::CompanionFeatures::parse(Some("ask")),
             custom_agents: Vec::new(),
             disabled_agents: Vec::new(),
+            agent_instances: Vec::new(),
             assistant_support: Default::default(),
             result_schema: Default::default(),
             wait_cap_ms: None,

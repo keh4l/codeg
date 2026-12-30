@@ -43,6 +43,7 @@ import {
   MonitorCloud,
   MoreHorizontal,
   Palette,
+  Plug,
   Rocket,
   Settings,
   SquarePen,
@@ -53,6 +54,11 @@ import {
 } from "lucide-react"
 import { useActiveFolder } from "@/contexts/active-folder-context"
 import { useAppWorkspaceStore } from "@/stores/app-workspace-store"
+import {
+  useStoppedConversations,
+  waitsUntil,
+} from "@/stores/conversation-stops-store"
+import { useSources } from "@/stores/sources-store"
 import { useTabActions, useTabStore } from "@/contexts/tab-context"
 import { useWorkbenchRoute } from "@/contexts/workbench-route-context"
 import { useTerminalContext } from "@/contexts/terminal-context"
@@ -80,6 +86,7 @@ import {
   setConversationPinned,
   setConversationStatus,
 } from "@/lib/conversation-actions"
+import { waitsForBackgroundWork } from "@/lib/background-work"
 import { isDesktop, revealItemInDir } from "@/lib/platform"
 import { getTransport } from "@/lib/transport"
 import type {
@@ -150,7 +157,6 @@ import {
   nextHeaderAfter,
   pointerYToTargetIndex,
   RECENT_PAGE_SIZE,
-  reuseSelected,
   reuseSet,
   selectChatConversationsWithReuse,
   selectPinnedWithReuse,
@@ -220,6 +226,8 @@ import {
 } from "@/components/ui/alert-dialog"
 import { cn } from "@/lib/utils"
 import { FolderAliasLabel } from "./folder-alias-label"
+import { FolderConnectionsDialog } from "./folder-connections-dialog"
+import { hasSourceChoice } from "./folder-connections"
 import { toErrorMessage } from "@/lib/app-error"
 import {
   ExtensionWorkspaceBadge,
@@ -295,6 +303,7 @@ const FolderHeader = memo(function FolderHeader({
   currentDefaultAgent,
   availableAgents,
   availableAgentsFresh,
+  hasConnections,
   onToggle,
   onRemoveFromWorkspace,
   onNewConversation,
@@ -302,6 +311,7 @@ const FolderHeader = memo(function FolderHeader({
   onManageConversations,
   onManageLinks,
   onManageTags,
+  onManageConnections,
   onChangeColor,
   onSetAlias,
   onSetDefaultAgent,
@@ -355,6 +365,8 @@ const FolderHeader = memo(function FolderHeader({
    * usable since clearing a default doesn't depend on the live list.
    */
   availableAgentsFresh: boolean
+  /** There are connections to choose between, or a limit on them to lift. */
+  hasConnections: boolean
   onToggle: (folderId: number) => void
   onRemoveFromWorkspace: (folderId: number) => void
   onNewConversation: (folderId: number) => void
@@ -364,6 +376,8 @@ const FolderHeader = memo(function FolderHeader({
   /** Open the tag manager on this folder's own tags (its repo's, for a
    *  worktree). */
   onManageTags: (folderId: number) => void
+  /** Open the dialog that limits which connections this folder uses. */
+  onManageConnections: (folderId: number) => void
   onChangeColor: (folderId: number, color: FolderThemeColor) => void
   onSetAlias: (folderId: number, alias: string | null) => void
   onSetDefaultAgent: (folderId: number, agentType: AgentType | null) => void
@@ -809,6 +823,12 @@ const FolderHeader = memo(function FolderHeader({
             <Tags className="h-4 w-4" />
             {tTags("manageTags")}
           </ContextMenuItem>
+          {hasConnections ? (
+            <ContextMenuItem onSelect={() => onManageConnections(folderId)}>
+              <Plug className="h-4 w-4" />
+              {t("folderHeaderMenu.connections")}
+            </ContextMenuItem>
+          ) : null}
           <ContextMenuSub>
             <ContextMenuSubTrigger>
               <Bot className="h-4 w-4" />
@@ -1128,6 +1148,7 @@ export function SidebarConversationList({
   // ONE subscription for the whole list: each card is then handed a plain value
   // and a re-render touches only the rows whose mark actually changed.
   const attention = useConversationAttentionIndex()
+  const stops = useStoppedConversations()
 
   const activeTabId = useTabStore((s) => s.activeTabId)
   const tabs = useTabStore((s) => s.tabs)
@@ -1168,42 +1189,43 @@ export function SidebarConversationList({
     return map
   }, [allFolders])
 
-  // `tabs` gets a fresh array reference on every `conversations` change (the tab
-  // context re-derives titles/status), so these two derivations would otherwise
-  // hand a new object / Set to every FolderGroupItem on each status event and
-  // defeat its memo. Reuse the previous reference when the content is unchanged
-  // (render-phase ref cache; idempotent under StrictMode's double invoke).
-  const selectedConvRef = useRef<{ id: number; agentType: string } | null>(null)
-  /* eslint-disable react-hooks/refs -- render-time identity cache: reuses the previous value when equal so memoised children skip work */
-  const selectedConversation = useMemo(() => {
-    const activeTab = tabs.find((tab) => tab.id === activeTabId)
-    const next =
-      !activeTab || activeTab.conversationId == null
-        ? null
-        : { id: activeTab.conversationId, agentType: activeTab.agentType }
-    const reused = reuseSelected(selectedConvRef.current, next)
-    selectedConvRef.current = reused
-    return reused
-  }, [tabs, activeTabId])
-  /* eslint-enable react-hooks/refs */
+  const selectedId =
+    tabs.find((tab) => tab.id === activeTabId)?.conversationId ?? null
 
-  const openTabKeysRef = useRef<Set<string>>(new Set())
+  // `tabs` gets a fresh array reference on every `conversations` change (the
+  // tab context re-derives titles/status), so this derivation would otherwise
+  // hand a new Set to every FolderGroupItem on each status event and defeat its
+  // memo. Reuse the previous reference when the content is unchanged
+  // (render-phase ref cache; idempotent under StrictMode's double invoke).
+  const openIdsRef = useRef<Set<number>>(new Set())
   /* eslint-disable react-hooks/refs -- render-time identity cache: reuses the previous value when equal so memoised children skip work */
-  const openTabKeys = useMemo(() => {
-    const next = new Set<string>()
+  const openIds = useMemo(() => {
+    const next = new Set<number>()
     for (const tab of tabs) {
-      if (tab.conversationId != null) {
-        next.add(`${tab.agentType}:${tab.conversationId}`)
-      }
+      if (tab.conversationId != null) next.add(tab.conversationId)
     }
-    const reused = reuseSet(openTabKeysRef.current, next)
-    openTabKeysRef.current = reused
+    const reused = reuseSet(openIdsRef.current, next)
+    openIdsRef.current = reused
     return reused
   }, [tabs])
   /* eslint-enable react-hooks/refs */
 
   const { sortedTypes: availableAgents, fresh: availableAgentsFresh } =
     useSortedAvailableAgents()
+  const { kinds: sourceKinds } = useSources()
+  const sourcesToChoose = hasSourceChoice(sourceKinds)
+  // The folders with a limit on some agent's connections; a worktree has its
+  // repository's.
+  const limitedFolders = useMemo(() => {
+    const own = new Set(
+      allFolders
+        .filter((f) => Object.keys(f.source_limits ?? {}).length > 0)
+        .map((f) => f.id)
+    )
+    return new Set(
+      allFolders.filter((f) => own.has(f.parent_id ?? f.id)).map((f) => f.id)
+    )
+  }, [allFolders])
   const [folderExpanded, setFolderExpanded] = useState<Record<number, boolean>>(
     {}
   )
@@ -1344,6 +1366,9 @@ export function SidebarConversationList({
   } = useRemoteWorkspaceConnections()
   // Folder whose links are being managed (context menu -> Linked folders).
   const [linksFolder, setLinksFolder] = useState<FolderDetail | null>(null)
+  const [connectionsFolderId, setConnectionsFolderId] = useState<number | null>(
+    null
+  )
   // What is being dragged: a folder or a whole group. `null` = no drag. Widened
   // from a bare folder id when groups arrived, since a group reorders as one
   // unit (its members travel with it and never appear on the drag surface).
@@ -1724,8 +1749,9 @@ export function SidebarConversationList({
     return map
   }, [conversations, displayChildToParent, showAssistant])
 
-  // Running (`in_progress`) sessions per display group — what the folder header
-  // badge shows. Counted off the FULL conversation list rather than `byFolder`
+  // Running sessions per display group (`in_progress`, or with sub-agents still
+  // at work behind their last turn) — what the folder header badge shows.
+  // Counted off the FULL conversation list rather than `byFolder`
   // on purpose: the badge answers "is there work running in here", so neither
   // the "Show completed" filter nor a session being pinned into the Pinned
   // section should be able to hide it. Deliberately NOT a `buildRows` input, so
@@ -1734,7 +1760,8 @@ export function SidebarConversationList({
   const folderRunningCounts = useMemo(() => {
     const map = new Map<number, number>()
     for (const conv of conversations) {
-      if (conv.status !== "in_progress") continue
+      if (conv.status !== "in_progress" && !waitsForBackgroundWork(conv))
+        continue
       const groupId = displayChildToParent.get(conv.folder_id) ?? conv.folder_id
       map.set(groupId, (map.get(groupId) ?? 0) + 1)
     }
@@ -1984,12 +2011,7 @@ export function SidebarConversationList({
 
   useEffect(() => {
     scrollToActiveRef.current = () => {
-      if (!selectedConversation) return
-      const targetId = selectedConversation.id
-      const targetAgent = selectedConversation.agentType
-      const conv = conversations.find(
-        (c) => c.id === targetId && c.agent_type === targetAgent
-      )
+      const conv = conversations.find((c) => c.id === selectedId)
       if (!conv) return
       // Each expansion step below defers the actual scroll to the next render
       // (the row only exists in the flat model once visible); this effect re-runs
@@ -2089,11 +2111,7 @@ export function SidebarConversationList({
       }
       // Off-screen virtualized rows are not in the DOM, so resolve the flat row
       // index and let virtua scroll to it.
-      const index = flatIndexOfConversation(
-        rowsRef.current,
-        targetId,
-        targetAgent
-      )
+      const index = flatIndexOfConversation(rowsRef.current, conv.id)
       if (index < 0) return
       virtualizerRef.current?.scrollToIndex(index, {
         align: "center",
@@ -2106,7 +2124,7 @@ export function SidebarConversationList({
       scrollToActiveRef.current()
     }
   }, [
-    selectedConversation,
+    selectedId,
     conversations,
     folderExpanded,
     displayChildToParent,
@@ -2566,16 +2584,11 @@ export function SidebarConversationList({
 
   /** Resolves once the server has deleted it; rejects if it could not. */
   const handleDelete = useCallback(
-    async (id: number, agentType: string, folderId: number) => {
+    async (id: number) => {
       const deleted = await deleteConversationNow(
         id,
         // No-op if no matching tab is open (the context guards on its tab ref).
-        () =>
-          closeConversationTab(
-            folderId,
-            id,
-            agentType as Parameters<typeof openTab>[2]
-          ),
+        () => closeConversationTab(id),
         (message) =>
           toast.error(t("toasts.deleteConversationFailed", { message }))
       )
@@ -3344,6 +3357,7 @@ export function SidebarConversationList({
         currentDefaultAgent={folderEntry?.defaultAgentType ?? null}
         availableAgents={availableAgents}
         availableAgentsFresh={availableAgentsFresh}
+        hasConnections={sourcesToChoose || limitedFolders.has(folderId)}
         onToggle={
           opts.onToggle ?? (isRootGroup ? toggleRootGroup : toggleFolder)
         }
@@ -3353,6 +3367,7 @@ export function SidebarConversationList({
         onManageConversations={handleManageConversations}
         onManageLinks={handleManageFolderLinks}
         onManageTags={handleManageFolderTags}
+        onManageConnections={setConnectionsFolderId}
         onChangeColor={handleChangeFolderColor}
         onSetAlias={handleSetFolderAlias}
         onSetDefaultAgent={handleChangeFolderDefaultAgent}
@@ -3780,11 +3795,8 @@ export function SidebarConversationList({
     return (
       <SidebarConversationCard
         conversation={conv}
-        isSelected={
-          selectedConversation?.agentType === conv.agent_type &&
-          selectedConversation?.id === conv.id
-        }
-        isOpenInTab={openTabKeys.has(`${conv.agent_type}:${conv.id}`)}
+        isSelected={selectedId === conv.id}
+        isOpenInTab={openIds.has(conv.id)}
         // The stamp the row is ordered by, so the label explains its position:
         // Recent's and Chat's own rows read their last activity even while the
         // rest of the sidebar is sorted by creation time, and sub-sessions
@@ -3806,6 +3818,7 @@ export function SidebarConversationList({
         expanded={conversationExpanded.has(conv.id)}
         onToggleExpand={toggleConversation}
         awaiting={attention?.get(conv.id) ?? null}
+        waitsUntil={waitsUntil(stops[conv.id])}
       />
     )
   }
@@ -3831,7 +3844,7 @@ export function SidebarConversationList({
     if (row.kind === "subsession-loading") {
       return `${prefix}subloading-${row.parentId}`
     }
-    return `${prefix}conv-${row.conversation.agent_type}-${row.conversation.id}`
+    return `${prefix}conv-${row.conversation.id}`
   }
 
   // The badge batcher wraps the whole list (the sticky header and the drag
@@ -4256,6 +4269,12 @@ export function SidebarConversationList({
           open
           onOpenChange={(o) => !o && setLinksFolder(null)}
           folder={linksFolder}
+        />
+      )}
+      {connectionsFolderId !== null && (
+        <FolderConnectionsDialog
+          folderId={connectionsFolderId}
+          onClose={() => setConnectionsFolderId(null)}
         />
       )}
     </div>

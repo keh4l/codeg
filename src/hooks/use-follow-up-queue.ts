@@ -44,6 +44,7 @@ import {
 } from "@/lib/platform"
 import type { PromptDraft } from "@/lib/types"
 import { randomUUID } from "@/lib/utils"
+import { draftOwner, type PromptOwner } from "@/lib/waiting-prompts"
 
 export interface UseFollowUpQueueReturn extends Omit<
   UseMessageQueueReturn,
@@ -78,11 +79,17 @@ const EMPTY: ServerState = { conversationId: null, items: [], held: false }
 export function useFollowUpQueue({
   conversationId,
   connectionId,
+  owner,
 }: {
   conversationId: number | null
   connectionId: string | null
+  /** The queue's owner while the conversation does not exist yet (its draft
+   *  tab); the conversation's id once it does. */
+  owner?: PromptOwner
 }): UseFollowUpQueueReturn {
   const t = useTranslations("Folder.chat.messageQueue")
+  const queueOwner: PromptOwner =
+    conversationId ?? owner ?? draftOwner(connectionId ?? "follow-up")
   const {
     queue: localQueue,
     enqueue: localEnqueue,
@@ -92,11 +99,12 @@ export function useFollowUpQueue({
     reorder: localReorder,
     moveToFront: localMoveToFront,
     updateItem: localUpdateItem,
+    setSteering: localSetSteering,
     getQueueLength: localGetQueueLength,
     editingItemId: localEditingItemId,
     startEditing: localStartEditing,
     cancelEditing: localCancelEditing,
-  } = useMessageQueue()
+  } = useMessageQueue(queueOwner)
   const serverMode = conversationId != null
 
   const [server, setServer] = useState<ServerState>(EMPTY)
@@ -418,6 +426,7 @@ export function useFollowUpQueue({
       reorder,
       moveToFront,
       updateItem,
+      setSteering: localSetSteering,
       getQueueLength,
       editingItemId,
       startEditing,
@@ -436,6 +445,7 @@ export function useFollowUpQueue({
       reorder,
       moveToFront,
       updateItem,
+      localSetSteering,
       getQueueLength,
       editingItemId,
       startEditing,

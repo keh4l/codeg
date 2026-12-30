@@ -9,7 +9,12 @@
 
 pub mod acp;
 pub mod acp_transcript;
+pub mod canonical;
+pub mod history_events;
+pub mod item_ids;
 pub mod models;
 pub mod native_fork;
 pub mod parsers;
+pub mod reply_stats;
+pub mod segments;
 pub mod turn_timings;

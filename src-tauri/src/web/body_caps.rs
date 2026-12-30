@@ -584,6 +584,162 @@ fn json_len(map: &Map<String, Value>) -> usize {
     count.0
 }
 
+// ─── Transcript items ───────────────────────────────────────────────────────
+
+/// Shorten the tool bodies of a transcript response (a snapshot, a page, or
+/// items asked for whole): every finished `tool_call` item's `output` and
+/// `input`, newest calls with [`STANDARD`], and once [`LIVE_TOOL_BUDGET`] is
+/// spent the older ones with [`SMALL`], wherever they sit (a sub-agent's
+/// calls included). Returns how many items were shortened.
+pub fn project_items(value: &mut Value, store: &BlobStore) -> usize {
+    let mut calls = Vec::new();
+    collect_calls(value, &mut calls);
+    if calls.is_empty() {
+        return 0;
+    }
+    let mut caps = vec![STANDARD; calls.len()];
+    let mut spent = 0usize;
+    for (i, (_, size)) in calls.iter().enumerate().rev() {
+        caps[i] = if spent >= LIVE_TOOL_BUDGET {
+            SMALL
+        } else {
+            STANDARD
+        };
+        spent = spent.saturating_add(*size);
+    }
+    let mut next = 0;
+    let mut shortened = 0;
+    apply_calls(value, &caps, &mut next, store, &mut shortened);
+    shortened
+}
+
+/// Every `tool_call` item in `value`, in document order: whether it is
+/// finished, and its serialized size.
+fn collect_calls(value: &Value, out: &mut Vec<(bool, usize)>) {
+    match value {
+        Value::Object(map) => {
+            if map.get("type").and_then(Value::as_str) == Some("tool_call") {
+                out.push((is_finished(map), json_len(map)));
+            }
+            for (key, child) in map {
+                if key != "body_refs" {
+                    collect_calls(child, out);
+                }
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                collect_calls(item, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn apply_calls(
+    value: &mut Value,
+    caps: &[Caps],
+    next: &mut usize,
+    store: &BlobStore,
+    shortened: &mut usize,
+) {
+    match value {
+        Value::Object(map) => {
+            if map.get("type").and_then(Value::as_str) == Some("tool_call") {
+                let index = *next;
+                *next += 1;
+                if is_finished(map) {
+                    let cap = caps.get(index).copied().unwrap_or(STANDARD);
+                    if slim_item_call(map, cap, store) {
+                        *shortened += 1;
+                    }
+                }
+            }
+            for (key, child) in map.iter_mut() {
+                if key != "body_refs" {
+                    apply_calls(child, caps, next, store, shortened);
+                }
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                apply_calls(item, caps, next, store, shortened);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Shorten a finished tool call item's `output` (text) and `input` (JSON
+/// leaves), each referenced under the item's `body_refs.{output,input}`.
+fn slim_item_call(item: &mut Map<String, Value>, caps: Caps, store: &BlobStore) -> bool {
+    let output = shorten_string_field(item, "output", caps, store);
+    let input = shorten_value_field(item, "input", "input", caps, store);
+    output || input
+}
+
+/// Whether a serialized `agent://event` envelope carries something a
+/// `wire: 2` client should get slimmed: an `item.upsert` with an inline image
+/// to reference, or a finished tool call with a body over the cap.
+pub fn agent_event_needs_slimming(envelope: &Value) -> bool {
+    if envelope.get("type").and_then(Value::as_str) != Some("item.upsert") {
+        return false;
+    }
+    let Some(item) = envelope.get("item") else {
+        return false;
+    };
+    if has_big_inline_image(item) {
+        return true;
+    }
+    let Value::Object(map) = item else {
+        return false;
+    };
+    map.get("type").and_then(Value::as_str) == Some("tool_call")
+        && is_finished(map)
+        && (over_cap(map.get("output"), STANDARD) || over_cap(map.get("input"), STANDARD))
+}
+
+fn over_cap(value: Option<&Value>, caps: Caps) -> bool {
+    match value {
+        Some(Value::String(s)) => s.len() > caps.max,
+        Some(v) => has_long_leaf(v, caps.max),
+        None => false,
+    }
+}
+
+fn has_big_inline_image(value: &Value) -> bool {
+    match value {
+        Value::Object(map) => {
+            let data = map.get("data").and_then(Value::as_str);
+            let mime = map.get("mime_type").and_then(Value::as_str);
+            if data.is_some_and(|d| d.len() >= super::image_refs::MIN_INLINE_REF_CHARS)
+                && mime.is_some_and(|m| m.starts_with("image/"))
+            {
+                return true;
+            }
+            map.values().any(has_big_inline_image)
+        }
+        Value::Array(items) => items.iter().any(has_big_inline_image),
+        _ => false,
+    }
+}
+
+/// Slim a serialized `agent://event` envelope for a `wire: 2` socket: images
+/// by reference, and a finished tool call's `output`/`input` shortened
+/// (references under the item's `body_refs`). Output appended to a running
+/// call (`item.append_output`) and a running call's upsert are never touched.
+pub fn slim_agent_event(envelope: &mut Value, store: &BlobStore) {
+    if !agent_event_needs_slimming(envelope) {
+        return;
+    }
+    super::image_refs::project_images(envelope, store);
+    if let Some(Value::Object(item)) = envelope.get_mut("item") {
+        if item.get("type").and_then(Value::as_str) == Some("tool_call") && is_finished(item) {
+            slim_item_call(item, STANDARD, store);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

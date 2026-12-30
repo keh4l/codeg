@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -16,13 +16,14 @@ use tokio::task::JoinHandle;
 
 use super::auth::{unauthorized, AuthKind};
 use super::direct_devices::{DeviceConnection, DirectDevices};
-use super::event_bridge::{emit_event, EventEmitter};
+use super::event_bridge::{emit_event, EventEmitter, WebEvent};
 use super::relay_guard::RequestChannel;
 use super::shutdown::ShutdownSignal;
 use super::ws_attach::{self, ClientMsg, DetachReason, ServerMsg, OUTBOUND_CAPACITY};
+use super::ws_coalesce;
 use super::ws_frame::{self, Codec};
 use crate::app_state::AppState;
-use crate::logging::throttle::{LagLogThrottle, LAG_LOG_WINDOW};
+use crate::driver::shell::AGENT_EVENT_CHANNEL;
 
 /// Announces a change in the number of direct-access browsers (live event
 /// sockets on the web service, relay tunnels not counted). Payload:
@@ -56,6 +57,35 @@ fn hidden_from(channel: RequestChannel, device: bool, event: &str) -> bool {
         &[]
     };
     hidden.iter().any(|prefix| event.starts_with(prefix))
+}
+
+/// The transcript events a client reads of connections it is not attached to:
+/// a request of a sub-agent nobody opened marks its conversation's row and is
+/// announced, and an agent may ask something as it starts, before the client
+/// that started it is attached. What other clients' connections ask, a client
+/// leaves alone. Everything else goes to the sockets attached to the connection.
+const UNATTACHED_AGENT_EVENTS: &[&str] =
+    &["request.open", "request.resolved", "request.withdrawn"];
+
+/// Whether `event` is a piece of a transcript this socket is not showing: a
+/// client shows a connection's transcript only while attached to it, and
+/// loads the snapshot again once the attach is answered, so what is held
+/// back before that leaves no gap.
+fn is_unshown_transcript(
+    event: &WebEvent,
+    subscriptions: &HashMap<String, ActiveSubscription>,
+) -> bool {
+    if event.channel != AGENT_EVENT_CHANNEL {
+        return false;
+    }
+    let field = |name: &str| event.payload.get(name).and_then(|value| value.as_str());
+    if field("type").is_some_and(|kind| UNATTACHED_AGENT_EVENTS.contains(&kind)) {
+        return false;
+    }
+    let connection = field("connection_id");
+    !subscriptions
+        .values()
+        .any(|sub| Some(sub.connection_id.as_str()) == connection)
 }
 
 /// How many browsers are connected through direct access.
@@ -120,6 +150,8 @@ fn announce_direct_clients(emitter: &EventEmitter, online: usize) {
 /// accidentally remove the fresh handle. See the `cleanup_tx` comment in
 /// `handle_ws_connection` for full rationale.
 struct ActiveSubscription {
+    /// The connection attached to.
+    connection_id: String,
     handle: JoinHandle<()>,
     epoch: u64,
 }
@@ -300,14 +332,19 @@ async fn handle_ws_connection(
     // branch only removes when the stored epoch matches the signal's
     // epoch — re-attaching with the same subscription_id stamps a new
     // epoch so any stale signal from the previous handle becomes a no-op.
-    let (cleanup_tx, mut cleanup_rx) = mpsc::channel::<(String, u64)>(OUTBOUND_CAPACITY);
+    let (cleanup_tx, cleanup_rx) = mpsc::channel::<(String, u64)>(OUTBOUND_CAPACITY);
 
     // Track active attach subscriptions on this socket so a `detach`
     // message can abort the matching forwarder task and so we can clean
     // them all up on socket close. Each entry stores the forwarder's
     // epoch (see cleanup channel above) alongside the JoinHandle.
-    let mut subscriptions: HashMap<String, ActiveSubscription> = HashMap::new();
+    let subscriptions: Arc<Mutex<HashMap<String, ActiveSubscription>>> =
+        Arc::new(Mutex::new(HashMap::new()));
     let mut next_epoch: u64 = 0;
+    // Whether this socket asked for `wire: 2` on an attach (fork): its
+    // `agent://event` frames then carry images by reference and finished tool
+    // calls' long bodies shortened (`web::body_caps::slim_agent_event`).
+    let wire2 = Arc::new(AtomicBool::new(false));
 
     // Server→client ready handshake (legacy `__ready__` frame). Phase 1
     // keeps this so unmigrated transports still gate `acp_connect` on the
@@ -337,6 +374,8 @@ async fn handle_ws_connection(
         control_rx,
         outbound_rx,
         global_rx,
+        cleanup_rx,
+        Arc::clone(&subscriptions),
         Arc::clone(&last_heard),
         SERVER_PING_INTERVAL,
         CLIENT_SILENCE_LIMIT,
@@ -345,6 +384,7 @@ async fn handle_ws_connection(
             channel,
             device: device.is_some(),
         },
+        Arc::clone(&wire2),
     ));
     let mut writer_done = false;
 
@@ -354,9 +394,15 @@ async fn handle_ws_connection(
             // subscriptions before closing so the client can decide
             // whether to retry on the next reconnect.
             _ = shutdown_signal.wait() => {
-                for sub_id in subscriptions.keys() {
+                let ids: Vec<String> = subscriptions
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .keys()
+                    .cloned()
+                    .collect();
+                for sub_id in ids {
                     let frame = ServerMsg::Detached {
-                        subscription_id: sub_id.clone(),
+                        subscription_id: sub_id,
                         reason: DetachReason::ServerShutdown,
                     };
                     let _ = control_tx.send(Control::Msg(frame)).await;
@@ -384,19 +430,6 @@ async fn handle_ws_connection(
                 break;
             }
 
-            // Forwarder self-cleanup: a per-attach task that exited (Lagged
-            // or broadcast Closed) reports `(sub_id, epoch)` so we can
-            // drop the dead JoinHandle. The epoch match guarantees we
-            // only remove the handle the signal was actually for —
-            // a re-attach between the dead forwarder's exit and this
-            // recv would have stamped a new epoch, making the stale
-            // signal a no-op.
-            cleanup = cleanup_rx.recv() => {
-                if let Some((sub_id, signal_epoch)) = cleanup {
-                    apply_cleanup_signal(&mut subscriptions, &sub_id, signal_epoch);
-                }
-            }
-
             // Client-→-server messages. Text frames are parsed as
             // `ClientMsg`; every frame, pongs included, counts as the client
             // being there.
@@ -413,8 +446,9 @@ async fn handle_ws_connection(
                                         &outbound_tx,
                                         &control_tx,
                                         &cleanup_tx,
-                                        &mut subscriptions,
+                                        &subscriptions,
                                         &mut next_epoch,
+                                        &wire2,
                                     )
                                     .await;
                                 }
@@ -436,13 +470,20 @@ async fn handle_ws_connection(
 
     // Cleanup: abort all active forwarder tasks. Their broadcast receivers
     // will be dropped, freeing the per-connection broadcaster slot.
-    for (_, sub) in subscriptions.drain() {
+    let leftover: Vec<ActiveSubscription> = subscriptions
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .drain()
+        .map(|(_, sub)| sub)
+        .collect();
+    for sub in leftover {
         sub.handle.abort();
     }
     // With every sender gone the writer drains what is queued (the shutdown
     // detaches and close, if any) and stops; give it a moment, then stop it.
     drop(control_tx);
     drop(outbound_tx);
+    drop(cleanup_tx);
     if !writer_done
         && tokio::time::timeout(Duration::from_secs(2), &mut writer)
             .await
@@ -460,6 +501,23 @@ struct Audience {
     device: bool,
 }
 
+/// What this socket is not to see of the global broadcast: events hidden
+/// from its channel or device, and transcript events of connections it is not
+/// attached to.
+fn kept_back(
+    event: &WebEvent,
+    audience: Audience,
+    subscriptions: &Mutex<HashMap<String, ActiveSubscription>>,
+) -> bool {
+    if hidden_from(audience.channel, audience.device, &event.channel) {
+        return true;
+    }
+    let subscriptions = subscriptions
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    is_unshown_transcript(event, &subscriptions)
+}
+
 /// The socket's only writer (fork). Control frames go first; then queued
 /// attach frames and the legacy firehose, fairly; a protocol ping every
 /// `ping_every`; and the socket is closed once the client has been silent for
@@ -472,27 +530,34 @@ async fn run_writer<S>(
     mut control_rx: mpsc::Receiver<Control>,
     mut outbound_rx: mpsc::Receiver<ServerMsg>,
     mut global_rx: tokio::sync::broadcast::Receiver<super::event_bridge::WebEvent>,
+    mut cleanup_rx: mpsc::Receiver<(String, u64)>,
+    subscriptions: Arc<Mutex<HashMap<String, ActiveSubscription>>>,
     last_heard: Arc<LastHeard>,
     ping_every: Duration,
     silence_limit: Duration,
     codec: Codec,
     audience: Audience,
+    wire2: Arc<AtomicBool>,
 ) where
     S: Sink<Message> + Unpin,
 {
-    // Throttles the per-connection global-firehose lag WARN so a slow client
-    // reading behind a steady side-channel stream can't trickle near-duplicate
-    // lines. Task-local: one instance per WS connection.
-    let mut lag_throttle = LagLogThrottle::new(LAG_LOG_WINDOW);
     let mut ping = tokio::time::interval_at(tokio::time::Instant::now() + ping_every, ping_every);
     ping.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let mut outbound_open = true;
+    // Fork: streamed text on `agent://event` is merged per socket the same
+    // way the attach stream merges `content_delta` (`ws_coalesce`).
+    let coalesce = ws_attach::default_coalesce_window();
+    let mut held: Option<HeldAppend> = None;
+    let mut last_sent: Option<tokio::time::Instant> = None;
 
     loop {
         // Everything on the control lane goes before anything else.
         loop {
             match control_rx.try_recv() {
                 Ok(control) => {
+                    if !flush_held(&mut sink, &mut held, codec, &mut control_rx).await {
+                        return;
+                    }
                     if !write_control(&mut sink, control, codec).await {
                         return;
                     }
@@ -502,9 +567,13 @@ async fn run_writer<S>(
             }
         }
 
+        let flush_at = held.as_ref().map(|(_, at)| *at);
         tokio::select! {
             control = control_rx.recv() => match control {
                 Some(control) => {
+                    if !flush_held(&mut sink, &mut held, codec, &mut control_rx).await {
+                        return;
+                    }
                     if !write_control(&mut sink, control, codec).await {
                         return;
                     }
@@ -514,6 +583,9 @@ async fn run_writer<S>(
 
             outgoing = outbound_rx.recv(), if outbound_open => match outgoing {
                 Some(msg) => {
+                    if !flush_held(&mut sink, &mut held, codec, &mut control_rx).await {
+                        return;
+                    }
                     if let Some(text) = serialize_server_msg(msg) {
                         if !write_data(&mut sink, text, codec, &mut control_rx).await {
                             return;
@@ -523,28 +595,106 @@ async fn run_writer<S>(
                 None => outbound_open = false,
             },
 
+            // Held streamed text goes out when its window closes.
+            _ = tokio::time::sleep_until(flush_at.unwrap_or_else(tokio::time::Instant::now)), if flush_at.is_some() => {
+                if held.is_none() {
+                    continue;
+                }
+                if !flush_held(&mut sink, &mut held, codec, &mut control_rx).await {
+                    return;
+                }
+                last_sent = Some(tokio::time::Instant::now());
+            },
+
+            // Forwarder self-cleanup: a per-attach task that exited (Lagged
+            // or broadcast Closed) reports `(sub_id, epoch)` so we can
+            // drop the dead JoinHandle. The epoch match guarantees we
+            // only remove the handle the signal was actually for —
+            // a re-attach between the dead forwarder's exit and this
+            // recv would have stamped a new epoch, making the stale
+            // signal a no-op.
+            cleanup = cleanup_rx.recv() => {
+                let Some((sub_id, signal_epoch)) = cleanup else {
+                    return;
+                };
+                // A connection that ended may have its last words waiting
+                // in the broadcast: they go out while it still counts as
+                // attached.
+                if !flush_held(&mut sink, &mut held, codec, &mut control_rx).await {
+                    return;
+                }
+                let mut sent = true;
+                for _ in 0..global_rx.len() {
+                    sent = match global_rx.try_recv() {
+                        Ok(event) if kept_back(&event, audience, &subscriptions) => true,
+                        Ok(event) => {
+                            forward_global(
+                                &mut sink,
+                                &event,
+                                wire2.load(Ordering::Relaxed),
+                                coalesce,
+                                &mut held,
+                                &mut last_sent,
+                                codec,
+                                &mut control_rx,
+                            )
+                            .await
+                        }
+                        Err(tokio::sync::broadcast::error::TryRecvError::Lagged(missed)) => {
+                            tracing::warn!(
+                                "[WS][WARN] a socket fell {missed} events behind; closing it to resync"
+                            );
+                            let _ = sink.send(Message::Close(None)).await;
+                            false
+                        }
+                        Err(_) => break,
+                    };
+                    if !sent {
+                        break;
+                    }
+                }
+                if sent {
+                    sent = flush_held(&mut sink, &mut held, codec, &mut control_rx).await;
+                }
+                if !sent {
+                    return;
+                }
+                apply_cleanup_signal(
+                    &mut subscriptions
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner),
+                    &sub_id,
+                    signal_epoch,
+                );
+            },
+
             // Legacy global firehose. Forwarded as-is (uses the old
             // `WebEvent { channel, payload }` shape, not the attach
             // protocol's `ServerMsg`).
             result = global_rx.recv() => match result {
-                Ok(event) if hidden_from(audience.channel, audience.device, &event.channel) => {}
+                Ok(event) if kept_back(&event, audience, &subscriptions) => {}
                 Ok(event) => {
-                    if let Ok(msg) = serde_json::to_string(&event) {
-                        if !write_data(&mut sink, msg, codec, &mut control_rx).await {
-                            return;
-                        }
+                    if !forward_global(
+                        &mut sink,
+                        &event,
+                        wire2.load(Ordering::Relaxed),
+                        coalesce,
+                        &mut held,
+                        &mut last_sent,
+                        codec,
+                        &mut control_rx,
+                    )
+                    .await
+                    {
+                        return;
                     }
                 }
-                Err(tokio::sync::broadcast::error::RecvError::Lagged(n)) => {
-                    if let Some(s) = lag_throttle.record(n) {
-                        tracing::warn!(
-                            "[WS][WARN] global receiver lagged: skipped {} events across \
-                             {} occurrence(s) in the last {}s",
-                            s.dropped,
-                            s.occurrences,
-                            LAG_LOG_WINDOW.as_secs()
-                        );
-                    }
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(missed)) => {
+                    tracing::warn!(
+                        "[WS][WARN] a socket fell {missed} events behind; closing it to resync"
+                    );
+                    let _ = sink.send(Message::Close(None)).await;
+                    return;
                 }
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
             },
@@ -564,6 +714,85 @@ async fn run_writer<S>(
             }
         }
     }
+}
+
+/// Streamed text held back for merging on this socket (`ws_coalesce::AppendRun`)
+/// and the instant it must go out.
+type HeldAppend = (ws_coalesce::AppendRun, tokio::time::Instant);
+
+/// Send whatever streamed text is held as one `agent://event` frame. `false`
+/// once the socket is gone.
+async fn flush_held<S>(
+    sink: &mut S,
+    held: &mut Option<HeldAppend>,
+    codec: Codec,
+    control_rx: &mut mpsc::Receiver<Control>,
+) -> bool
+where
+    S: Sink<Message> + Unpin,
+{
+    let Some((run, _)) = held.take() else {
+        return true;
+    };
+    let frame = serde_json::json!({
+        "channel": AGENT_EVENT_CHANNEL,
+        "payload": run.finish(),
+    });
+    match serde_json::to_string(&frame) {
+        Ok(text) => write_data(sink, text, codec, control_rx).await,
+        Err(_) => true,
+    }
+}
+
+/// Send one global event (fork): merged with the text held before it when it
+/// continues that run, sent after the held text otherwise; streamed text
+/// arriving within `coalesce` of the last frame is held for the next one.
+/// `false` once the socket is gone.
+#[allow(clippy::too_many_arguments)]
+async fn forward_global<S>(
+    sink: &mut S,
+    event: &super::event_bridge::WebEvent,
+    wire2: bool,
+    coalesce: Duration,
+    held: &mut Option<HeldAppend>,
+    last_sent: &mut Option<tokio::time::Instant>,
+    codec: Codec,
+    control_rx: &mut mpsc::Receiver<Control>,
+) -> bool
+where
+    S: Sink<Message> + Unpin,
+{
+    let now = tokio::time::Instant::now();
+    if event.channel == AGENT_EVENT_CHANNEL {
+        if let Some((run, _)) = held.as_mut() {
+            if run.try_push(&event.payload) {
+                return true;
+            }
+        }
+    }
+    if held.is_some() {
+        if !flush_held(sink, held, codec, control_rx).await {
+            return false;
+        }
+        *last_sent = Some(now);
+    }
+    if event.channel == AGENT_EVENT_CHANNEL && !coalesce.is_zero() {
+        let quiet = last_sent.is_none_or(|at| now.duration_since(at) >= coalesce);
+        if !quiet {
+            if let Some(run) = ws_coalesce::AppendRun::new(&event.payload) {
+                let at = last_sent.map_or(now, |at| at + coalesce);
+                *held = Some((run, at));
+                return true;
+            }
+        }
+    }
+    if let Some(msg) = serialize_web_event(event, wire2) {
+        if !write_data(sink, msg, codec, control_rx).await {
+            return false;
+        }
+        *last_sent = Some(tokio::time::Instant::now());
+    }
+    true
 }
 
 /// Write one control-lane item. `false` means stop: the socket is gone or the
@@ -618,6 +847,24 @@ where
     true
 }
 
+/// A global event's JSON, slimmed for a `wire: 2` socket when it is a
+/// transcript event with an inline image or a finished tool call's long body
+/// (fork, `web::body_caps::slim_agent_event`).
+fn serialize_web_event(event: &super::event_bridge::WebEvent, wire2: bool) -> Option<String> {
+    if wire2
+        && event.channel == AGENT_EVENT_CHANNEL
+        && super::body_caps::agent_event_needs_slimming(&event.payload)
+    {
+        if let Some(store) = super::blob_store::global() {
+            let mut payload = (*event.payload).clone();
+            super::body_caps::slim_agent_event(&mut payload, store);
+            let slim = serde_json::json!({ "channel": event.channel, "payload": payload });
+            return serde_json::to_string(&slim).ok();
+        }
+    }
+    serde_json::to_string(event).ok()
+}
+
 /// A frame's JSON; `None` (logged) if it fails to serialize, which skips it.
 fn serialize_server_msg(msg: ServerMsg) -> Option<String> {
     if let ServerMsg::Raw(text) = msg {
@@ -634,14 +881,16 @@ fn serialize_server_msg(msg: ServerMsg) -> Option<String> {
 
 /// Handle one client message. Never waits on the socket: frames go to the
 /// writer's lanes (fork).
+#[allow(clippy::too_many_arguments)]
 async fn handle_client_msg(
     msg: ClientMsg,
     state: &Arc<AppState>,
     outbound_tx: &mpsc::Sender<ServerMsg>,
     control_tx: &mpsc::Sender<Control>,
     cleanup_tx: &mpsc::Sender<(String, u64)>,
-    subscriptions: &mut HashMap<String, ActiveSubscription>,
+    subscriptions: &Mutex<HashMap<String, ActiveSubscription>>,
     next_epoch: &mut u64,
+    wire2: &AtomicBool,
 ) {
     match msg {
         ClientMsg::Attach {
@@ -650,19 +899,40 @@ async fn handle_client_msg(
             since_seq,
             coalesce_ms,
             wire,
+            reads_transcript,
         } => {
+            if wire == Some(2) {
+                wire2.store(true, Ordering::Relaxed);
+            }
             // Re-attach with the same subscription_id replaces the prior
             // forwarder. Abort the old one first so its receiver drops
             // and we don't leak a broadcaster slot.
-            if let Some(old) = subscriptions.remove(&subscription_id) {
+            let old = subscriptions
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .remove(&subscription_id);
+            if let Some(old) = old {
                 old.handle.abort();
+            }
+
+            if !reads_transcript {
+                let refusal = ws_attach::refuse_old_client(
+                    &state.connection_manager,
+                    &subscription_id,
+                    &connection_id,
+                )
+                .await;
+                if let Some(msg) = refusal {
+                    let _ = outbound_tx.send(msg).await;
+                    return;
+                }
             }
 
             match ws_attach::handle_attach(
                 &state.connection_manager,
                 state.acp_event_bus.metrics(),
                 subscription_id.clone(),
-                connection_id,
+                connection_id.clone(),
                 since_seq,
             )
             .await
@@ -688,7 +958,17 @@ async fn handle_client_msg(
                         ws_attach::coalesce_window(coalesce_ms),
                         wire == Some(2),
                     );
-                    subscriptions.insert(subscription_id, ActiveSubscription { handle, epoch });
+                    subscriptions
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .insert(
+                            subscription_id,
+                            ActiveSubscription {
+                                connection_id,
+                                handle,
+                                epoch,
+                            },
+                        );
                 }
                 Err(reason) => {
                     let frame = ServerMsg::Detached {
@@ -703,7 +983,11 @@ async fn handle_client_msg(
             }
         }
         ClientMsg::Detach { subscription_id } => {
-            if let Some(sub) = subscriptions.remove(&subscription_id) {
+            let sub = subscriptions
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .remove(&subscription_id);
+            if let Some(sub) = sub {
                 sub.handle.abort();
             }
         }
@@ -794,7 +1078,11 @@ mod tests {
             // Park forever; aborted by cleanup paths or dropped at test end.
             std::future::pending::<()>().await;
         });
-        ActiveSubscription { handle, epoch }
+        ActiveSubscription {
+            connection_id: "conn".into(),
+            handle,
+            epoch,
+        }
     }
 
     #[tokio::test]
@@ -936,6 +1224,7 @@ mod tests {
         frames: futures::channel::mpsc::UnboundedReceiver<Message>,
         task: JoinHandle<()>,
         last_heard: Arc<LastHeard>,
+        _cleanup: mpsc::Sender<(String, u64)>,
         _global: tokio::sync::broadcast::Sender<super::super::event_bridge::WebEvent>,
     }
 
@@ -960,11 +1249,15 @@ mod tests {
         let (global_tx, global_rx) = tokio::sync::broadcast::channel(16);
         let (sink, frames) = futures::channel::mpsc::unbounded::<Message>();
         let last_heard = Arc::new(LastHeard::new());
+        let (cleanup_tx, cleanup_rx) = mpsc::channel(4);
+        let subscriptions = Arc::new(Mutex::new(HashMap::new()));
         let task = tokio::spawn(run_writer(
             sink,
             control_rx,
             outbound_rx,
             global_rx,
+            cleanup_rx,
+            subscriptions,
             Arc::clone(&last_heard),
             ping,
             silence,
@@ -973,6 +1266,7 @@ mod tests {
                 channel: RequestChannel::Direct,
                 device: false,
             },
+                    Arc::new(AtomicBool::new(false)),
         ));
         Writer {
             control: control_tx,
@@ -980,6 +1274,7 @@ mod tests {
             frames,
             task,
             last_heard,
+            _cleanup: cleanup_tx,
             _global: global_tx,
         }
     }
@@ -1123,11 +1418,15 @@ mod tests {
         // A rendezvous sink: the writer waits on every message until it is
         // read here, the way a slow socket holds it.
         let (sink, mut frames) = futures::channel::mpsc::channel::<Message>(0);
+        let (_cleanup_tx, cleanup_rx) = mpsc::channel(4);
+        let subscriptions = Arc::new(Mutex::new(HashMap::new()));
         let task = tokio::spawn(run_writer(
             sink,
             control_rx,
             outbound_rx,
             global_rx,
+            cleanup_rx,
+            subscriptions,
             Arc::new(LastHeard::new()),
             Duration::from_secs(3600),
             Duration::from_secs(3600),
@@ -1136,6 +1435,7 @@ mod tests {
                 channel: RequestChannel::Direct,
                 device: false,
             },
+                    Arc::new(AtomicBool::new(false)),
         ));
 
         // Pseudo-random letters: compresses to several 32 KB parts.

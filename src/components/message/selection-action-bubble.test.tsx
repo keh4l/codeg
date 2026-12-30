@@ -22,6 +22,7 @@ vi.mock("sonner", () => ({
 
 import { SelectionActionBubble } from "./selection-action-bubble"
 import enMessages from "@/i18n/messages/en.json"
+import { decorPartOf } from "@/lib/theme-decor/test-parts"
 
 // The container's box. jsdom does no layout, so every rect the component reads
 // is stubbed: the container via Element.prototype, the selection via the fake
@@ -117,12 +118,19 @@ function selectionChanged() {
 function firePointer(
   type: "pointerdown" | "pointerup" | "pointercancel",
   target: Element,
-  init: MouseEventInit = {}
+  init: MouseEventInit & { pointerType?: string } = {}
 ) {
+  const { pointerType, ...rest } = init
+  const event = new MouseEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    ...rest,
+  })
+  if (pointerType) {
+    Object.defineProperty(event, "pointerType", { value: pointerType })
+  }
   act(() => {
-    target.dispatchEvent(
-      new MouseEvent(type, { bubbles: true, cancelable: true, ...init })
-    )
+    target.dispatchEvent(event)
   })
 }
 
@@ -297,7 +305,9 @@ describe("SelectionActionBubble", () => {
         "hello"
       )
       selectionChanged()
-      const initialTop = screen.getByRole("toolbar").style.top
+      const toolbar = screen.getByRole("toolbar")
+      expect(decorPartOf(toolbar, "menu")).toBe(toolbar)
+      const initialTop = toolbar.style.top
       rerender(<Harness isVisible={false} />)
       readRect.mockClear()
       readRect.mockReturnValue({ ...SELECTION_RECT, top: 240, bottom: 260 })

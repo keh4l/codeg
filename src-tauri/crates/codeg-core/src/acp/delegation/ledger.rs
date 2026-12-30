@@ -283,14 +283,14 @@ impl DelegationLedger for DbLedger {
                 .await
                 .unwrap_or(false)
             {
-                let detail = crate::commands::folders::open_worktree_folder_core(
+                crate::commands::folders::open_worktree_folder_core(
+                    &self.emitter,
                     &self.db,
                     path.to_string(),
                     source.id,
                 )
                 .await
                 .map_err(|e| e.to_string())?;
-                crate::commands::folders::emit_folder_upsert(&self.emitter, detail);
                 return Ok(());
             }
             let entry = folder_service::ensure_worktree_folder_closed(&self.db.conn, path, root_id)

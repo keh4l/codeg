@@ -143,7 +143,7 @@ function tabItem(conversationId: number, isActive = false): OpenedTab {
 }
 
 function tabId(conversationId: number) {
-  return `conv-1-codex-${conversationId}`
+  return `conv-${conversationId}`
 }
 
 function storeWindowTabs(key: string, storage: Storage, items: OpenedTab[]) {

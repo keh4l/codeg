@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest"
-import { beforeEach } from "vitest"
+import { afterAll, beforeEach } from "vitest"
 
 import { resetDisclosureStore } from "@/components/message/activity/disclosure-store"
 import { __resetRevealPacerForTests } from "@/lib/streaming/reveal-pacer"
@@ -18,6 +18,13 @@ beforeEach(() => {
 beforeEach(() => {
   __resetRevealPacerForTests()
 })
+
+// Tiptap destroys an unmounted editor on a timer of 1 ms. After a file's last
+// test that one would run when jsdom is gone ("document is not defined") and
+// fail the whole run, so each file waits for it. The real timer, taken before a
+// test can put a fake one in its place.
+const realSetTimeout = globalThis.setTimeout
+afterAll(() => new Promise<void>((done) => realSetTimeout(done, 5)))
 
 // jsdom doesn't implement a few layout APIs that ProseMirror's EditorView
 // touches on mount (used by Tiptap-based editors such as the message composer).

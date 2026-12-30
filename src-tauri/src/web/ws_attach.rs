@@ -24,7 +24,8 @@ use tokio::time::Instant;
 use crate::acp::internal_bus::EventBusMetrics;
 use crate::acp::manager::ConnectionManager;
 use crate::acp::session_state::LiveSessionSnapshot;
-use crate::acp::types::EventEnvelope;
+use crate::acp::types::{AcpEvent, EventEnvelope};
+use crate::driver::shell::shell_of;
 
 use super::ws_coalesce::{self, Run, WireEnvelope};
 
@@ -75,6 +76,9 @@ pub fn default_coalesce_window() -> Duration {
 /// memory blow up if the client stops reading.
 pub const OUTBOUND_CAPACITY: usize = 64;
 
+const OLD_CLIENT_MESSAGE: &str = "This window's Codeg is older than the one it is connected to and \
+     can't show its conversations. Update Codeg on this device, or reload the page in a browser.";
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case")]
 pub enum ClientMsg {
@@ -95,6 +99,11 @@ pub enum ClientMsg {
         /// shortened (`web::body_caps::slim_snapshot`). Absent: as before.
         #[serde(default)]
         wire: Option<u8>,
+        /// The client reads the transcript (`agent://event`), where the
+        /// replies and requests are. One of Codeg 0.60 or older doesn't say
+        /// so, and is told to update ([`refuse_old_client`]).
+        #[serde(default)]
+        reads_transcript: bool,
     },
     /// Cancel a prior `attach` by `subscription_id`.
     Detach { subscription_id: String },
@@ -114,6 +123,12 @@ pub enum ServerMsg {
         connection_id: String,
         snapshot: Box<LiveSessionSnapshot>,
         event_seq: u64,
+        /// How far the connection's transcript is (`agent://event`'s own
+        /// `seq`): this socket is sent what comes after it. A transcript the
+        /// client loaded before it attached may end earlier, and nothing
+        /// need follow to show the gap.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        transcript_seq: Option<u64>,
     },
     /// Batched catch-up for a small gap. `high_water_seq` is the largest
     /// seq in `events`; subsequent `event` frames carry `seq > high_water_seq`.
@@ -123,6 +138,9 @@ pub enum ServerMsg {
         connection_id: String,
         events: Vec<WireEnvelope>,
         high_water_seq: u64,
+        /// As a snapshot's.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        transcript_seq: Option<u64>,
     },
     /// Live event delivered after the initial Snapshot/Replay frame; may be
     /// several adjacent text chunks merged (`ws_coalesce`).
@@ -187,7 +205,10 @@ pub async fn handle_attach(
         .get_state(&connection_id)
         .await
         .ok_or(DetachReason::ConnectionGone)?;
+    manager.connect_arrived(&connection_id);
 
+    let transcript_seq =
+        shell_of(&connection_id).map(|shell| shell.read_transcript(|transcript| transcript.seq()));
     let s = state_arc.read().await;
 
     // Decide response shape. Order of checks matters:
@@ -208,7 +229,8 @@ pub async fn handle_attach(
         subscription_id: subscription_id.clone(),
         connection_id: connection_id.clone(),
         snapshot: Box::new(s.to_snapshot()),
-        event_seq: s.event_seq,
+        event_seq: s.client_seq(),
+        transcript_seq,
     };
 
     let initial_msg = match since_seq {
@@ -216,16 +238,17 @@ pub async fn handle_attach(
             metrics.snapshot_cold_count.fetch_add(1, Ordering::Relaxed);
             snapshot_msg()
         }
-        Some(cursor) if cursor == s.event_seq => {
+        Some(cursor) if cursor == s.client_seq() => {
             metrics.replay_empty_count.fetch_add(1, Ordering::Relaxed);
             ServerMsg::Replay {
                 subscription_id: subscription_id.clone(),
                 connection_id: connection_id.clone(),
                 events: Vec::new(),
-                high_water_seq: s.event_seq,
+                high_water_seq: s.client_seq(),
+                transcript_seq,
             }
         }
-        Some(cursor) if cursor > s.event_seq => {
+        Some(cursor) if cursor > s.client_seq() => {
             // Cursor past head — treat as fresh attach. Doesn't bump
             // `snapshot_fallback_count` because there's no gap-too-large
             // semantic; this is just a defensive equivalent of cold start.
@@ -247,6 +270,7 @@ pub async fn handle_attach(
                     connection_id: connection_id.clone(),
                     events,
                     high_water_seq,
+                    transcript_seq,
                 }
             }
             // Either too many to batch, or buffer doesn't cover the cursor.
@@ -289,6 +313,38 @@ pub fn decide_resume(
         return None;
     }
     Some((merged, covered))
+}
+
+/// The answer to a client that doesn't read the transcript: it would send
+/// messages and show neither the reply nor what the agent asks. It is told to
+/// update, in an event it knows, and gets nothing else of the connection:
+/// without a snapshot it goes on "connecting", which keeps its composer from
+/// sending. The words are English, as it has no translation of them.
+///
+/// `None` for a connection that is gone, which [`handle_attach`] reports.
+pub async fn refuse_old_client(
+    manager: &ConnectionManager,
+    subscription_id: &str,
+    connection_id: &str,
+) -> Option<ServerMsg> {
+    let state = manager.get_state(connection_id).await?;
+    let agent_type = state.read().await.agent_type.to_string();
+    Some(ServerMsg::Event {
+        subscription_id: subscription_id.to_string(),
+        envelope: WireEnvelope::Single(Arc::new(EventEnvelope {
+            // The first it takes for the connection. The same one after a
+            // reconnect is a repeat, which it drops.
+            seq: 1,
+            connection_id: connection_id.to_string(),
+            payload: AcpEvent::Error {
+                message: OLD_CLIENT_MESSAGE.to_string(),
+                agent_type,
+                code: Some("client_outdated".to_string()),
+                details: None,
+                terminal: false,
+            },
+        })),
+    })
 }
 
 /// Spawn a forwarding task that drains the per-connection broadcast receiver
@@ -529,6 +585,7 @@ mod tests {
             payload: AcpEvent::ContentDelta {
                 text: t.into(),
                 parent_tool_use_id: None,
+                message_id: None,
             },
         })
     }

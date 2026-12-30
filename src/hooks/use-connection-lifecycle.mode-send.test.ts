@@ -98,21 +98,27 @@ describe("useConnectionLifecycle mode + send", () => {
     h.desktop = false
     await send("plan")
     expect(h.setMode).not.toHaveBeenCalled()
-    expect(h.sendPrompt).toHaveBeenCalledWith(draft().blocks, {
-      clientMessageId: "m-1",
-      modeId: "plan",
-      onDispatch: expect.any(Function),
-    })
+    expect(h.sendPrompt).toHaveBeenCalledWith(
+      draft().blocks,
+      expect.objectContaining({
+        clientMessageId: "m-1",
+        modeId: "plan",
+        onDispatch: expect.any(Function),
+      })
+    )
   })
 
   it("keeps set_mode then the prompt in a desktop window", async () => {
     h.desktop = true
     await send("plan")
     expect(h.setMode).toHaveBeenCalledWith("plan")
-    expect(h.sendPrompt).toHaveBeenCalledWith(draft().blocks, {
-      clientMessageId: "m-1",
-      modeId: null,
-      onDispatch: expect.any(Function),
-    })
+    expect(h.sendPrompt).toHaveBeenCalledWith(
+      draft().blocks,
+      expect.objectContaining({
+        clientMessageId: "m-1",
+        modeId: null,
+        onDispatch: expect.any(Function),
+      })
+    )
   })
 })

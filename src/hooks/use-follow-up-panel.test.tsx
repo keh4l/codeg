@@ -55,6 +55,7 @@ function queue(
     reorder: vi.fn(),
     moveToFront: vi.fn(),
     updateItem: vi.fn(),
+    setSteering: vi.fn(),
     getQueueLength: () => 0,
     editingItemId: null,
     startEditing: vi.fn(),

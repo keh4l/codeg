@@ -48,6 +48,14 @@ pub struct OpenSessionParams {
     pub preferred_mode_id: Option<String>,
     #[serde(default)]
     pub preferred_config_values: Option<BTreeMap<String, String>>,
+    /// The source the user picked for a new conversation; one that has begun
+    /// runs on its own, and another is refused. Omitted: by the rules.
+    #[serde(default)]
+    pub agent_instance: Option<codeg_protocol::agent::AgentInstanceId>,
+    /// Lead to what the conversation runs on, whatever `agent_type` says, and
+    /// tell which that is (as `acp_connect`'s `follow`).
+    #[serde(default)]
+    pub follow: Option<bool>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -88,18 +96,23 @@ pub(crate) async fn acp_open_session_core(
             conversation_id,
             params.session_id.as_deref(),
             params.agent_type,
+            false,
         )
         .await
         {
-            Ok(Some(found)) => {
+            Ok(Some(crate::acp::ConversationConnectionInfo {
+                connection_id: Some(connection_id),
+                event_seq,
+                ..
+            })) => {
                 return Ok(OpenSessionResult {
-                    connection_id: found.connection_id,
+                    connection_id,
                     outcome: OpenOutcome::Found,
-                    event_seq: Some(found.event_seq),
+                    event_seq: Some(event_seq),
                     idle_cap,
                 })
             }
-            Ok(None) => {}
+            Ok(_) => {}
             Err(error) => tracing::warn!(
                 "[ACP] open_session: discovery failed for conversation {}: {}",
                 conversation_id,
@@ -109,24 +122,64 @@ pub(crate) async fn acp_open_session_core(
     }
 
     // From here exactly `acp_connect`.
-    let runtime_env = acp_commands::build_session_runtime_env(
+    let asked = acp_commands::ConnectWish {
+        agent_type: params.agent_type,
+        session_id: params.session_id,
+        agent_instance: params.agent_instance,
+        mode_id: params.preferred_mode_id,
+        config_values: params.preferred_config_values.unwrap_or_default(),
+    };
+    let follow = params.follow.unwrap_or(false);
+    let by = acp_commands::connect_by(manager, &db.conn, params.conversation_id, follow, asked)
+        .await?;
+    let wish = match by {
+        acp_commands::ConnectBy::Open(connected) => {
+            manager.mark_ui_session(&connected.connection_id);
+            return Ok(OpenSessionResult {
+                connection_id: connected.connection_id,
+                outcome: OpenOutcome::Reused,
+                event_seq: None,
+                idle_cap,
+            });
+        }
+        acp_commands::ConnectBy::Wish(wish) => wish,
+    };
+    acp_commands::verify_agent_installed(wish.agent_type).await?;
+    let on = acp_commands::resolve_connect(
+        manager,
         db,
-        params.agent_type,
-        params.session_id.as_deref(),
         data_dir,
+        &emitter,
+        wish.agent_type,
+        params.conversation_id,
+        wish.session_id.as_deref(),
+        wish.agent_instance,
+        params.working_dir.as_deref(),
+        owner_window_label,
     )
     .await?;
-    acp_commands::verify_agent_installed(params.agent_type).await?;
+    let (instance, reason) = match on {
+        acp_commands::ConnectOn::Open(connected) => {
+            manager.mark_ui_session(&connected.connection_id);
+            return Ok(OpenSessionResult {
+                connection_id: connected.connection_id,
+                outcome: OpenOutcome::Reused,
+                event_seq: None,
+                idle_cap,
+            });
+        }
+        acp_commands::ConnectOn::New { instance, reason } => (instance, reason),
+    };
     // The conversation's own stored selection, as `acp_connect` resolves it
     // (`spawn_with_conversation_selection`, codeg#1179).
     let selection = acp_commands::resolve_connect_selection(
         &db.conn,
         manager,
-        params.agent_type,
+        &instance,
         params.conversation_id,
-        params.session_id.as_deref(),
-        params.preferred_mode_id,
-        params.preferred_config_values.unwrap_or_default(),
+        wish.session_id.as_deref(),
+        wish.mode_id,
+        wish.config_values,
     )
     .await;
     // Match acp_connect's extension hook context on the fast web path.
@@ -134,16 +187,27 @@ pub(crate) async fn acp_open_session_core(
         Some(folder_id) => Some(folder_id),
         None => acp_commands::draft_folder_id(&db.conn, params.working_dir.as_deref()).await,
     };
+    let launch = acp_commands::resolve_for_spawn(
+        db,
+        &instance,
+        wish.session_id.as_deref(),
+        data_dir,
+    )
+    .await?;
     // A resumed session comes back while its agent is still loading it, so
     // the client's attach overlaps the load.
     let require_existing_session = selection.native_fork_session_id.is_some();
-    let session_id = selection.native_fork_session_id.clone().or(params.session_id);
+    let session_id = selection.native_fork_session_id.clone().or(wish.session_id);
+    if let Some(row_id) = selection.row_id {
+        crate::acp::manager::check_launch_instance(&db.conn, row_id, &instance).await?;
+    }
     let outcome = manager
         .spawn_agent_returning_early(
-            params.agent_type,
+            crate::acp::ext_launch::LaunchPurpose::Session,
+            instance,
             params.working_dir,
             session_id,
-            runtime_env,
+            launch,
             owner_window_label.to_string(),
             emitter,
             selection.mode_id.clone(),
@@ -153,6 +217,18 @@ pub(crate) async fn acp_open_session_core(
             require_existing_session,
         )
         .await?;
+    if let Some(failure) = outcome.failure {
+        // Ended before its session opened, as `acp_connect` reports it.
+        return Err(AcpError::SessionNotOpened {
+            message: crate::acp::stderr_tail::sanitize_diagnostic(&failure.message),
+            code: failure.code,
+        });
+    }
+    if let Some(picked) = selection.picked_mode.filter(|_| !outcome.reused) {
+        manager
+            .note_picked_mode(&outcome.connection_id, &picked)
+            .await;
+    }
     if let Some(row_id) = selection.row_id {
         // Before returning, so a setter right after the open finds the
         // binding (as `spawn_with_conversation_selection`).
@@ -163,6 +239,9 @@ pub(crate) async fn acp_open_session_core(
                 selection.composer_mode_id,
             )
             .await?;
+    }
+    if let Some(reason) = reason {
+        manager.note_picked(&outcome.connection_id, reason);
     }
     manager.mark_ui_session(&outcome.connection_id);
     Ok(OpenSessionResult {
@@ -207,6 +286,8 @@ mod tests {
             conversation_id,
             preferred_mode_id: None,
             preferred_config_values: None,
+            agent_instance: None,
+            follow: None,
         }
     }
 

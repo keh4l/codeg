@@ -23,10 +23,8 @@ import {
   StaticWorkspaceActionsProvider,
   type WorkspaceActionsValue,
 } from "@/contexts/workspace-context"
-import {
-  adaptMessageTurn,
-  type AdaptedContentPart,
-} from "@/lib/adapters/ai-elements-adapter"
+import type { AdaptedContentPart } from "@/lib/adapters/ai-elements-adapter"
+import { adaptLegacyTurn } from "@/lib/adapters/__fixtures__/legacy-turn"
 import {
   MOCKUP_ADAPTER_TEXT,
   toolResult,
@@ -108,7 +106,7 @@ function parts(blocks: ContentBlock[]): AdaptedContentPart[] {
     timestamp: "2026-11-23T10:00:00Z",
     blocks: [...blocks, { type: "text", text: "Done." }],
   }
-  return adaptMessageTurn(turn, MOCKUP_ADAPTER_TEXT, false).content
+  return adaptLegacyTurn(turn, MOCKUP_ADAPTER_TEXT).content
 }
 
 const FULL = Array.from({ length: 1000 }, (_, i) => `line ${i + 1}`).join("\n")

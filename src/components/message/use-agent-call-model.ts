@@ -17,6 +17,7 @@ import type {
   AdaptedContentPart,
   AdaptedToolCallPart,
 } from "@/lib/adapters/ai-elements-adapter"
+import type { AgentInstanceId } from "@/lib/agent-contract"
 import type { AgentExecutionStats, AgentToolCall, AgentType } from "@/lib/types"
 import { useElapsedLabel } from "@/hooks/use-elapsed-label"
 import { extractJsonField, tryParseJson } from "@/lib/activity/json"
@@ -24,11 +25,15 @@ import {
   isAsyncLaunchAckText,
   parseBackgroundTaskMarker,
 } from "@/lib/background-agent"
+import { STOPPED_STATUSES } from "@/lib/background-task"
 import { useRunningBackgroundAgents } from "./running-background-agents-context"
 import { useSessionViewerHost } from "./session-viewer-host-context"
+import { childAccountOf, useTurnAgent } from "./turn-agent-context"
 
 /** Convert AgentToolCall[] to tool-call parts: the sub-agent's own steps, as
- *  its nested timeline draws them. */
+ *  its nested timeline draws them, for a card built without items (which
+ *  carries no `agentChildParts`). A recorded call has no state beyond
+ *  failed-or-not, so this reads every other one as settled. */
 function adaptToolCalls(
   calls: AgentToolCall[],
   parentId: string
@@ -110,44 +115,6 @@ function parseTaskOutcomeEnvelope(
   return null
 }
 
-interface GrokSubagentProgress {
-  durationMs: number | null
-  turnCount: number | null
-  toolCallCount: number | null
-  contextUsagePct: number | null
-}
-
-/**
- * Grok's live sub-agent progress, forwarded by the backend as
- * `meta.grokSubagentProgress` on the launching Agent tool call
- * (`connection.rs::map_grok_subagent_notification`, from grok 0.2.11x's
- * `subagent_progress` ext notification). Grok never streams a child's chunks
- * or tool calls over ACP, so this ticker is the only live signal of what the
- * child is doing. `null` for any other meta shape.
- */
-function parseGrokSubagentProgress(
-  meta: Record<string, unknown> | null | undefined
-): GrokSubagentProgress | null {
-  if (!meta || typeof meta !== "object") return null
-  const raw = (meta as Record<string, unknown>).grokSubagentProgress
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null
-  const obj = raw as Record<string, unknown>
-  const num = (v: unknown): number | null =>
-    typeof v === "number" && Number.isFinite(v) ? v : null
-  const progress: GrokSubagentProgress = {
-    durationMs: num(obj.durationMs),
-    turnCount: num(obj.turnCount),
-    toolCallCount: num(obj.toolCallCount),
-    contextUsagePct: num(obj.contextUsagePct),
-  }
-  return progress.durationMs != null ||
-    progress.turnCount != null ||
-    progress.toolCallCount != null ||
-    progress.contextUsagePct != null
-    ? progress
-    : null
-}
-
 /**
  * The child's own session, when the sub-agent ran as a standalone session on
  * disk. Four agents do this, and for the same reason: the child's full record
@@ -155,34 +122,16 @@ function parseGrokSubagentProgress(
  * — and, for grok, codex and antigravity, none of it is forwarded over ACP, so
  * opening that session is the ONLY way to see the child's work.
  *
- * Grok, live, arrives as `meta.grokSubagentSession.childSessionId`
- * (`connection.rs::grok_subagent_meta`, re-sent on every progress tick because
- * meta is replaced wholesale); in history it comes off the parsed
- * `agent_stats.child_session_id` (`parsers/grok.rs::subagent_stats`).
- *
- * Claude Code files every sub-agent under `subagents/agent-<agentId>.jsonl`,
- * which `get_conversation` resolves by that `agentId`
- * (`parsers/claude.rs::find_subagent_transcript_in`). Live, the backend stamps
- * it onto the call as `meta["codeg.claudeSubagent"].agentId` the moment the
- * sub-agent starts, foreground or background, off the raw SDK stream's
- * `task_started` (`connection.rs::claude_subagent_session_update` — nothing
- * claude-agent-acp itself reports carries it); in history the parser puts it
- * on `agent_stats` alongside `child_session_agent_type`, which is how that
- * branch tells it from grok's.
- *
- * Codex needs neither, because its child's thread id IS its rollout's id and
- * the card already carries it as `agent_id` — the badge and the session key are
- * the same string. Both of its paths already write it
- * (`connection.rs::classify_codex_subagent_activity` live,
- * `parsers/codex.rs::inject_agent_id_into_input` on reload), alongside the
- * launch marker that identifies the producer.
- *
- * Google Antigravity is the third: each `invoke_subagent` child is a
- * conversation of its own beside the parent's trajectory. It names the child
- * in `meta.antigravitySubagent.childSessionId` on BOTH paths — the history
- * parser stamps the launch's `ToolUse` (`parsers/antigravity.rs`), the live
- * path the launch's completion frame (`connection.rs::antigravity_live_stamps`)
- * — rather than in `agent_stats.child_session_id`, which is read as grok's.
+ * Grok, live, arrives as `meta.grokSubagentSession.childSessionId`; in history
+ * it comes off the parsed `agent_stats.child_session_id`. Claude Code files
+ * every sub-agent under `subagents/agent-<agentId>.jsonl`, which
+ * `get_conversation` resolves by that `agentId`: live, the backend stamps it
+ * onto the call as `meta["codeg.claudeSubagent"].agentId`; in history the
+ * parser puts it on `agent_stats` alongside `child_session_agent_type`, which
+ * is how that branch tells it from grok's. Codex needs neither: its child's
+ * thread id IS its rollout's id and the card already carries it as
+ * `agent_id`. Google Antigravity names the child in
+ * `meta.antigravitySubagent.childSessionId` on both paths.
  *
  * The agent type is pinned per branch rather than read from the conversation:
  * the card has no conversation-level agent type of its own, and a parent's
@@ -191,6 +140,7 @@ function parseGrokSubagentProgress(
 function parseChildSessionId(
   meta: Record<string, unknown> | null | undefined,
   stats: AgentExecutionStats | null | undefined,
+  threadAgentType: AgentType | null,
   codexSubagentId: string | null
 ): { sessionId: string; agentType: AgentType } | null {
   const stamped = (key: string, field: string): string | null => {
@@ -206,11 +156,10 @@ function parseChildSessionId(
   const claudeChild = stamped("codeg.claudeSubagent", "agentId")
   if (claudeChild) return { sessionId: claudeChild, agentType: "claude_code" }
   if (stats?.child_session_id) {
-    return {
-      sessionId: stats.child_session_id,
-      // Stats from before the field existed came from grok, its only producer.
-      agentType: stats.child_session_agent_type ?? "grok",
-    }
+    // The parser names whose session it is (keh4l build: Claude Code joined
+    // Grok here); otherwise it is a session of the thread's own kind.
+    const agentType = stats.child_session_agent_type ?? threadAgentType
+    return agentType ? { sessionId: stats.child_session_id, agentType } : null
   }
   return codexSubagentId
     ? { sessionId: codexSubagentId, agentType: "codex" }
@@ -253,15 +202,10 @@ export function useAgentCallModel(
   )
   const outcomeError = taskOutcome?.error ?? null
   const outcomeBackground = taskOutcome?.isBackground === true
-  // Grok live sub-agent ticker — the only live signal of the child's work
-  // (grok forwards no child chunks/tool calls). Shown while the child runs:
-  // in-turn for a blocking spawn, alongside the "running in background" state
-  // for a background one (its ticks reach the promoted card out of turn, as
-  // `background_task_progress`). Frozen values disappear with those states.
-  const grokProgress = useMemo(
-    () => parseGrokSubagentProgress(part.meta),
-    [part.meta]
-  )
+  // How far the child is, on its `subagent` item only while it runs. Grok
+  // reports it: it streams none of the child's text or tool calls, so this is
+  // the only live sign of the child's work.
+  const agentProgress = part.agentProgress ?? null
   const runningBackgroundAgents = useRunningBackgroundAgents()
   // Running in the background: the launch ack still stands for the card, or
   // the card holds the cold parse's pending marker but its child has ticked
@@ -273,10 +217,15 @@ export function useAgentCallModel(
       isAsyncLaunchAckText(part.output)) ||
     (backgroundLifecycle !== null &&
       backgroundLifecycle.status == null &&
-      (grokProgress !== null || runningBackgroundAgents.has(part.toolCallId)))
+      (agentProgress !== null || runningBackgroundAgents.has(part.toolCallId)))
   const backgroundSettled = backgroundLifecycle?.status != null
+  const backgroundStopped = STOPPED_STATUSES.has(
+    backgroundLifecycle?.status ?? ""
+  )
   const backgroundFailed =
-    backgroundSettled && backgroundLifecycle?.status !== "completed"
+    backgroundSettled &&
+    !backgroundStopped &&
+    backgroundLifecycle?.status !== "completed"
 
   // The child's timeline: the live transcript while it is attached (it stays
   // attached at settle), the parsed `agent_stats.timeline` once history
@@ -398,7 +347,7 @@ export function useAgentCallModel(
   }, [subagentType, description, t])
 
   const statusLabel = backgroundLifecycle
-    ? backgroundFailed
+    ? backgroundFailed || backgroundStopped
       ? tBg("cardFinishedWithStatus", {
           status: backgroundLifecycle.status ?? "",
         })
@@ -431,48 +380,65 @@ export function useAgentCallModel(
                 : tTool("status.outputError")
 
   const agentStats = part.agentStats ?? null
+  // The sub-agent's steps, by the index the timeline's markers use: the
+  // parts its items adapted to (each with its own id and state, its edits,
+  // approval, exit code and notices), else rebuilt from the recorded calls.
+  const childCallParts = useMemo<AdaptedContentPart[][]>(
+    () =>
+      part.agentChildParts ??
+      adaptToolCalls(agentStats?.tool_calls ?? [], part.toolCallId).map(
+        (call) => [call]
+      ),
+    [part.agentChildParts, agentStats?.tool_calls, part.toolCallId]
+  )
   const adaptedToolCalls = useMemo(
-    () => adaptToolCalls(agentStats?.tool_calls ?? [], part.toolCallId),
-    [agentStats?.tool_calls, part.toolCallId]
+    () =>
+      childCallParts.flatMap((parts) =>
+        parts.filter(
+          (child): child is AdaptedToolCallPart => child.type === "tool-call"
+        )
+      ),
+    [childCallParts]
   )
 
-  // The child's own session, when it has one (grok, codex, Claude Code).
-  // Available live — from the spawn's meta stamp / id — as well as in history,
-  // so a running child can be watched while it works instead of only after it
-  // reports back.
+  // The child's own session, when it has one (grok, codex, antigravity,
+  // Claude Code). Available live as well as in history, so a running child
+  // can be watched while it works instead of only after it reports back.
+  const thread = useTurnAgent()
+  const threadAgentType = thread.agentType
   const childSession = useMemo(
     () =>
       parseChildSessionId(
         part.meta,
         agentStats,
+        threadAgentType,
         isCodexSubagent ? agentId : null
       ),
-    [part.meta, agentStats, isCodexSubagent, agentId]
+    [part.meta, agentStats, threadAgentType, isCodexSubagent, agentId]
   )
   const viewerHost = useSessionViewerHost()
   const [sessionOpen, setSessionOpen] = useState(false)
-  const grokProgressLine = useMemo(() => {
-    if (!grokProgress) return null
+  const [sessionInstance, setSessionInstance] = useState<AgentInstanceId>()
+  const progressLine = useMemo(() => {
+    if (!agentProgress) return null
     const pieces: string[] = []
-    if (grokProgress.toolCallCount != null) {
-      pieces.push(
-        t("agentProgressTools", { count: grokProgress.toolCallCount })
-      )
+    if (agentProgress.tool_calls != null) {
+      pieces.push(t("agentProgressTools", { count: agentProgress.tool_calls }))
     }
-    if (grokProgress.turnCount != null) {
-      pieces.push(t("agentProgressTurns", { count: grokProgress.turnCount }))
+    if (agentProgress.turns != null) {
+      pieces.push(t("agentProgressTurns", { count: agentProgress.turns }))
     }
-    const took = elapsedLabel(grokProgress.durationMs)
+    const took = elapsedLabel(agentProgress.duration_ms)
     if (took) pieces.push(took)
-    if (grokProgress.contextUsagePct != null) {
+    if (agentProgress.context_percent != null) {
       pieces.push(
         t("agentProgressContext", {
-          pct: Math.round(grokProgress.contextUsagePct),
+          pct: Math.round(agentProgress.context_percent),
         })
       )
     }
     return pieces.length > 0 ? pieces.join(" · ") : null
-  }, [grokProgress, t, elapsedLabel])
+  }, [agentProgress, t, elapsedLabel])
 
   const durationSuffix = elapsedLabel(
     agentStats?.total_duration_ms || taskOutcome?.durationMs
@@ -484,26 +450,35 @@ export function useAgentCallModel(
   // to expand. Same handler as the body version it replaces.
   const openChildSession = useMemo(() => {
     if (!childSession) return null
-    return () =>
+    return () => {
+      const { sessionId, agentType } = childSession
+      const instance = childAccountOf(thread, part.toolCallId, agentType)
       // Preferred: the transcript-level host, which survives this card
       // scrolling out of the virtual list. Falls back to owning the drawer here
       // when there is no host (this part also renders inside the grok child
       // transcript, which is not virtualized).
-      viewerHost
-        ? viewerHost.open({
-            kind: "agentSession",
-            sessionId: childSession.sessionId,
-            agentType: childSession.agentType,
-            subagentType,
-            description,
-            // Keep re-reading the child's transcript from disk while its launch
-            // call is unsettled or the background child is still out. A snapshot
-            // once handed over — see the note on `AgentSessionRequest.live`.
-            live: isRunning || isLiveBackgroundLaunch,
-          })
-        : setSessionOpen(true)
+      if (viewerHost) {
+        viewerHost.open({
+          kind: "agentSession",
+          sessionId,
+          agentType,
+          instance,
+          subagentType,
+          description,
+          // Keep re-reading the child's transcript from disk while its launch
+          // call is unsettled or the background child is still out. A snapshot
+          // once handed over — see the note on `AgentSessionRequest.live`.
+          live: isRunning || isLiveBackgroundLaunch,
+        })
+        return
+      }
+      setSessionInstance(instance)
+      setSessionOpen(true)
+    }
   }, [
     childSession,
+    thread,
+    part.toolCallId,
     viewerHost,
     subagentType,
     description,
@@ -522,6 +497,7 @@ export function useAgentCallModel(
     isLiveBackgroundLaunch,
     backgroundSettled,
     backgroundFailed,
+    backgroundStopped,
     transcript,
     hasTimeline,
     subagentType,
@@ -535,13 +511,14 @@ export function useAgentCallModel(
     title,
     statusLabel,
     agentStats,
+    childCallParts,
     adaptedToolCalls,
-    grokProgress,
     childSession,
     viewerHost,
     sessionOpen,
     setSessionOpen,
-    grokProgressLine,
+    sessionInstance,
+    progressLine,
     durationSuffix,
     openChildSession,
   }

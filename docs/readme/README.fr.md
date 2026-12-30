@@ -43,27 +43,26 @@
   </tr>
   <tr>
     <td width="50%" valign="top">🗂️ <strong>Seulement les agents que vous utilisez</strong><br/>Les réglages listent seulement les agents que vous avez ajoutés ; les autres attendent dans « Ajouter des agents », avec recherche et ajout de plusieurs à la fois. Une nouvelle installation n'active que ceux installés ici, et le sélecteur de nouvelle conversation reste court.</td>
-    <td width="50%" valign="top">📋 <strong>Appui long pour sélectionner du texte sur un téléphone</strong><br/>Un appui long sur le texte d'une réponse ou de la zone de saisie fait apparaître les poignées de sélection et le menu de copie du téléphone, au lieu du menu de la conversation ; une réponse sélectionnée au doigt affiche Copier le texte / Citer / Demander sous la zone de saisie, à l'écart du menu du téléphone.</td>
-  </tr>
-  <tr>
     <td width="50%" valign="top">🔁 <strong>Redémarrer le serveur depuis le web</strong><br/>Réglages → Système gagne « Redémarrer codeg » : codeg déployé sur un serveur redémarre sans se connecter au serveur, et la page se reconnecte d'elle-même ; restaurer une sauvegarde sur un serveur redémarre désormais aussi pour l'appliquer.</td>
+  </tr>
+  <tr>
     <td width="50%" valign="top">⏯️ <strong>Les sous-agents reprennent là où une erreur les a arrêtés</strong><br/>Quand un sous-agent délégué s'arrête parce que le réseau a coupé, que son quota est épuisé, que sa connexion a expiré ou que le fournisseur a renvoyé une erreur, l'agent principal peut le faire continuer dans sa session d'origine, avec son contexte et le travail à moitié fait, au lieu de tout recommencer dans une nouvelle.</td>
-  </tr>
-  <tr>
     <td width="50%" valign="top">🧭 <strong>Réglages regroupés</strong><br/>La navigation des Réglages est rangée sous cinq titres ; les pages chargées réunissent les options liées sur une seule carte, chaque page a un titre et, sur téléphone, un menu déroulant n'écrase plus sa description.</td>
+  </tr>
+  <tr>
     <td width="50%" valign="top">↩️ <strong>Les sous-agents réveillent l'agent principal quand ils ont fini</strong><br/>Quand un sous-agent délégué a fini, son résultat revient tout seul à l'agent principal : s'il est libre, un nouveau tour démarre et il poursuit ; s'il est occupé, le résultat arrive dans le tour en cours ; et si vous êtes justement en train d'envoyer un message, il part avec. L'agent principal peut terminer son tour dès qu'il a distribué le travail, sans rester à attendre pour vérifier les résultats.</td>
-  </tr>
-  <tr>
     <td width="50%" valign="top">🌿 <strong>Les sous-agents travaillent dans leur propre worktree</strong><br/>L'agent principal peut faire modifier le code par un sous-agent dans un worktree et une branche git à part, pour que plusieurs sous-agents en parallèle ne se gênent pas ; chaque délégation peut choisir son modèle et son niveau de raisonnement, et un sous-agent qui a fini peut recevoir du travail en plus dans la même session.</td>
+  </tr>
+  <tr>
     <td width="50%" valign="top">🗣️ <strong>Intervenir à tout moment</strong><br/>Pendant que l'agent répond, la touche d'envoi glisse votre message dans le tour en cours, et l'agent le lit après l'étape en cours ; avec ⌘/Ctrl, il est mis en attente pour après le tour. On peut intervenir avec tous les agents. La file vit sur le serveur : elle survit à un rechargement et vous suit sur un autre appareil ; un arrêt ou une erreur la met en pause jusqu'à ce que vous repreniez.</td>
-  </tr>
-  <tr>
     <td width="50%" valign="top">📄 <strong>Cartes de fichiers Antigravity dépliables</strong><br/>Les lectures montrent leur contenu et les numéros de ligne, les nouveaux fichiers leur contenu, et les écrasements, ajouts et modifications les différences réelles, même à la réouverture de la conversation.</td>
-    <td width="50%" valign="top">🛰️ <strong>Accès distant plus réactif</strong><br/>Avec la version web via une IP publique : environ une seconde entre le rechargement et la saisie, le dernier tour d'une longue conversation visible en moins d'une seconde, et plus de « Connexion » en revenant à une conversation que vous venez de voir. Une micro-coupure du réseau se rattrape toute seule : pas d'avis de reconnexion, pas de texte perdu.</td>
   </tr>
   <tr>
+    <td width="50%" valign="top">🛰️ <strong>Accès distant plus réactif</strong><br/>Avec la version web via une IP publique : environ une seconde entre le rechargement et la saisie, le dernier tour d'une longue conversation visible en moins d'une seconde, et plus de « Connexion » en revenant à une conversation que vous venez de voir. Une micro-coupure du réseau se rattrape toute seule : pas d'avis de reconnexion, pas de texte perdu.</td>
     <td width="50%" valign="top">⚡ <strong>Les boutons réagissent tout de suite, les réponses s'affichent à un rythme régulier</strong><br/>Approuver, renommer, supprimer, arrêter et intervenir prennent effet dès le clic. Une requête qui n'est pas passée est relancée et ne s'exécute jamais deux fois ; seul un vrai échec annule le changement, avec un avertissement. Sur une connexion lente, une réponse n'arrive plus par à-coups mais s'affiche à un rythme régulier.</td>
-    <td width="50%" valign="top">🏃 <strong>Affiché en cours quand Claude Code continue de lui-même</strong><br/>Après une commande en arrière-plan, un Monitor ou un sous-agent d’arrière-plan, Claude Code enchaîne de lui-même. Cette version affiche ce tour en cours avec le bouton Arrêter et ne le passe en révision qu’à la fin ; les tours autonomes de Codex et Grok passent aussi la barre latérale et l’onglet en cours.</td>
+  </tr>
+  <tr>
+    <td colspan="2" valign="top">🏃 <strong>Affiché en cours quand Claude Code continue de lui-même</strong><br/>Après une commande en arrière-plan, un Monitor ou un sous-agent d’arrière-plan, Claude Code enchaîne de lui-même. Cette version affiche ce tour en cours avec le bouton Arrêter et ne le passe en révision qu’à la fin ; les tours autonomes de Codex et Grok passent aussi la barre latérale et l’onglet en cours.</td>
   </tr>
   <tr>
     <td colspan="2" valign="top">🔐 <strong>Mises à jour Mac sans demandes répétées du trousseau</strong><br/>Codeg chiffre sur ce Mac les jetons, les clés et les identifiants qu’il gère. Après le premier import, les mises à jour ne consultent plus le trousseau pour les lire.</td>
@@ -72,7 +71,7 @@
     <td colspan="2" valign="top">🔀 <strong>Bifurquer vers un autre agent</strong><br/>Par un clic droit, bifurquez l’historique d’une conversation vers Claude Code, Codex, Google Antigravity, Kiro CLI, Cursor ou Grok. La nouvelle conversation s’ouvre avec les messages précédents dans le même dossier de travail.</td>
   </tr>
   <tr>
-    <td colspan="2" valign="top">🛠️ <strong>Maintenance indépendante</strong><br/>Le développement et les versions sont gérés de façon indépendante sur <code>main</code>. Les changements du projet d’origine ne sont plus intégrés régulièrement. Quelques changements antérieurs : Kiro CLI intégré, le premier ajout de cette version, fait partie de la version officielle depuis la 0.36.0. Les résumés de réflexion de Claude Code passent dès la 0.41.3-1 par l'interrupteur de la version officielle : « Afficher les résumés de réflexion de Claude » dans Réglages → Agents IA → Claude Code, désactivé par défaut. Depuis la 0.46.0-1, le message suivant suggéré se remplit comme dans la version officielle, désormais avec Espace ou Tab. Depuis la 0.49.0, la création et la modification d'assistants passent par les assistants personnels de la version officielle (en langage naturel avec carte de confirmation et annulation). Le sélecteur d’onglets ouverts sur mobile et l’épinglage automatique des onglets sur téléphone ont intégré la version officielle en 0.50.2 (le bouton compteur dans la barre de titre bascule conversations et fichiers). Les tours autonomes de Codex en direct ont rejoint la version officielle en 0.51.0 ; cette version conserve les tours autonomes de Claude Code et la synchronisation de l’état en cours dans la barre latérale.</td>
+    <td colspan="2" valign="top">🛠️ <strong>Maintenance indépendante</strong><br/>Le développement et les versions sont gérés de façon indépendante sur <code>main</code>. Les changements du projet d’origine ne sont plus intégrés régulièrement. Quelques changements antérieurs : Kiro CLI intégré, le premier ajout de cette version, fait partie de la version officielle depuis la 0.36.0. Les résumés de réflexion de Claude Code passent dès la 0.41.3-1 par l'interrupteur de la version officielle : « Afficher les résumés de réflexion de Claude » dans Réglages → Agents IA → Claude Code, désactivé par défaut. Depuis la 0.46.0-1, le message suivant suggéré se remplit comme dans la version officielle, désormais avec Espace ou Tab. Depuis la 0.49.0, la création et la modification d'assistants passent par les assistants personnels de la version officielle (en langage naturel avec carte de confirmation et annulation). Le sélecteur d’onglets ouverts sur mobile et l’épinglage automatique des onglets sur téléphone ont intégré la version officielle en 0.50.2 (le bouton compteur dans la barre de titre bascule conversations et fichiers). Les tours autonomes de Codex en direct ont rejoint la version officielle en 0.51.0 ; cette version conserve les tours autonomes de Claude Code et la synchronisation de l’état en cours dans la barre latérale. L’appui long pour sélectionner du texte sur téléphone a intégré la version officielle en 0.61.0 (les actions d’une sélection faite au doigt sont dans une barre sous la zone des messages, et un appui long dans la zone de saisie n’ouvre plus le menu de la conversation).</td>
   </tr>
 </table>
 
@@ -163,18 +162,6 @@
 - Tant que codeg n'a pas encore de réglages pour un agent (nouvelle installation, ou agent intégré ajouté par une version ultérieure), il ne l'active que s'il le détecte comme installé ici. Pour codeg, un agent est installé dès que l'adaptateur ACP ou la CLI qu'il lance est en place ; une nouvelle installation n'en a donc souvent aucun et la liste démarre vide : choisissez dans « Ajouter des agents ». Un agent installé plus tard n'est pas ajouté tout seul, et les réglages existants ne changent jamais.
 - Après une mise à jour depuis une version antérieure avec des agents non installés dans « Mes agents », un message en haut de la liste propose une fois de « garder seulement les installés » ou de laisser tel quel (le choix est mémorisé par appareil).
 - Dans les réglages d'agent d'une nouvelle conversation (dans la zone de saisie), la liste latérale des agents se termine par un « + » qui ouvre « Ajouter des agents ». Sans agent activé, le bouton de l'avis affiché à cet endroit ouvre aussi « Ajouter des agents ».
-
-</details>
-
-<details>
-<summary><strong>Appui long pour sélectionner du texte sur un téléphone</strong> : détails</summary>
-<br/>
-
-- Dans la version officielle, toute la zone de conversation et la zone de saisie ont leurs propres menus contextuels, et un appui long du doigt les ouvre aussi : en maintenant une réponse environ 0,7 s, le menu de la conversation (Nouvelle conversation, Exporter la conversation…) apparaît ; sous Android, l'événement envoyé par l'appui long est en plus annulé, ce qui annule la sélection de mot du téléphone. En HTTPS, un appui long dans la zone de saisie ouvre son propre menu Couper / Copier / Tout sélectionner. Les poignées de sélection et le menu de copie du téléphone n'apparaissent jamais, si bien que copier le texte des réponses et de la zone de saisie est difficile.
-- Cette version laisse l'appui long du doigt ou du stylet au téléphone : sélectionner, faire glisser les poignées, copier et coller sont ceux du téléphone. Un clic droit à la souris ouvre toujours les deux menus, y compris sur un ordinateur à écran tactile.
-- Dans la version officielle, la bulle Copier le texte / Citer / Demander d'une réponse sélectionnée se place à côté de la sélection, tout comme le menu du téléphone, au-dessus ou en dessous selon ce que décide le téléphone ; une page ne peut ni lire sa position ni le déplacer, si bien que les deux se superposent souvent. Dans cette version, une sélection faite au doigt place ces boutons et le nombre de caractères sélectionnés sous la zone de saisie, à la place de la ligne dossier et branche jusqu'à ce que la sélection disparaisse ; le menu du téléphone ne va pas au-delà de la zone de saisie. Demander reçoit la question directement dans cette ligne. Une sélection faite à la souris affiche toujours la bulle au-dessus.
-- Les Messages rapides du menu de la zone de saisie se trouvent aussi sous le « + » en bas à gauche de la zone ; la traduction d'un message a son propre bouton.
-- Sur iOS, le menu système du texte ordinaire d'une page web n'a pas de « Tout sélectionner » (seuls les champs de texte l'ont) ; pour copier une réponse entière, utilisez le bouton de copie situé dessous.
 
 </details>
 
@@ -282,7 +269,7 @@
   | Retour à une conversation que vous venez de voir | 6,3 s (recharge tout) | 0,2 s |
   | Écart entre deux mises à jour du texte pendant une réponse (médiane / 95ᵉ centile) | 366 / 460–731 ms | 34–38 / 66–100 ms |
 
-- Connexion : le serveur désactive Nagle et utilise le contrôle de congestion BBR (une perte de paquet n'est plus prise pour de la congestion), et garde petite la file de données non envoyées du noyau, pour qu'un signal de vie n'attende jamais derrière un gros bloc. Le WebSocket gagne le sous-protocole `codeg-events.v2` : le texte en streaming est regroupé en une trame toutes les 100 ms, et les grosses trames sont compressées et découpées. La page vérifie toutes les 5 secondes et ne considère la connexion perdue qu'après 15 secondes de silence ; elle se reconnecte alors aussitôt et ne reçoit que les événements manqués. Une reprise en moins de 8 secondes n'affiche aucun avertissement, et une coupure de 3 ou 8 secondes ne demande même pas de reconnexion. L'application de bureau connectée à un serveur distant utilise aussi la v2.
+- Connexion : le serveur désactive Nagle et utilise le contrôle de congestion BBR (une perte de paquet n'est plus prise pour de la congestion), et garde petite la file de données non envoyées du noyau, pour qu'un signal de vie n'attende jamais derrière un gros bloc. Le WebSocket gagne le sous-protocole `codeg-events.v2`, et les grosses trames sont compressées et découpées ; le texte de réponse en streaming est regroupé en une trame toutes les 100 ms (une trame regroupée porte `first_seq`, et le chevauchement avec un instantané est rogné à la connexion). La page vérifie toutes les 5 secondes et ne considère la connexion perdue qu'après 15 secondes de silence ; elle se reconnecte alors aussitôt et ne reçoit que les événements manqués. Une reprise en moins de 8 secondes n'affiche aucun avertissement, et une coupure de 3 ou 8 secondes ne demande même pas de reconnexion. L'application de bureau connectée à un serveur distant utilise aussi la v2.
 - Ouverture d'une conversation : les captures d'écran se chargent à part, à la demande, d'abord en miniature, et ne sont plus retéléchargées une fois vues. Une sortie d'outil de plus de 24 KB n'arrive d'abord qu'avec son début et sa fin, et le texte complet est récupéré quand vous la dépliez. Le premier écran ne récupère que les derniers tours, selon leur taille. Le serveur met en cache les conversations Claude Code déjà analysées et ne les réanalyse que si le journal change.
 - Changement de conversation : quitter une conversation met son agent de côté au lieu de le déconnecter, et y revenir le reprend directement. Appuyer sur une conversation de la barre latérale ou la survoler lance déjà sa récupération. Les agents mis de côté occupent de la mémoire, donc le serveur en garde au plus 6 inactifs et déconnecte au-delà ceux qui sont inutilisés depuis le plus longtemps.
 - Démarrage : les fichiers statiques avec hachage sont mis en cache durablement ; un rechargement mène directement à l'espace de travail ; les 20 requêtes du démarrage sont regroupées en une seule, envoyée avant la fin du téléchargement des scripts de la page.
@@ -362,12 +349,24 @@
   <tr>
     <td colspan="2" valign="top">🏝️ <strong>Disposition en îlots sur ordinateur</strong><br/>L’espace de travail de bureau se présente en îlots arrondis, avec un espacement Compact, Moyen ou Aéré sous « Espacement des îlots » dans Paramètres → Apparence ; le curseur de rayon des coins s’applique désormais à tous les coins. Les conversations non lues affichent une icône bleue dans la barre latérale, la barre d’état ne garde que ses icônes quand la place manque, et la page de nouvelle conversation n’affiche plus les cartes de mode « Développement / Bureautique ».</td>
   </tr>
+  <tr>
+    <td width="50%" valign="top">🔀 <strong>Changer d’agent en cours de conversation</strong><br/>Choisissez un autre agent sous le bouton des réglages de la zone de saisie : il prend le relais à partir de votre message suivant et sait ce qui a été dit avant ; pour revenir, pareil.</td>
+    <td width="50%" valign="top">🔑 <strong>Plusieurs comptes et fournisseurs par agent</strong><br/>Connectez plusieurs comptes, ajoutez des clés d’API ou gardez ce qu’utilise votre terminal, et choisissez-en un pour chaque conversation ; quand l’un est épuisé, le suivant prend le relais, Codeg attend la réinitialisation ou vous demande.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">🐙 <strong>GitHub Copilot intégré</strong><br/>Avec votre abonnement Copilot ou votre propre clé d’API ; ses conversations du terminal peuvent être importées.</td>
+    <td width="50%" valign="top">🔎 <strong>Rechercher ce qui a été dit</strong><br/>⌘K ou Ctrl+K trouve aussi vos messages et les réponses des agents et ouvre la conversation à ce message ; ⌘F ou Ctrl+F parcourt les correspondances dans la conversation ouverte. L’index reste sur votre ordinateur et se désactive dans Paramètres → Général.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">💾 <strong>Continuer après la fermeture ou un plantage</strong><br/>Une réponse interrompue propose Continuer ; vous pouvez aussi demander à Codeg de continuer seul après un redémarrage dans Paramètres → Général.</td>
+    <td width="50%" valign="top">🎨 <strong>Thèmes d’extension</strong><br/>Les thèmes d’extension peuvent habiller toute l’interface, du fond aux boutons et aux cartes ; le premier, « Winter Fairytale », s’installe depuis Harness → Extensions et se choisit dans Paramètres → Apparence.</td>
+  </tr>
 </table>
 
 <details>
 <summary><strong>Extensions</strong></summary>
 
-Les extensions sont activées par défaut. Vous pouvez les désactiver dans les fonctions expérimentales de Paramètres → Général. Vérifiez la source et les permissions avant l’installation. Les hooks fonctionnent avec la file de messages du serveur propre à cette version, que vous pouvez toujours suspendre et reprendre. Les pages d'extension se ferment désormais quand on les quitte ; pour les conserver, activez « Garder les pages ouvertes en arrière-plan » dans les réglages de l'extension.
+Les extensions sont activées par défaut. Vous pouvez les désactiver dans les fonctions expérimentales de Paramètres → Général. Vérifiez la source et les permissions avant l’installation. Les hooks fonctionnent avec la file de messages du serveur propre à cette version, que vous pouvez toujours suspendre et reprendre. Les pages d'extension se ferment désormais quand on les quitte ; pour les conserver, activez « Garder les pages ouvertes en arrière-plan » dans les réglages de l'extension. Les thèmes d’extension peuvent habiller toute l’interface, du fond aux boutons, aux cartes et aux pages d’autres extensions.
 
 - [Extensions](../extensions.md)
 - [SDK](https://docs.codeg.app/reference/extensions/)
@@ -387,7 +386,7 @@ Un assistant qui dispose de ses propres réglages et de sa mémoire peut répart
 <details>
 <summary><strong>Accès à distance et relais</strong></summary>
 
-- Désactivé par défaut. Le relais hébergé de SpaceRing (<code>relay.codeg.app</code>) n’est utilisé qu’après connexion à un compte SpaceRing et choix d’une région dans Paramètres → Accès à distance ; vous pouvez aussi n’utiliser que votre propre relais ([guide d’hébergement](../relay-hosting.md)). Un relais ne fait que transmettre un trafic chiffré de bout en bout et ne peut pas le lire.
+- Désactivé par défaut. Le relais hébergé de SpaceRing (<code>relay.codeg.app</code>) n’est utilisé qu’après connexion à un compte SpaceRing et choix d’une région dans Paramètres → Accès à distance ; vous pouvez aussi n’utiliser que votre propre relais ([guide d’hébergement](../relay-hosting.md)). Un relais peut utiliser votre proxy réseau ou le contourner. Un relais ne fait que transmettre un trafic chiffré de bout en bout et ne peut pas le lire.
 - Un nouvel appareil scanne un QR code ou colle un lien d’appairage, et n’entre qu’après que vous avez comparé le code et l’avez autorisé sur cet ordinateur ; un appareil connecté via un relais ne peut pas gérer lui-même l’accès à distance. L’accès direct donne désormais à chaque navigateur son propre jeton, et vous pouvez les retirer un par un dans la liste des appareils.
 - Les optimisations de transport de cette version (trames d’événements compressées et découpées, requêtes groupées, boutons instantanés) continuent de fonctionner dans le tunnel du relais.
 - Le projet d’origine publie aussi des applications natives iOS/Android et une passerelle de notifications push. Ce dépôt ne publie pas ces applications et conserve sa propre signature et ses propres adresses de mise à jour ; leur code reste dans le dépôt avec la synchronisation et ne fait partie ni des builds de bureau ni des builds serveur.
@@ -399,7 +398,7 @@ Un assistant qui dispose de ses propres réglages et de sa mémoire peut répart
 
 - Un navigateur sur téléphone ou tablette va par défaut sur <code>/mobile</code> ; l’espace de travail de bureau propose d’y basculer via un bandeau d’une ligne. Chaque page des Paramètres s’ouvre dans l’onglet Paramètres du téléphone, y compris les pages Traduction et Génération d’images de cette version.
 - Les onglets de l’interface téléphone ne sont pas écrits dans les onglets ouverts partagés, ils ne modifient donc jamais les onglets de votre ordinateur ; « Synchroniser les onglets de conversation entre les fenêtres » ne concerne que les fenêtres de bureau.
-- Les interactions sur téléphone que cette version a ajoutées à l’interface web (appui long pour sélectionner du texte, intervenir et mettre en attente, le message suivant suggéré) continuent de fonctionner. Le message suivant suggéré se prend désormais avec Espace (ou Tab), sur ordinateur comme sur téléphone.
+- Les interactions sur téléphone que cette version a ajoutées à l’interface web (intervenir et mettre en attente, le message suivant suggéré) continuent de fonctionner ; l’appui long pour sélectionner du texte utilise celui de la version officielle depuis 0.61.0. Le message suivant suggéré se prend désormais avec Espace (ou Tab), sur ordinateur comme sur téléphone.
 - La liste sur téléphone masque par défaut les conversations terminées (les épinglées, en cours ou en attente de vous restent) ; « Afficher les conversations terminées », dans le filtre, les réaffiche.
 
 </details>
@@ -407,7 +406,7 @@ Un assistant qui dispose de ses propres réglages et de sa mémoire peut répart
 <details>
 <summary><strong>Mises à jour et correctifs des agents</strong></summary>
 
-L’adaptateur Claude Code passe à 0.119.2 et l’adaptateur Codex à 2.17.0 ; Antigravity 1.6.3, OpenCode 2.6.7, Cline, Hermes, CodeBuddy, Grok, Qoder, ZCode et Command Code sont aussi mis à jour, et les images des prompts sont correctement relues pour Kimi Code 2.11.0 et Cursor. Les réglages de variables d’environnement d’un agent personnalisé suivent désormais la CLI qu’il exécute réellement, et TRAE CLI gagne un interrupteur de mode Max (contexte de 1M) dans la zone de saisie. Autres correctifs : un champ de mot de passe sur macOS ne bloque plus les méthodes de saisie CJK ; le clic du milieu sous Linux colle la sélection PRIMARY ; les caractères UTF-8 coupés entre deux lectures du terminal ne sont plus corrompus ; les vérifications de plusieurs tâches déléguées sont regroupées sur une seule ligne ; et les assistants personnels ne terminent plus un tour tant qu’un travail en arrière-plan tourne, et retirent les demandes d’approbation devenues caduques.
+Claude Code, Codex et Pi n’ont plus besoin d’adaptateur : Codeg exécute votre propre copie avec sa connexion et ses réglages (s’il n’y en a pas, il l’installe et la tient à jour) ; GitHub Copilot est intégré ; à partir d’OpenCode 2.6.6 vous pouvez lui écrire pendant qu’il travaille, bifurquer depuis n’importe quelle réponse et modifier un message en remettant les fichiers en place ; ZCode 4.2.1 et suivants fait de même et importe les conversations de l’application ; Grok accepte des messages pendant qu’il travaille, et vous pouvez bifurquer depuis n’importe quelle réponse et modifier vos messages ; Kimi Code 2.12.0 ou plus récent permet de modifier les messages, et Pi de bifurquer depuis n’importe quelle réponse. Codex peut utiliser un contexte de 1M et fixer quand une conversation est compactée ; `/status` dans Claude Code affiche la version, le modèle, le compte, l’utilisation et les limites. DeepSeek ACP passe à 0.15.0 ; Antigravity 1.6.5, CodeBuddy 2.192.0, Cursor 2026.12.23, Grok 1.0.122, Hermes Agent 1.1.2, Kimi Code 2.11.1 et Qoder 1.2.7.
 
 </details>
 

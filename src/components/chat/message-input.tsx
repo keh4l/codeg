@@ -87,6 +87,7 @@ import { ComposerContextUsage } from "@/components/chat/composer-context-usage"
 import { ComposerConnectionStatus } from "@/components/chat/composer-connection-status"
 import { SessionSettingsPicker } from "@/components/chat/session-settings-picker"
 import type { ComposerAgentPicker } from "@/components/chat/settings-agent-rail"
+import { SourceMenuChip } from "@/components/chat/source-menu"
 import {
   buildSessionSettings,
   type SessionSettingTarget,
@@ -94,6 +95,7 @@ import {
 import { useAgentSkills } from "@/hooks/use-agent-skills"
 import { isPrimaryPointerCoarse } from "@/hooks/use-is-coarse-pointer"
 import { useMouseOnlyContextMenu } from "@/hooks/use-mouse-only-context-menu"
+import { useTouchMenuGuard } from "@/hooks/use-touch-selection-menu-guard"
 import { useAgentVocabulary } from "@/hooks/use-agent-vocabulary"
 import {
   clearMessageInputDraftV2,
@@ -227,7 +229,9 @@ export type ComposerInjectContent =
     }
 
 interface MessageInputProps {
-  onSend: (draft: PromptDraft, modeId?: string | null) => void
+  /** Answers `false` when the message was not taken: the box and the saved
+   *  draft keep it then. Any other answer clears both. */
+  onSend: (draft: PromptDraft, modeId?: string | null) => unknown
   placeholder?: string
   defaultPath?: string
   disabled?: boolean
@@ -267,6 +271,18 @@ interface MessageInputProps {
    * while the composer is disabled, or while a queued message is being edited.
    */
   promptSuggestion?: string | null
+  /**
+   * Set while there is nothing to run a message on. Pressing send then leaves
+   * the message where it is and asks for that instead: `send` sends whatever
+   * the composer holds by the time it is called.
+   */
+  onSendHeld?: (send: () => void) => void
+  /**
+   * Set while the agent is still to say what it takes besides text. Pressing
+   * send on a message with more than that (mentions of files are text) leaves
+   * it where it is, too: `send` is called once that is known.
+   */
+  onAttachmentsHeld?: (send: () => void) => void
   /**
    * The agent's command list is still on its way (the connection is being
    * established). The editor stays typable throughout, so `/` opens its panel
@@ -367,6 +383,13 @@ interface MessageInputProps {
 // sanitize/harden pipeline, so it renders as an inert file badge, not a blocked
 // link — see {@link buildEmbeddedReferenceUri} / {@link isEmbeddedReferenceUri}.
 
+/** What every agent takes. */
+const PLAIN_BLOCKS: PromptInputBlock["type"][] = ["text", "resource_link"]
+
+/** In the box a finger's long press is always the system's
+ *  (`useTouchMenuGuard`). */
+const always = () => true
+
 /** The notice for a send held while the agent is still responding (see
  *  `handleSend`), under one id: pressing Enter into the hold again updates the
  *  toast on screen instead of stacking another copy of it. */
@@ -376,10 +399,10 @@ const HELD_WHILE_RESPONDING_TOAST = "composer-held-while-responding"
  *  extensions' buttons, the editor, the settings chip — as wide as the
  *  values it shows, which leave the editor its room (`textRef`) — the
  *  microphone and send. Open: the image strip (when there is one), the
- *  editor, then "+", the extensions' buttons, the chip (taking what room is
- *  left), the microphone and send. The extensions' buttons are in the same place in both, so they are on hand in
- *  either. Dictating, always open: the recording's bar in the place of the
- *  buttons, all but send. */
+ *  editor, then "+", the extensions' buttons, the settings chip (taking what
+ *  room is left), the microphone and send. The extensions' buttons are in the
+ *  same place in both, so they are on hand in either. Dictating, always open:
+ *  the recording's bar in the place of the buttons, all but send. */
 const SHAPE_LINE = {
   areas: '"plus ext editor capsule mic send"',
   columns: "auto auto minmax(0,1fr) auto auto auto",
@@ -551,6 +574,8 @@ export function MessageInput({
   agentPicker = null,
   availableCommands,
   promptSuggestion,
+  onSendHeld,
+  onAttachmentsHeld,
   commandsLoading = false,
   promptCapabilities,
   attachmentTabId,
@@ -576,6 +601,7 @@ export function MessageInput({
 }: MessageInputProps) {
   const t = useTranslations("Folder.chat.messageInput")
   const tExt = useTranslations("extensions.X3")
+  const tNote = useTranslations("LiveFeedback")
   const tQueue = useTranslations("Folder.chat.messageQueue")
   // Kept as a separate binding from `t` so its call sites — exclusively
   // upload / attachment toasts — read as a single coherent group when
@@ -775,6 +801,7 @@ export function MessageInput({
     // copy instead.
     saveToDraft: isEditingQueueItem ? undefined : saveVoiceToDraft,
     hints: projectName ? [projectName] : undefined,
+    folderPath: defaultPath,
     active: !hostHidden,
   })
   if (voice.phase === "idle" && voiceDraftKey !== effectiveDraftStorageKey) {
@@ -842,6 +869,7 @@ export function MessageInput({
     hasUploadingImage,
     hydrateFromBlocks,
     imagePromptBlocks,
+    imagesToFiles,
     appendTextSnapshotAttachment,
   } = attach
 
@@ -1092,6 +1120,11 @@ export function MessageInput({
     if (!isActive || !composerReady || isPrompting) return
     if (isPrimaryPointerCoarse()) return
     const raf = requestAnimationFrame(() => {
+      // A turn that ends doesn't take the caret out of this tile's find bar.
+      const finding = document.activeElement
+        ?.closest("[data-conversation-find]")
+        ?.closest("[data-tile-scroll-item]")
+      if (finding?.contains(containerRef.current)) return
       editorRef.current?.focus()
     })
     // Dropped if the tab goes inactive or a turn starts before the frame runs.
@@ -1347,23 +1380,17 @@ export function MessageInput({
   const hasConfigOptions = availableConfigOptions.length > 0
   const hasModes = availableModes.length > 0
 
-  const effectiveModeId = useMemo(() => {
-    if (!hasModes) return null
-    if (
-      selectedModeId &&
-      availableModes.some((mode) => mode.id === selectedModeId)
-    ) {
-      return selectedModeId
-    }
-    return availableModes[0]?.id ?? null
-  }, [hasModes, selectedModeId, availableModes])
-  const showModeSelector =
-    hasModes && Boolean(effectiveModeId) && !hasConfigOptions
-  const showModeLoading = modeLoading && !hasConfigOptions && !showModeSelector
-  const showConfigLoading = configOptionsLoading && !hasConfigOptions
-  const showSelectorsLoading = showConfigLoading || showModeLoading
+  // `null` while none is selected: no mode stands in for the user's choice.
+  const effectiveModeId =
+    availableModes.find((mode) => mode.id === selectedModeId)?.id ?? null
+  const showModeSelector = hasModes && !hasConfigOptions
+  const settingsLoadingLabel = configOptionsLoading
+    ? t("loadingSettings")
+    : modeLoading
+      ? t("loadingMode")
+      : null
   const hasAnySelector =
-    hasConfigOptions || showModeSelector || showSelectorsLoading
+    hasConfigOptions || showModeSelector || settingsLoadingLabel !== null
   const hasFolderBranchPicker = useConversationFolderBranchPickerVisible(
     attachmentTabId,
     folderPickerOverride
@@ -1623,14 +1650,6 @@ export function MessageInput({
     detectSlashTriggerRef.current = detectSlashTrigger
   }, [detectSlashTrigger])
 
-  useEffect(() => {
-    if (!showModeSelector) return
-    if (!effectiveModeId || !onModeChange) return
-    if (effectiveModeId !== selectedModeId) {
-      onModeChange(effectiveModeId)
-    }
-  }, [showModeSelector, effectiveModeId, selectedModeId, onModeChange])
-
   const handleModeSelect = useCallback(
     (modeId: string) => {
       onModeChange?.(modeId)
@@ -1832,9 +1851,11 @@ export function MessageInput({
   // open: radix's on the way back up, and the native one (which takes over
   // wherever the custom menu is disabled) right after. Clicks on the chrome
   // around the editor — the action bar, the padding — are left alone; there is
-  // no text under those to mean anything.
+  // no text under those to mean anything. A finger's is the system's to answer
+  // (`touchMenu` stopped it), selection included.
   const handleComposerContextMenu = useCallback(
     (event: React.MouseEvent<HTMLDivElement>) => {
+      if (event.isPropagationStopped()) return
       const editor = editorRef.current?.getEditor()
       const target = event.target
       const overText =
@@ -1869,6 +1890,9 @@ export function MessageInput({
     },
     [menuShortcuts]
   )
+  // To a finger the box is a text field like any other: the system's bubble has
+  // Cut, Copy and Paste, and the "+" has the quick messages.
+  const touchMenu = useTouchMenuGuard(always, handleContextMenuOpenChange)
 
   // Plain-text ("paste without formatting") paste, shared by the custom
   // right-click menu item and the Ctrl/⌘+Shift+V shortcut. Reads only the
@@ -1992,6 +2016,7 @@ export function MessageInput({
       if (customEvent.detail.tabId !== attachmentTabId) return
       const editor = editorRef.current?.getEditor()
       if (!editor) return
+      customEvent.detail.accepted = true
       const { reference } = sessionToSuggestion(customEvent.detail.conversation)
       if (
         reference.uri &&
@@ -2190,6 +2215,8 @@ export function MessageInput({
   const canSend =
     isEditingQueueItem ||
     (!linkDown && (!disabled || isPrompting || queueOnSubmit))
+  const sendHeld =
+    onSendHeld && !isEditingQueueItem && !linkDown ? onSendHeld : null
 
   // The composer as it is now, for a send that runs later than its press: one
   // that waited for a dictated text, whose draft is what the box holds by
@@ -2200,6 +2227,7 @@ export function MessageInput({
     buildDraft,
     draftStorageKey: effectiveDraftStorageKey,
     hasUploadingImage,
+    imagesToFiles,
     isPrompting,
     canSend,
   })
@@ -2209,6 +2237,7 @@ export function MessageInput({
       buildDraft,
       draftStorageKey: effectiveDraftStorageKey,
       hasUploadingImage,
+      imagesToFiles,
       isPrompting,
       canSend,
     }
@@ -2239,6 +2268,8 @@ export function MessageInput({
       toast.error(tAttach("attachUploadInProgress"))
       return
     }
+    // Sent as they are, the agent would get no more of them than a name.
+    if (now.imagesToFiles()) return
     const draft = now.buildDraft()
     if (!draft) return
 
@@ -2290,7 +2321,8 @@ export function MessageInput({
       return
     }
 
-    onSend(draft, showModeSelector ? effectiveModeId : null)
+    const taken = onSend(draft, showModeSelector ? effectiveModeId : null)
+    if (taken === false) return
     if (effectiveDraftStorageKey) {
       clearMessageInputDraftV2(effectiveDraftStorageKey)
     }
@@ -2310,9 +2342,37 @@ export function MessageInput({
     effectiveDraftStorageKey,
     resetComposer,
   ])
+  // How a message goes out that waited for something to run on is settled by
+  // then, not as it was pressed.
+  const currentSendRef = useRef<() => void>(() => {})
   const handleSend = useCallback(() => {
-    if (canSend) sendAfterDictation(sendDraft)
-  }, [canSend, sendAfterDictation, sendDraft])
+    if (sendHeld) {
+      if (!hasSendableContent) return
+      sendHeld(() => currentSendRef.current())
+      return
+    }
+    if (!canSend) return
+    if (onAttachmentsHeld && !isEditingQueueItem) {
+      const blocks = buildDraft()?.blocks ?? []
+      if (blocks.some(({ type }) => !PLAIN_BLOCKS.includes(type))) {
+        onAttachmentsHeld(() => currentSendRef.current())
+        return
+      }
+    }
+    sendAfterDictation(sendDraft)
+  }, [
+    sendHeld,
+    hasSendableContent,
+    canSend,
+    onAttachmentsHeld,
+    isEditingQueueItem,
+    buildDraft,
+    sendAfterDictation,
+    sendDraft,
+  ])
+  useLayoutEffect(() => {
+    currentSendRef.current = handleSend
+  }, [handleSend])
 
   // Send, enqueue: with translate-on-send on, the composer is translated first
   // and sent only if that worked — the user then sees exactly what went out,
@@ -2340,16 +2400,17 @@ export function MessageInput({
   // the agent reads on its next check (the copy is keyed on `steerChannel` so
   // neither overpromises). Awaited, unlike the synchronous send/enqueue
   // paths: the draft clears ONLY once the backend confirms the note was
-  // recorded — a turn-end race falls back to the queue (the note is never
-  // lost), any other failure keeps the draft for retry. A draft that holds
+  // recorded. One whose turn is over by then stays, as after any failure: it
+  // was written for that turn, and the user says what becomes of it. Only what
+  // the backend holds as a prompt by then goes to the queue. A draft that holds
   // more than plain text (image attachments, file badges) steers as its full
   // block list — the same encoding a normal send uses, which the native wire
   // carries verbatim — with the display text as the recorded note; nothing is
   // silently stripped. Only the native wire takes blocks: the pull path
-  // rejects them as `NoActiveTurn`, which lands on the same enqueue fallback,
-  // so an attachment on a pull session goes to the queue whole. Unsettled
-  // uploads are gated here exactly like `handleSend` (no server-side uri to
-  // hydrate from yet), since the enqueue fallback below bypasses its gate.
+  // rejects them as `NoActiveTurn` though the turn runs, so an attachment on a
+  // pull session goes to the queue whole. Unsettled uploads are gated here
+  // exactly like `handleSend` (no server-side uri to hydrate from yet), since
+  // the enqueue fallback below bypasses its gate.
   const [steering, setSteering] = useState(false)
   const steerDraft = useCallback(async () => {
     if (!onSteer) return
@@ -2358,6 +2419,7 @@ export function MessageInput({
       toast.error(tAttach("attachUploadInProgress"))
       return
     }
+    if (now.imagesToFiles()) return
     const draft = now.buildDraft()
     if (!draft) return
     const sentEditor = editorRef.current?.getEditor()
@@ -2425,8 +2487,13 @@ export function MessageInput({
           toast.error(tExt("steerDenied"), { description: err.reason })
         }
       } else if (isNoActiveTurnRejection(err)) {
-        // The turn ended in the race window — reroute through the queue.
-        enqueueInstead(heldPromptOf(err))
+        const held = heldPromptOf(err)
+        if (held || (payload.blocks && steerChannel === "pull")) {
+          enqueueInstead(held)
+        } else {
+          restoreDraft()
+          toast.info(tNote("turnEnded"))
+        }
       } else {
         restoreDraft()
         toast.error(
@@ -2450,6 +2517,7 @@ export function MessageInput({
     hydrateFromBlocks,
     syncComposerEmpty,
     tExt,
+    tNote,
   ])
   const turnsEndedRef = useRef(0)
   useLayoutEffect(() => {
@@ -2464,11 +2532,10 @@ export function MessageInput({
         return
       }
       // The turn it was for ended while the text was awaited, and another may
-      // be running: queued, as when the backend finds the turn over.
-      sendDraft()
-      toast.info(t("steerQueuedInstead"))
+      // be running: it stays, as when the backend finds the turn over.
+      toast.info(tNote("turnEnded"))
     })
-  }, [steering, linkDown, sendAfterDictation, steerDraft, sendDraft, t])
+  }, [steering, linkDown, sendAfterDictation, steerDraft, tNote])
 
   // keh4l build: what a send does while the agent is replying — the
   // per-device default (steer, as in T3 Code), flipped by ⌘/Ctrl; a slash
@@ -2731,7 +2798,7 @@ export function MessageInput({
       buildSessionSettings({
         configOptions: availableConfigOptions,
         modes: showModeSelector ? availableModes : [],
-        currentModeId: showModeSelector ? effectiveModeId : null,
+        currentModeId: showModeSelector ? (effectiveModeId ?? "") : null,
         modeTitle: t("modeLabel"),
       }),
     [
@@ -2830,7 +2897,7 @@ export function MessageInput({
         onMouseDown={keepCaret}
         onClick={handleSubmit}
         disabled={
-          disabled ||
+          (disabled && !sendHeld) ||
           linkDown ||
           !hasSendableContent ||
           sendPending ||
@@ -2855,12 +2922,16 @@ export function MessageInput({
       // lets that hit-test route the drop to this session's input (see the tree
       // tab's desktop commit). Absent when there's no tab to attach to.
       data-tree-drop-composer={attachmentTabId ?? undefined}
+      // A theme's snow (or the like) lies on the box from here: the box
+      // itself may sit in a wrapper that clips it.
+      data-decor-part="composer-box"
       onKeyDown={handleContainerKeyDown}
       {...attach.containerDragProps}
     >
       {slashMenuVisible && (
         <div
           data-testid="slash-menu"
+          data-decor-part="menu"
           className="absolute bottom-full left-0 right-0 mb-1 z-50 flex max-h-[min(16rem,40dvh)] flex-col overflow-hidden rounded-xl border border-border bg-popover shadow-lg"
         >
           {/* No search box: the user types the filter inline after `/` (like the
@@ -2882,6 +2953,8 @@ export function MessageInput({
                 key={`cmd-${cmd.name}`}
                 type="button"
                 data-slash-row=""
+                data-decor-part="menuItem"
+                data-active={i === slashSelectedIndex}
                 className={cn(
                   "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm",
                   i === slashSelectedIndex
@@ -2907,6 +2980,8 @@ export function MessageInput({
                   key={`skill-${skill.scope}-${skill.id}`}
                   type="button"
                   data-slash-row=""
+                  data-decor-part="menuItem"
+                  data-active={absoluteIndex === slashSelectedIndex}
                   className={cn(
                     "flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left text-sm",
                     absoluteIndex === slashSelectedIndex
@@ -2968,7 +3043,10 @@ export function MessageInput({
             "ring-1 ring-primary/40"
         )}
       >
-        <ContextMenu onOpenChange={handleContextMenuOpenChange}>
+        <ContextMenu
+          open={touchMenu.open}
+          onOpenChange={touchMenu.onOpenChange}
+        >
           {/* Disabled in non-secure web (no async clipboard read) so the native
               context menu — whose Paste still works over the editor text — is
               not suppressed. Desktop/secure-web get the full custom menu. */}
@@ -2979,13 +3057,12 @@ export function MessageInput({
           >
             <div
               {...chromeFocus}
-              // keh4l: not under a finger — the token selection would fight
-              // the word the phone's long press is selecting.
-              onContextMenuCapture={
-                composerMenuTrigger.disabled
-                  ? undefined
-                  : handleComposerContextMenu
-              }
+              onPointerDownCapture={touchMenu.triggerProps.onPointerDownCapture}
+              onKeyDownCapture={touchMenu.triggerProps.onKeyDownCapture}
+              onContextMenuCapture={(event) => {
+                touchMenu.triggerProps.onContextMenuCapture(event)
+                handleComposerContextMenu(event)
+              }}
               className={cn(
                 // `codeg-composer-chrome` paints the text I-beam across the box's
                 // blank areas (padding, the dead space below a short message, the
@@ -3189,16 +3266,7 @@ export function MessageInput({
                   <SessionSettingsPicker
                     agentType={agentType ?? null}
                     settings={sessionSettings}
-                    loadingLabel={
-                      showSelectorsLoading
-                        ? showConfigLoading
-                          ? t("loadingSettings")
-                          : t("loadingMode")
-                        : // Still connecting, so not yet known to have none.
-                          agentPicker && commandsLoading
-                          ? t("loadingSettings")
-                          : null
-                    }
+                    loadingLabel={settingsLoadingLabel}
                     agentPicker={agentPicker}
                     onChange={handleSessionSettingChange}
                     // As writing in the box does: reconnects a session that
@@ -3365,8 +3433,8 @@ export function MessageInput({
           // `px-2` mirrors the action bar so this row lines up with the composer
           // above. The row only renders while attached below the composer, so
           // it always takes the rounded-bottom box treatment. Pickers sit at the
-          // left edge; the context-usage circle + agent connection status
-          // right-align at the trailing edge.
+          // left edge; which source the agent runs on, the context-usage circle
+          // + agent connection status right-align at the trailing edge.
           <div className="relative flex items-center justify-between gap-2 rounded-b-xl px-2 pt-1 text-xs text-muted-foreground [&:has(>[data-selection-actions-dock]>*)>:not([data-selection-actions-dock])]:invisible">
             {/* `ps-1` centres the folder icon on the "+" icon's column (u =
                 `--spacing`, which canvas cards pin, hence no rem here). The
@@ -3391,12 +3459,30 @@ export function MessageInput({
                 chevron trigger, so it doesn't line up there.) Padding, not a
                 centring slot: the `size-3.5` heart would land 0.25u further in
                 than the `size-4` send icon. Logical side, so it mirrors in
-                RTL. */}
-            <div className="flex shrink-0 items-center gap-3 pe-[calc(var(--spacing)*2+1px)]">
-              <ComposerContextUsage
-                tabId={attachmentTabId ?? null}
-                agentType={agentType ?? null}
-              />
+                RTL. It takes the room the pickers leave, for the source's
+                name: that goes before the pickers have to shorten theirs. */}
+            <div className="flex flex-1 items-center justify-end gap-3 pe-[calc(var(--spacing)*2+1px)]">
+              {agentPicker?.source ? (
+                <SourceMenuChip
+                  agentType={agentType ?? null}
+                  // What is being dictated, and a send that waits for it, go
+                  // to the one it was begun with.
+                  menu={
+                    voiceUp || sendPending
+                      ? { ...agentPicker.source, locked: true }
+                      : agentPicker.source
+                  }
+                  blocked={agentPicker.sourceBlocked}
+                />
+              ) : null}
+              {/* The session of another agent picked for the next message is
+                  still to begin. */}
+              {agentPicker?.next?.pending ? null : (
+                <ComposerContextUsage
+                  tabId={attachmentTabId ?? null}
+                  agentType={agentType ?? null}
+                />
+              )}
               <ComposerConnectionStatus tabId={attachmentTabId ?? null} />
             </div>
             {/* keh4l: a selection made by a finger in the transcript puts its

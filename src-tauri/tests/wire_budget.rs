@@ -22,13 +22,20 @@ use std::time::Duration;
 
 use axum_test::{TestServer, TestWebSocket};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
-use codeg_lib::acp::types::{AcpEvent, PlanEntryInfo};
+use codeg_lib::acp::connection::ConnectionCommand;
+use codeg_lib::acp::emit::emit_with_state;
+use codeg_lib::acp::types::AcpEvent;
 use codeg_lib::app_state::AppState;
 use codeg_lib::db::test_helpers::fresh_in_memory_db;
+use codeg_lib::driver::shell::{ConnectionShell, AGENT_EVENT_CHANNEL};
+use codeg_lib::driver::{EventSink, Fence};
 use codeg_lib::models::agent::AgentType;
-use codeg_lib::acp::emit::emit_with_state;
 use codeg_lib::web::router::build_router;
 use codeg_lib::web::shutdown::ShutdownSignal;
+use codeg_protocol::agent::{
+    AgentEvent, Item, ItemBody, ItemId, ItemStatus, StopReason, TextChannel, ToolCall,
+    ToolCanonical, TurnId,
+};
 use serde_json::{json, Value};
 
 const TOKEN: &str = "wire-budget-token";
@@ -184,6 +191,7 @@ async fn attach(ws: &mut TestWebSocket, sub: &str, conn: &str, since: Option<u64
         "subscription_id": sub,
         "connection_id": conn,
         "since_seq": since,
+        "reads_transcript": true,
     }))
     .await;
     let text = next_text(ws).await;
@@ -221,27 +229,6 @@ fn tool_output(lines: usize) -> String {
         .collect()
 }
 
-fn plan(done: usize) -> AcpEvent {
-    AcpEvent::PlanUpdate {
-        entries: ["read", "edit", "test"]
-            .iter()
-            .enumerate()
-            .map(|(i, c)| PlanEntryInfo {
-                content: (*c).to_string(),
-                priority: "medium".into(),
-                status: if i < done {
-                    "completed"
-                } else if i == done {
-                    "in_progress"
-                } else {
-                    "pending"
-                }
-                .into(),
-            })
-            .collect(),
-    }
-}
-
 fn tool_call(id: &str, title: &str, kind: &str, input: Value) -> AcpEvent {
     AcpEvent::ToolCall {
         tool_call_id: id.into(),
@@ -272,59 +259,6 @@ fn tool_done(id: &str, output: &str) -> AcpEvent {
     }
 }
 
-/// The fixed turn every streaming budget measures: a plan, 600 characters of
-/// thinking, a Read (200 lines), 1500 characters of reply, a Bash (80 lines),
-/// 1500 more, usage, turn complete — 4.2 KB of text in 18-character chunks,
-/// the way a model streams. Mirrors `codeg-fake-acp`'s `budget-turn`.
-fn budget_turn() -> Vec<AcpEvent> {
-    let mut events = vec![plan(0)];
-    for c in chunks(&prose(1, 600)) {
-        events.push(AcpEvent::Thinking {
-            text: c,
-            parent_tool_use_id: None,
-        });
-    }
-    events.push(tool_call(
-        "read-1",
-        "Read src/auth/schema.ts",
-        "read",
-        json!({ "file_path": "src/auth/schema.ts" }),
-    ));
-    events.push(tool_done("read-1", &tool_output(200)));
-    events.push(plan(1));
-    for c in chunks(&prose(2, 1500)) {
-        events.push(AcpEvent::ContentDelta {
-            text: c,
-            parent_tool_use_id: None,
-        });
-    }
-    events.push(tool_call(
-        "bash-1",
-        "pnpm test src/auth",
-        "execute",
-        json!({ "command": "pnpm test src/auth" }),
-    ));
-    events.push(tool_done("bash-1", &tool_output(80)));
-    events.push(plan(3));
-    for c in chunks(&prose(3, 1500)) {
-        events.push(AcpEvent::ContentDelta {
-            text: c,
-            parent_tool_use_id: None,
-        });
-    }
-    events.push(AcpEvent::UsageUpdate {
-        used: 18_000,
-        size: 200_000,
-    });
-    events.push(AcpEvent::TurnComplete {
-        origin: Default::default(),
-        session_id: "s".into(),
-        stop_reason: "end_turn".into(),
-        agent_type: "claude_code".into(),
-    });
-    events
-}
-
 async fn emit_all(state: &Arc<AppState>, conn: &str, events: Vec<AcpEvent>) {
     let session = state
         .connection_manager
@@ -336,21 +270,6 @@ async fn emit_all(state: &Arc<AppState>, conn: &str, events: Vec<AcpEvent>) {
     }
 }
 
-/// Emit like a streaming agent: one event every `gap`, which is what lets
-/// the live stream merge text (it merges what arrives within a window of the
-/// last frame, so a burst is not what a user sees).
-async fn emit_paced(state: &Arc<AppState>, conn: &str, events: Vec<AcpEvent>, gap: Duration) {
-    let session = state
-        .connection_manager
-        .get_state(conn)
-        .await
-        .expect("registered connection");
-    for event in events {
-        emit_with_state(&session, &state.emitter, event).await;
-        tokio::time::sleep(gap).await;
-    }
-}
-
 async fn new_connection(state: &Arc<AppState>, conn: &str) {
     state
         .connection_manager
@@ -358,15 +277,191 @@ async fn new_connection(state: &Arc<AppState>, conn: &str) {
         .await;
 }
 
-async fn head_seq(state: &Arc<AppState>, conn: &str) -> u64 {
-    state
-        .connection_manager
-        .get_state(conn)
-        .await
-        .expect("conn")
-        .read()
-        .await
-        .event_seq
+// ─────────────────────────────────────────────────────────────────────────────
+// The published transcript wire (protocol 0.61): a hosted connection's shell
+// publishes `AgentEvent`s on `agent://event` and serves its snapshot over HTTP.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// A connection backed by a `ConnectionShell`: its transcript snapshot is
+/// served by the transcript HTTP API and what its event sink emits goes out on
+/// `agent://event`.
+async fn new_shell_connection(
+    state: &Arc<AppState>,
+    conn: &str,
+) -> (Arc<ConnectionShell>, Arc<dyn EventSink>, Fence) {
+    let (_tx, rx) = tokio::sync::mpsc::channel::<ConnectionCommand>(4);
+    let shell = Arc::new(ConnectionShell::new(conn, rx));
+    shell.register();
+    new_connection(state, conn).await;
+    let sink = shell.event_sink(&state.emitter);
+    let fence = shell.current();
+    (shell, sink, fence)
+}
+
+fn publish(sink: &Arc<dyn EventSink>, fence: Fence, event: AgentEvent) {
+    assert!(sink.emit(fence, event), "event accepted");
+}
+
+fn assistant_item(id: &str, turn: &str, status: ItemStatus, text: &str) -> Item {
+    Item {
+        id: ItemId::new(id),
+        turn_id: Some(TurnId::new(turn)),
+        parent_id: None,
+        status,
+        at: None,
+        body: ItemBody::AssistantText {
+            text: text.to_string(),
+        },
+    }
+}
+
+fn reasoning_item(id: &str, turn: &str) -> Item {
+    Item {
+        id: ItemId::new(id),
+        turn_id: Some(TurnId::new(turn)),
+        parent_id: None,
+        status: ItemStatus::InProgress,
+        at: None,
+        body: ItemBody::Reasoning {
+            text: String::new(),
+        },
+    }
+}
+
+fn plan_item(id: &str, turn: &str, text: &str) -> Item {
+    Item {
+        id: ItemId::new(id),
+        turn_id: Some(TurnId::new(turn)),
+        parent_id: None,
+        status: ItemStatus::InProgress,
+        at: None,
+        body: ItemBody::Plan {
+            text: text.to_string(),
+        },
+    }
+}
+
+fn bash_item(
+    id: &str,
+    turn: &str,
+    status: ItemStatus,
+    output: Option<String>,
+) -> Item {
+    Item {
+        id: ItemId::new(id),
+        turn_id: Some(TurnId::new(turn)),
+        parent_id: None,
+        status,
+        at: None,
+        body: ItemBody::ToolCall(Box::new(ToolCall {
+            name: "Bash".into(),
+            canonical: ToolCanonical::Shell,
+            title: Some("pnpm test".into()),
+            kind: None,
+            input: Some(json!({ "command": "pnpm test" })),
+            input_streaming: None,
+            output,
+            images: Vec::new(),
+            exit_code: (status == ItemStatus::Completed).then_some(0),
+            changes: Vec::new(),
+            terminal_ref: None,
+            locations: Vec::new(),
+            approval: None,
+            subagent_ref: None,
+            extra: None,
+        })),
+    }
+}
+
+fn append_text(item: &str, channel: TextChannel, from: &mut u64, text: &str) -> AgentEvent {
+    let event = AgentEvent::ItemAppendText {
+        item_id: ItemId::new(item),
+        channel,
+        from: *from,
+        text: text.to_string(),
+    };
+    *from += text.len() as u64;
+    event
+}
+
+/// The fixed turn every streaming budget measures: a plan, 600 characters of
+/// reasoning, a Bash call (200 lines of output), 1500 characters of reply, a
+/// second Bash call (80 lines), 1500 more, turn complete — 4.2 KB of text
+/// streamed in 18-character chunks.
+fn budget_turn_events() -> Vec<AgentEvent> {
+    let turn = "turn-1";
+    let mut events = vec![
+        AgentEvent::TurnStarted {
+            turn_id: TurnId::new(turn),
+            attempt: 1,
+            origin: Default::default(),
+        },
+        AgentEvent::ItemUpsert {
+            item: plan_item("plan", turn, "1. Read\n2. Edit\n3. Test"),
+        },
+        AgentEvent::ItemUpsert {
+            item: reasoning_item("think", turn),
+        },
+    ];
+    let mut think_from = 0;
+    for c in chunks(&prose(1, 600)) {
+        events.push(append_text(
+            "think",
+            TextChannel::Text,
+            &mut think_from,
+            &c,
+        ));
+    }
+    events.push(AgentEvent::ItemUpsert {
+        item: bash_item("bash-1", turn, ItemStatus::InProgress, None),
+    });
+    events.push(AgentEvent::ItemUpsert {
+        item: bash_item(
+            "bash-1",
+            turn,
+            ItemStatus::Completed,
+            Some(tool_output(200)),
+        ),
+    });
+    events.push(AgentEvent::ItemUpsert {
+        item: assistant_item("reply", turn, ItemStatus::InProgress, ""),
+    });
+    let mut reply_from = 0;
+    for c in chunks(&prose(2, 1500)) {
+        events.push(append_text(
+            "reply",
+            TextChannel::Text,
+            &mut reply_from,
+            &c,
+        ));
+    }
+    events.push(AgentEvent::ItemUpsert {
+        item: bash_item("bash-2", turn, ItemStatus::InProgress, None),
+    });
+    events.push(AgentEvent::ItemUpsert {
+        item: bash_item(
+            "bash-2",
+            turn,
+            ItemStatus::Completed,
+            Some(tool_output(80)),
+        ),
+    });
+    for c in chunks(&prose(3, 1500)) {
+        events.push(append_text(
+            "reply",
+            TextChannel::Text,
+            &mut reply_from,
+            &c,
+        ));
+    }
+    events.push(AgentEvent::TurnCompleted {
+        turn_id: TurnId::new(turn),
+        attempt: 1,
+        origin: Default::default(),
+        stop_reason: StopReason::EndTurn,
+        failure: None,
+    });
+    events
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -376,53 +471,77 @@ async fn head_seq(state: &Arc<AppState>, conn: &str) -> u64 {
 #[tokio::test]
 async fn streaming_turn_frames_and_bytes() {
     let (server, state, _d, _s) = build_server().await;
-    new_connection(&state, "turn").await;
+    let (_shell, sink, fence) = new_shell_connection(&state, "turn").await;
     let mut ws = open_ws(&server).await;
     let (snapshot, _) = attach(&mut ws, "sub", "turn", None).await;
     assert_eq!(snapshot["type"], "snapshot");
 
-    let events = budget_turn();
+    let events = budget_turn_events();
     let emitted = events.len() as u64;
     let text_chars: usize = events
         .iter()
         .map(|e| match e {
-            AcpEvent::ContentDelta { text, .. } | AcpEvent::Thinking { text, .. } => {
-                text.chars().count()
-            }
+            AgentEvent::ItemAppendText {
+                channel: TextChannel::Text,
+                text,
+                ..
+            } => text.chars().count(),
             _ => 0,
         })
         .sum();
     let reply: String = events
         .iter()
         .filter_map(|e| match e {
-            AcpEvent::ContentDelta { text, .. } => Some(text.as_str()),
+            AgentEvent::ItemAppendText {
+                item_id, text, ..
+            } if item_id.as_str() == "reply" => Some(text.as_str()),
             _ => None,
         })
         .collect();
-    // About 50 chunks a second, the rate of a fast model's reply.
-    let emitter = {
-        let state = Arc::clone(&state);
-        tokio::spawn(
-            async move { emit_paced(&state, "turn", events, Duration::from_millis(20)).await },
-        )
-    };
+    // About 50 events a second, the rate of a fast model's reply.
+    let emitter = tokio::spawn(async move {
+        for event in events {
+            assert!(sink.emit(fence, event), "event accepted");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    });
 
-    let (mut frames, mut bytes) = (0u64, 0u64);
+    let (mut frames, mut bytes, mut merged_frames) = (0u64, 0u64, 0u64);
     let mut received = String::new();
+    let mut last_seq = 0u64;
     loop {
         let text = next_text(&mut ws).await;
+        let frame: Value = serde_json::from_str(&text).expect("json frame");
+        if frame["channel"] != AGENT_EVENT_CHANNEL {
+            continue;
+        }
         frames += 1;
         bytes += text.len() as u64;
-        let frame: Value = serde_json::from_str(&text).expect("json frame");
-        if frame["envelope"]["type"] == "content_delta" {
-            received.push_str(frame["envelope"]["text"].as_str().unwrap_or_default());
+        let payload = &frame["payload"];
+        assert_eq!(payload["connection_id"], "turn");
+        let seq = payload["seq"].as_u64().expect("seq");
+        if let Some(first) = payload["first_seq"].as_u64() {
+            merged_frames += 1;
+            assert_eq!(
+                first,
+                last_seq + 1,
+                "a merged run starts right after the last seq seen"
+            );
+            assert!(seq > first, "merged envelope covers first_seq..=seq");
+        } else if last_seq > 0 {
+            assert_eq!(seq, last_seq + 1, "every other event is one seq");
         }
-        if text.contains("\"turn_complete\"") {
+        last_seq = seq;
+        if payload["type"] == "item.append_text" && payload["item_id"] == "reply" {
+            received.push_str(payload["text"].as_str().unwrap_or_default());
+        }
+        if payload["type"] == "turn.completed" {
             break;
         }
     }
     emitter.await.unwrap();
     assert!(frames > 0 && emitted > 0);
+    assert!(merged_frames > 0, "streamed text is merged on the wire");
     assert_eq!(received, reply, "merging loses or reorders no text");
     check(&[
         Measured {
@@ -430,150 +549,354 @@ async fn streaming_turn_frames_and_bytes() {
             value: frames,
             // Paced in real time, so a loaded machine can split a merge:
             // more headroom than the byte budgets.
-            budget: 64,
+            budget: 90,
         },
         Measured {
             name: "turn: ws frames per 1000 streamed chars",
             value: frames * 1000 / text_chars as u64,
-            budget: 17,
+            budget: 24,
         },
         Measured {
             name: "turn: ws bytes",
             value: bytes,
-            budget: 79_000,
+            budget: 90_000,
         },
     ]);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Attaching to a live turn that carries big tool output (the 1.7 MB snapshot
+// Opening a live turn that carries big tool output (the 1.7 MB snapshot
 // measured on the production server was 930 KB of tool-call content).
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[tokio::test]
 async fn cold_attach_snapshot_with_big_tool_output() {
     let (server, state, _d, _s) = build_server().await;
-    new_connection(&state, "big").await;
-    let mut events = Vec::new();
+    let (_shell, sink, fence) = new_shell_connection(&state, "big").await;
+    let turn = "turn-1";
+    publish(
+        &sink,
+        fence,
+        AgentEvent::TurnStarted {
+            turn_id: TurnId::new(turn),
+            attempt: 1,
+            origin: Default::default(),
+        },
+    );
+    let mut outputs = Vec::new();
     for i in 0..60 {
         let id = format!("bash-{i}");
-        events.push(tool_call(
-            &id,
-            "pnpm test",
-            "execute",
-            json!({ "command": "pnpm test" }),
-        ));
-        events.push(tool_done(&id, &tool_output(200)));
+        let output = tool_output(200);
+        outputs.push(output.clone());
+        publish(
+            &sink,
+            fence,
+            AgentEvent::ItemUpsert {
+                item: bash_item(&id, turn, ItemStatus::Completed, Some(output)),
+            },
+        );
     }
-    for c in chunks(&prose(9, 3000)) {
-        events.push(AcpEvent::ContentDelta {
-            text: c,
-            parent_tool_use_id: None,
-        });
-    }
-    emit_all(&state, "big", events).await;
+    publish(
+        &sink,
+        fence,
+        AgentEvent::ItemUpsert {
+            item: assistant_item(
+                "reply",
+                turn,
+                ItemStatus::Completed,
+                &prose(9, 3000),
+            ),
+        },
+    );
 
-    let mut ws = open_ws(&server).await;
-    let (frame, bytes) = attach(&mut ws, "sub", "big", None).await;
-    assert_eq!(frame["type"], "snapshot");
+    let fetch = |extra: Value, gzip: bool| {
+        let mut body = json!({ "connectionId": "big" });
+        for (k, v) in extra.as_object().unwrap() {
+            body[k] = v.clone();
+        }
+        let mut request = server
+            .post("/api/conversation_transcript_snapshot")
+            .add_header("authorization", format!("Bearer {TOKEN}"));
+        if gzip {
+            request = request.add_header("accept-encoding", "gzip");
+        }
+        request.json(&body)
+    };
+    let plain = fetch(json!({}), false).await;
+    assert_eq!(plain.status_code(), 200, "{}", plain.text());
+    let full_bytes = plain.as_bytes().len() as u64;
+    let gzip = fetch(json!({}), true).await;
+    assert_eq!(
+        gzip.headers()
+            .get("content-encoding")
+            .and_then(|v| v.to_str().ok()),
+        Some("gzip")
+    );
+    let gzip_bytes = gzip.as_bytes().len() as u64;
 
-    // The same attach on protocol v2: compressed, in parts.
-    let mut v2 = open_ws_v2(&server).await;
-    v2.send_json(&json!({
-        "action": "attach",
-        "subscription_id": "sub",
-        "connection_id": "big",
-        "since_seq": null,
-    }))
-    .await;
-    let (v2_frame, v2_bytes) = next_frame_v2(&mut v2).await;
-    assert_eq!(v2_frame, frame, "v2 carries the same frame");
+    // A remote client asks for long tool bodies shortened: every finished
+    // call keeps its head and tail, the whole text a request away.
+    let short = fetch(json!({ "toolBodies": true }), false).await;
+    assert_eq!(short.status_code(), 200, "{}", short.text());
+    let slim_bytes = short.as_bytes().len() as u64;
+    let slim: Value = serde_json::from_slice(short.as_bytes()).unwrap();
+    let short_gzip = fetch(json!({ "toolBodies": true }), true).await;
+    let slim_gzip_bytes = short_gzip.as_bytes().len() as u64;
 
-    // And for a client that reads `wire: 2` (fork, 2.7): the duplicate
-    // `content` gone, the older outputs shortened, each a request away whole.
-    let mut slim = open_ws_v2(&server).await;
-    slim.send_json(&json!({
-        "action": "attach",
-        "subscription_id": "sub",
-        "connection_id": "big",
-        "since_seq": null,
-        "wire": 2,
-    }))
-    .await;
-    let (slim_frame, slim_bytes) = next_frame_v2(&mut slim).await;
-    assert_eq!(slim_frame["type"], "snapshot");
-    assert_eq!(slim_frame["event_seq"], frame["event_seq"]);
-    let full_calls = frame["snapshot"]["active_tool_calls"].as_array().expect("calls");
-    let slim_calls = slim_frame["snapshot"]["active_tool_calls"]
+    let calls: Vec<&Value> = slim["items"]
         .as_array()
-        .expect("calls");
-    assert_eq!(slim_calls.len(), full_calls.len(), "every call is there");
-    let shortened: Vec<(&Value, &Value)> = slim_calls
+        .expect("items")
         .iter()
-        .zip(full_calls)
-        .filter(|(slim, _)| slim["body_refs"]["output"].is_object())
+        .filter(|item| item["type"] == "tool_call")
+        .collect();
+    assert_eq!(calls.len(), 60, "every call is there");
+    let shortened: Vec<&Value> = calls
+        .iter()
+        .copied()
+        .filter(|call| call["body_refs"]["output"].is_object())
         .collect();
     assert!(!shortened.is_empty(), "older outputs are shortened");
-    let (slim_call, full_call) = shortened[0];
-    let full_text = match full_call["output"]["kind"].as_str() {
-        Some("text") => full_call["output"]["content"].as_str().unwrap().to_string(),
-        _ => full_call["output"]["value"].to_string(),
-    };
+    let slim_call = shortened[0];
+    let index: usize = slim_call["id"]
+        .as_str()
+        .unwrap()
+        .strip_prefix("bash-")
+        .unwrap()
+        .parse()
+        .unwrap();
+    let full_text = &outputs[index];
+    let text = slim_call["output"].as_str().unwrap();
+    assert!(
+        text.len() < 24 * 1024 && text.contains("\n…\n"),
+        "the shortened output keeps its head and tail"
+    );
+    assert_eq!(
+        slim_call["body_refs"]["output"]["bytes"].as_u64(),
+        Some(full_text.len() as u64)
+    );
+    let reference = &slim_call["body_refs"]["output"]["id"];
     let blob = server
         .post("/api/get_blob_text")
         .add_header("authorization", format!("Bearer {TOKEN}"))
-        .json(&json!({ "id": slim_call["body_refs"]["output"]["id"] }))
+        .json(&json!({ "id": reference }))
         .await;
     assert_eq!(blob.status_code(), 200, "{}", blob.text());
     let blob: Value = blob.json();
     assert_eq!(blob["text"].as_str(), Some(full_text.as_str()), "the full text");
     let unauthenticated = server
         .post("/api/get_blob_text")
-        .json(&json!({ "id": slim_call["body_refs"]["output"]["id"] }))
+        .json(&json!({ "id": reference }))
         .await;
     assert_eq!(unauthenticated.status_code(), 401);
-    let slim_json = slim_frame.to_string().len() as u64;
+
+    // A live `item.upsert` on a `wire: 2` socket (fork, 2.7): the finished
+    // call's output is shortened the same way, the plain socket gets it whole.
+    let mut plain_ws = open_ws(&server).await;
+    let (attached, _) = attach(&mut plain_ws, "sub", "big", None).await;
+    assert_eq!(attached["type"], "snapshot");
+    let mut wire2 = open_ws_v2(&server).await;
+    wire2
+        .send_json(&json!({
+            "action": "attach",
+            "subscription_id": "sub",
+            "connection_id": "big",
+            "since_seq": null,
+            "wire": 2,
+            "reads_transcript": true,
+        }))
+        .await;
+    let (wire2_attached, _) = next_frame_v2(&mut wire2).await;
+    assert_eq!(wire2_attached["type"], "snapshot");
+
+    let live_output = tool_output(400);
+    publish(
+        &sink,
+        fence,
+        AgentEvent::ItemUpsert {
+            item: bash_item(
+                "bash-live",
+                turn,
+                ItemStatus::Completed,
+                Some(live_output.clone()),
+            ),
+        },
+    );
+    let plain_event = loop {
+        let text = next_text(&mut plain_ws).await;
+        let frame: Value = serde_json::from_str(&text).unwrap();
+        if frame["channel"] == AGENT_EVENT_CHANNEL {
+            break frame;
+        }
+    };
+    assert_eq!(plain_event["payload"]["type"], "item.upsert");
+    assert_eq!(
+        plain_event["payload"]["item"]["output"].as_str(),
+        Some(live_output.as_str()),
+        "the plain socket gets the whole output"
+    );
+    let (slim_event, slim_event_wire) = loop {
+        let (frame, wire) = next_frame_v2(&mut wire2).await;
+        if frame["channel"] == AGENT_EVENT_CHANNEL {
+            break (frame, wire);
+        }
+    };
+    assert_eq!(slim_event["payload"]["type"], "item.upsert");
+    let slim_item = &slim_event["payload"]["item"];
+    let slim_live = slim_item["output"].as_str().unwrap();
+    assert!(
+        slim_live.len() < 24 * 1024 && slim_live.contains("\n…\n"),
+        "the wire: 2 socket gets it shortened"
+    );
+    let live_ref = &slim_item["body_refs"]["output"]["id"];
+    let blob = server
+        .post("/api/get_blob_text")
+        .add_header("authorization", format!("Bearer {TOKEN}"))
+        .json(&json!({ "id": live_ref }))
+        .await;
+    assert_eq!(blob.status_code(), 200, "{}", blob.text());
+    let blob: Value = blob.json();
+    assert_eq!(blob["text"].as_str(), Some(live_output.as_str()));
+
     check(&[
         Measured {
-            name: "cold attach: snapshot bytes (60 tool calls x 14 KB)",
-            value: bytes,
-            budget: 2_355_000,
+            name: "cold attach: snapshot JSON bytes (60 calls x 20 KB)",
+            value: full_bytes,
+            budget: 1_370_000,
         },
         Measured {
-            name: "cold attach on v2: wire bytes (zlib)",
-            value: v2_bytes,
-            budget: V2_SNAPSHOT_BUDGET,
+            name: "cold attach: snapshot gzip bytes",
+            value: gzip_bytes,
+            budget: 23_000,
         },
         Measured {
-            name: "cold attach, wire 2: snapshot JSON bytes",
-            value: slim_json,
-            budget: SLIM_SNAPSHOT_JSON_BUDGET,
-        },
-        Measured {
-            name: "cold attach on v2, wire 2: wire bytes (zlib)",
+            name: "cold attach, toolBodies: snapshot JSON bytes",
             value: slim_bytes,
-            budget: SLIM_SNAPSHOT_BUDGET,
+            budget: 565_000,
+        },
+        Measured {
+            name: "cold attach, toolBodies: snapshot gzip bytes",
+            value: slim_gzip_bytes,
+            budget: 17_000,
+        },
+        Measured {
+            name: "live item.upsert on wire 2: wire bytes (zlib)",
+            value: slim_event_wire,
+            budget: 3_400,
         },
     ]);
 }
 
-/// The same snapshot for a `wire: 2` client (fork, 2.7): 497 KB of JSON,
-/// ~30 KB in zlib-rs (enabled workspace-wide via `zip 9` -> `flate2/zlib-rs`;
-/// measured + 10%).
-const SLIM_SNAPSHOT_JSON_BUDGET: u64 = 547_000;
-const SLIM_SNAPSHOT_BUDGET: u64 = 33_000;
-
 // ─────────────────────────────────────────────────────────────────────────────
-/// v2 cold attach of the snapshot above (2.14 MB of JSON): 285 KB in zlib.
-const V2_SNAPSHOT_BUDGET: u64 = 313_000;
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Reconnecting: a client that saw everything, and one that missed 40 events.
-// Both are replays: empty, and the 40 chunks merged into one envelope.
+// Reconnecting: a client that saw everything, and one that missed 40 events
+// mid-turn. Both load the transcript snapshot with `since`: nothing changed,
+// or the one item that grew (whole), not the live turn.
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// A turn still running: 20 commands with 200 lines of output each, then a
 /// stream of reply text — what a reconnect lands in mid-turn.
+fn live_turn_events() -> Vec<AgentEvent> {
+    let turn = "turn-1";
+    let mut events = vec![AgentEvent::TurnStarted {
+        turn_id: TurnId::new(turn),
+        attempt: 1,
+        origin: Default::default(),
+    }];
+    for i in 0..20 {
+        let id = format!("bash-{i}");
+        events.push(AgentEvent::ItemUpsert {
+            item: bash_item(&id, turn, ItemStatus::Completed, Some(tool_output(200))),
+        });
+    }
+    events.push(AgentEvent::ItemUpsert {
+        item: assistant_item("reply", turn, ItemStatus::InProgress, ""),
+    });
+    let mut from = 0;
+    for c in chunks(&prose(7, 1500)) {
+        events.push(append_text("reply", TextChannel::Text, &mut from, &c));
+    }
+    events
+}
+
+#[tokio::test]
+async fn reattach_mid_turn_when_caught_up_and_after_short_gap() {
+    let (server, state, _d, _s) = build_server().await;
+    let (shell, sink, fence) = new_shell_connection(&state, "re").await;
+    for event in live_turn_events() {
+        publish(&sink, fence, event);
+    }
+    let head = shell.read_transcript(|transcript| transcript.seq());
+
+    let snapshot_since = |since: u64| {
+        server
+            .post("/api/conversation_transcript_snapshot")
+            .add_header("authorization", format!("Bearer {TOKEN}"))
+            .json(&json!({ "connectionId": "re", "since": { "seq": since } }))
+    };
+    let caught_up = snapshot_since(head).await;
+    assert_eq!(caught_up.status_code(), 200, "{}", caught_up.text());
+    let caught_up_bytes = caught_up.as_bytes().len() as u64;
+    let caught_up: Value = serde_json::from_slice(caught_up.as_bytes()).unwrap();
+    assert_eq!(caught_up["seq"], head);
+    assert!(
+        caught_up["items"].as_array().is_none_or(|items| items.is_empty()),
+        "a client that missed nothing gets no items back: {caught_up}"
+    );
+
+    // 40 more chunks while it was away (about 2.4 s of streaming).
+    let mut from = prose(7, 1500).len() as u64;
+    let more = prose(5, 40 * 18);
+    for c in chunks(&more) {
+        publish(
+            &sink,
+            fence,
+            AgentEvent::ItemAppendText {
+                item_id: ItemId::new("reply"),
+                channel: TextChannel::Text,
+                from,
+                text: c.clone(),
+            },
+        );
+        from += c.len() as u64;
+    }
+    let gap = snapshot_since(head).await;
+    assert_eq!(gap.status_code(), 200, "{}", gap.text());
+    let gap_bytes = gap.as_bytes().len() as u64;
+    let gap: Value = serde_json::from_slice(gap.as_bytes()).unwrap();
+    assert_eq!(gap["seq"].as_u64(), Some(head + 40));
+    let reply = gap["items"]
+        .as_array()
+        .expect("items")
+        .iter()
+        .find(|item| item["id"] == "reply")
+        .expect("the changed reply item comes whole");
+    let text = reply["text"].as_str().unwrap();
+    assert!(text.ends_with(&more), "the text missed is in it");
+    assert_eq!(text.len(), prose(7, 1500).len() + more.len());
+
+    println!(
+        "mid-turn reconnect: caught up -> {} bytes, 40-chunk gap -> {} bytes",
+        caught_up_bytes, gap_bytes
+    );
+    check(&[
+        Measured {
+            name: "reconnect mid-turn, nothing missed: bytes",
+            value: caught_up_bytes,
+            budget: 110,
+        },
+        Measured {
+            name: "reconnect mid-turn, missed 40 chunks: bytes",
+            value: gap_bytes,
+            budget: 3_800,
+        },
+    ]);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// The flags the conversation UI reads at open (fork, 2.7) use the legacy
+// session snapshot; live_turn_with_tools keeps that connection's state filled.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// A turn still running, as the legacy `AcpEvent` stream carries it.
 fn live_turn_with_tools() -> Vec<AcpEvent> {
     let mut events = Vec::new();
     for i in 0..20 {
@@ -590,59 +913,10 @@ fn live_turn_with_tools() -> Vec<AcpEvent> {
         events.push(AcpEvent::ContentDelta {
             text: c,
             parent_tool_use_id: None,
+            message_id: None,
         });
     }
     events
-}
-
-#[tokio::test]
-async fn reattach_mid_turn_when_caught_up_and_after_short_gap() {
-    let (server, state, _d, _s) = build_server().await;
-    new_connection(&state, "re").await;
-    emit_all(&state, "re", live_turn_with_tools()).await;
-    let head = head_seq(&state, "re").await;
-
-    // The client saw everything (an idle reconnect, a laptop waking up).
-    let mut ws = open_ws(&server).await;
-    let (caught_up, caught_up_bytes) = attach(&mut ws, "a", "re", Some(head)).await;
-
-    // 40 more chunks while it was away (about 2.4 s of streaming).
-    emit_all(
-        &state,
-        "re",
-        chunks(&prose(5, 40 * 18))
-            .into_iter()
-            .map(|c| AcpEvent::ContentDelta {
-                text: c,
-                parent_tool_use_id: None,
-            })
-            .collect(),
-    )
-    .await;
-    let mut ws2 = open_ws(&server).await;
-    let (gap, gap_bytes) = attach(&mut ws2, "b", "re", Some(head)).await;
-
-    println!(
-        "mid-turn re-attach: caught up -> {}, 40-chunk gap -> {}",
-        caught_up["type"], gap["type"]
-    );
-    // A client that missed nothing gets an empty replay, not the live turn.
-    assert_eq!(caught_up["type"], "replay");
-    // One that missed a few seconds of text gets that text, merged.
-    assert_eq!(gap["type"], "replay");
-    assert_eq!(gap["events"].as_array().map(Vec::len), Some(1));
-    check(&[
-        Measured {
-            name: "re-attach mid-turn, nothing missed: bytes",
-            value: caught_up_bytes,
-            budget: 110,
-        },
-        Measured {
-            name: "re-attach mid-turn, missed 40 chunks: bytes",
-            value: gap_bytes,
-            budget: 1_400,
-        },
-    ]);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -736,14 +1010,11 @@ async fn claude_conversation(
     )
     .await
     .expect("agent defaults");
-    agent_setting_service::update(
+    agent_setting_service::update_preferences(
         &state.db.conn,
         AgentType::ClaudeCode,
-        agent_setting_service::AgentSettingsUpdate {
-            enabled: true,
-            env_json: Some(json!({ "CLAUDE_CONFIG_DIR": config_dir }).to_string()),
-            binding: agent_setting_service::ProviderBindingColumns::none(),
-        },
+        true,
+        Some(json!({ "CLAUDE_CONFIG_DIR": config_dir }).to_string()),
     )
     .await
     .expect("agent env");

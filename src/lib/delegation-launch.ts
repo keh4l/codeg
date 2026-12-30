@@ -52,7 +52,7 @@ function worktreeOf(value: unknown): DelegationWorktreeInfo | null {
     path,
     branch,
     base_sha: typeof base_sha === "string" ? base_sha : "",
-    changes: typeof changes === "string" ? changes : null,
+    ...(typeof changes === "string" ? { changes } : {}),
   }
 }
 

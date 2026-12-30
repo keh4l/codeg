@@ -709,6 +709,7 @@ impl ParentDriver for ManagerParentDriver {
         let (published, recorded) = tokio::sync::oneshot::channel();
         let command = ConnectionCommand::Steer {
             admitted_turns_completed: turns_completed,
+            note_id: notice.id.clone(),
             recorded,
             blocks: vec![PromptInputBlock::Text {
                 text: notice.text.clone(),

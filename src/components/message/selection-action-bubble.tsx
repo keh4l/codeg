@@ -22,6 +22,7 @@ import {
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { isDirectPointer } from "@/lib/direct-pointer"
 import { cn, copyTextToClipboard } from "@/lib/utils"
 
 /** Vertical gap between the selection box and the bubble. */
@@ -215,6 +216,10 @@ function AskComposerSlot({
  * and drops the selection; copy confirms with a toast, since the toolbar it
  * would otherwise confirm on is gone by then.
  *
+ * It floats at a selection made with the mouse. One made by finger or pen has
+ * the system's own bubble there, with Copy in it: the two would cover each
+ * other, so ours is a bar at the foot of the message area, without Copy.
+ *
  * Rendered IN-TREE (not portalled to `body`) on purpose. Inactive conversation
  * tabs stay mounted and are hidden with `visibility: hidden`, which is
  * inherited — an in-tree overlay disappears with its tab for free, while a
@@ -384,8 +389,7 @@ export function SelectionActionBubble({
       ) {
         return
       }
-      directRef.current =
-        event.pointerType === "touch" || event.pointerType === "pen"
+      directRef.current = isDirectPointer(event.pointerType)
       pressedInsideRef.current = false
       if (directRef.current) {
         // keh4l: a finger doesn't drag out a selection the way a mouse does —
@@ -401,10 +405,10 @@ export function SelectionActionBubble({
         }
         return
       }
-      draggingRef.current = true
       // A press anywhere else in the page is the dismissal gesture for the ask
       // composer too — it abandons the question, same as pressing Escape.
       closeAsk()
+      draggingRef.current = true
       apply(NO_SELECTION)
     }
     const handlePointerUp = (event: PointerEvent) => {
@@ -699,6 +703,7 @@ export function SelectionActionBubble({
   const toolbar = (
     <div
       ref={bubbleRef}
+      data-decor-part="menu"
       role={asking ? "dialog" : "toolbar"}
       aria-label={asking ? t("selectionAsk") : t("selectionActions")}
       className={cn(

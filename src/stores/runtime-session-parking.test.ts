@@ -57,24 +57,12 @@ describe("parked runtime sessions", () => {
   it("says when something wrote to it while it was parked", async () => {
     await seed(2)
     parkRuntimeSession(2)
-    useConversationRuntimeStore
-      .getState()
-      .actions.setLiveMessage(
-        2,
-        { id: "lm", role: "assistant", content: [], startedAt: 0 },
-        true
-      )
+    useConversationRuntimeStore.getState().actions.setExternalId(2, "ext-2")
     expect(claimRuntimeSession(2)).toMatchObject({ changed: true })
   })
 
   it("releases a session with nothing to show, as before", async () => {
-    useConversationRuntimeStore
-      .getState()
-      .actions.setLiveMessage(
-        3,
-        { id: "lm", role: "assistant", content: [], startedAt: 0 },
-        false
-      )
+    useConversationRuntimeStore.getState().actions.setExternalId(3, "ext-3")
     parkRuntimeSession(3)
     await nextTask()
     expect(getRuntimeSession(3)).toBeNull()

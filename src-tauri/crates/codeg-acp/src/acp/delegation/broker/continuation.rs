@@ -524,6 +524,7 @@ impl DelegationBroker {
                     external_handle: req.external_handle.clone(),
                     started_at: Instant::now(),
                     last_surfaced_block: None,
+                    held: None,
                 },
             );
         }
@@ -821,6 +822,7 @@ mod tests {
                     child_conversation_id: 42,
                     status: TaskStatus::Canceled,
                     agent_type: AgentType::Codex,
+                    agent_instance: None,
                     parent_id: Some(7),
                     parent_tool_use_id: Some("tool-1".into()),
                     external_id: Some("ext-1".into()),
@@ -921,6 +923,7 @@ mod tests {
             parent_conversation_id: 7,
             parent_tool_use_id: "tool-1".into(),
             agent_type: AgentType::Codex,
+            agent_instance: None,
             task: "do x".into(),
             working_dir: None,
             requested_working_dir: None,

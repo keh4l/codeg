@@ -494,7 +494,7 @@ mod tests {
         let connect = resolve_connect_selection(
             &db.conn,
             &manager,
-            AgentType::ClaudeCode,
+            &codeg_protocol::agent::AgentInstanceId::default_for(AgentType::ClaudeCode),
             Some(fork.id),
             None,
             None,

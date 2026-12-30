@@ -88,7 +88,7 @@ describe("SidebarConversationCard delete", () => {
     renderCard(onDelete)
     await confirmDelete()
 
-    expect(onDelete).toHaveBeenCalledWith(7, "claude_code", 1)
+    expect(onDelete).toHaveBeenCalledWith(7)
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
     expect(worktree.remove).not.toHaveBeenCalled()
     finish()

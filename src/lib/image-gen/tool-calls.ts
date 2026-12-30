@@ -283,7 +283,7 @@ export type AdaptedImageJobPart = {
   polls: AdaptedToolCallPart[]
 }
 
-type FoldablePart = { type: string } & Record<string, unknown>
+type FoldablePart = { type: string }
 
 function asToolCall(part: FoldablePart): AdaptedToolCallPart | null {
   return part.type === "tool-call"

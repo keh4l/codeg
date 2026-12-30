@@ -21,6 +21,7 @@ import {
   setDelegationPushHeld,
 } from "@/lib/delegation-results-live"
 import { useConversationRuntimeStore } from "@/stores/conversation-runtime-store"
+import type { Item } from "@/lib/agent-contract"
 import type { EventEnvelope, MessageTurn } from "@/lib/types"
 
 /** The id the live `system` turn of a wake goes by. */
@@ -34,6 +35,17 @@ function holdsResults(turns: readonly MessageTurn[] | undefined, id: string) {
       turn.blocks.some(
         (block) => block.type === "delegation_results" && block.id === id
       )
+    ) ?? false
+  )
+}
+
+function transcriptHoldsResults(
+  items: readonly Item[] | undefined,
+  id: string
+) {
+  return (
+    items?.some(
+      (item) => item.type === "delegation_results" && item.results_id === id
     ) ?? false
   )
 }
@@ -70,7 +82,7 @@ export function useDelegationResultsLive(
         if (
           session &&
           (holdsResults(session.detail?.turns, envelope.id) ||
-            holdsResults(session.localTurns, envelope.id) ||
+            transcriptHoldsResults(session.transcript?.items, envelope.id) ||
             holdsResults(session.optimisticTurns, envelope.id))
         ) {
           return

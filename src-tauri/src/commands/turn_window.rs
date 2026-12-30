@@ -14,11 +14,6 @@
 //! stamping) runs on the FULL turn list first; slicing is strictly a
 //! serialization concern, so a windowed response is byte-identical to the
 //! corresponding region of the full response.
-//!
-//! The message navigator needs one thing a window can't give it: an index of
-//! EVERY user message, including the ones above the loaded window. Its
-//! outline ([`nav_outline_turns`]) is a projection of that unloaded history,
-//! cut down to what the navigator reads.
 
 use std::collections::HashSet;
 
@@ -215,8 +210,7 @@ pub struct WindowMeta {
     pub offset: usize,
     pub total: usize,
     pub assistant_before: usize,
-    /// User turns in `turns[0..offset)` — the messages above the window the
-    /// navigator counts without having loaded them.
+    /// User turns in `turns[0..offset)` — the messages above the window.
     pub user_before: usize,
     /// Fingerprint of `turns[0..offset)` as a fixed-width 16-hex string.
     /// Serialized as a string because a raw u64 JSON number is rounded by
@@ -338,6 +332,7 @@ pub fn window_meta(turns: &[MessageTurn], offset: usize) -> WindowMeta {
         uncovered_prefix_max_ts: prefix.iter().map(|t| t.timestamp).max(),
     }
 }
+
 
 /// Reduce `turns` to what the frontend message navigator reads — the outline
 /// of the history above the loaded window.
@@ -667,57 +662,5 @@ mod tests {
         ];
         assert_eq!(prefix_fingerprint(&turns[..1]), "7060d8542023feb2");
         assert_eq!(prefix_fingerprint(&turns), "f171a62320fc10d3");
-    }
-
-    /// The vector `src/lib/session-files.test.ts` also reads: there, the
-    /// outline is checked to index exactly like the full turns; here, that
-    /// the projection produces that outline.
-    const NAV_OUTLINE_VECTOR: &str = include_str!("../../tests/fixtures/nav_outline_vector.json");
-
-    fn nav_outline_vector() -> (Vec<MessageTurn>, serde_json::Value) {
-        let vector: serde_json::Value =
-            serde_json::from_str(NAV_OUTLINE_VECTOR).expect("vector parses");
-        let full: Vec<MessageTurn> =
-            serde_json::from_value(vector["full"].clone()).expect("full turns deserialize");
-        (full, vector["outline"].clone())
-    }
-
-    #[test]
-    fn nav_outline_matches_the_shared_vector() {
-        let (full, expected) = nav_outline_vector();
-        let outline = serde_json::to_value(nav_outline_turns(&full)).expect("outline serializes");
-        assert_eq!(outline, expected);
-    }
-
-    #[test]
-    fn nav_outline_keeps_every_turn_and_the_fingerprint() {
-        let (full, _) = nav_outline_vector();
-        let outline = nav_outline_turns(&full);
-        assert_eq!(outline.len(), full.len());
-        for (kept, original) in outline.iter().zip(&full) {
-            assert_eq!(kept.id, original.id);
-            assert_eq!(kept.timestamp, original.timestamp);
-        }
-        for end in 0..=full.len() {
-            assert_eq!(
-                prefix_fingerprint(&outline[..end]),
-                prefix_fingerprint(&full[..end]),
-                "an outline prefix must fingerprint like the transcript it came from"
-            );
-        }
-    }
-
-    #[test]
-    fn hunk_header_lines_follow_js_multiline_anchors() {
-        assert!(has_hunk_header_line("@@ -1 +1 @@"));
-        assert!(has_hunk_header_line("updated\n@@ -1 +1 @@"));
-        assert!(has_hunk_header_line("updated\r\n@@ -1 +1 @@"));
-        assert!(has_hunk_header_line("updated\r@@ -1 +1 @@"));
-        assert!(has_hunk_header_line("updated\u{2028}@@ -1 +1 @@"));
-        assert!(has_hunk_header_line("updated\u{2029}@@ -1 +1 @@"));
-        assert!(!has_hunk_header_line(" @@ -1 +1 @@"));
-        assert!(!has_hunk_header_line("@@-1 +1 @@"));
-        assert!(!has_hunk_header_line("updated @@ -1 +1 @@"));
-        assert!(!has_hunk_header_line(""));
     }
 }

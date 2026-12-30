@@ -5,7 +5,7 @@ import type { ReactElement } from "react"
 import { afterEach, describe, expect, it } from "vitest"
 
 import enMessages from "@/i18n/messages/en.json"
-import { adaptMessageTurn } from "@/lib/adapters/ai-elements-adapter"
+import { adaptLegacyTurn } from "@/lib/adapters/__fixtures__/legacy-turn"
 import {
   recordAttachedResults,
   resetDelegationResultsLive,
@@ -30,6 +30,7 @@ function task(
     duration_ms: 94_000,
     preview: "Fixed the flaky test in auth.spec.ts",
     child_conversation_id: 512,
+    resumable: false,
     ...overrides,
   }
 }
@@ -42,12 +43,14 @@ function wrap(ui: ReactElement) {
   )
 }
 
-const text = { toolCallFailed: "failed" } as Parameters<
-  typeof adaptMessageTurn
->[1]
+const text = {
+  attachedResources: "Attached",
+  toolCallFailed: "failed",
+  pageHandoffName: () => "page",
+}
 
 function adapted(turn: MessageTurn) {
-  return adaptMessageTurn(turn, text).content
+  return adaptLegacyTurn(turn, text).content
 }
 
 afterEach(() => resetDelegationResultsLive())

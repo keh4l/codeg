@@ -21,7 +21,8 @@ import {
 import { connectRelayShell, isRelayEmbedded } from "../relay/embedded"
 import { reopenNativeRoute, subscribeNativeEvents } from "../native-shell"
 import { isNativeShell } from "./detect"
-import { startUpHold, startUpSettled } from "./start-up-lane"
+import { isBackgroundCall, startUpHold, startUpSettled } from "./start-up-lane"
+import { askUntilAnswered, type AskedLink } from "./ask-until-answered"
 import { shellHttp, shellHttpLink, wantsShellHttp } from "../relay/shell-http"
 import { ShellWebSocket } from "../relay/shell-websocket"
 import {
@@ -71,18 +72,11 @@ const WS_BACKOFF_WATCHED_MAX_MS = 8_000
 // probe disambiguates: 200 = token valid + server up (reconnect),
 // 401 = token rejected (session expired), network error / timeout = server
 // unreachable (keep retrying). Bounded so a SYN black-hole (dead server still
-// completing the TCP handshake) can't hang the "Reconnect now" button.
+// completing the TCP handshake) can't hang the "Reconnect now" button. A new
+// connection takes several round trips: each probe in a row that runs out of
+// time gives the next one twice as long, or a slow network would never be
+// waited for long enough.
 const HEALTH_PROBE_TIMEOUT_MS = 8_000
-// Periodic application-level WebSocket heartbeat. The server's `ws.rs` replies
-// to `{"action":"ping"}` with `{"type":"pong"}`; any inbound message counts as
-// the answer. Fork: a ping every 5 s, and the socket is given up only after
-// 15 s with nothing at all inbound. The old 20 s / 5 s pair tore down healthy
-// sockets on a slow lossy link — a pong behind one retransmission, or behind
-// a large frame, took longer than 5 s — and each teardown meant a snapshot
-// re-sent over that same link. Frequent pings keep the detection time about
-// the same (about 15–20 s in steady state; wake checks below are faster).
-const WS_PING_INTERVAL_MS = 5_000
-const WS_PONG_TIMEOUT_MS = 15_000
 // Fork: losing a socket that was up goes straight back after 125–250 ms of
 // jitter, without a health probe first (the server was just there; the
 // probe's round trip is pure delay on a far link). Later attempts back off
@@ -92,17 +86,11 @@ const WS_FIRST_RETRY_JITTER_MS = 125
 // The backoff ladder starts over only once a socket has stayed up this long,
 // so a link that keeps dropping right after connecting backs off.
 const WS_STABLE_RESET_MS = 30_000
-// A socket that has not opened by now is given up and retried (a browser can
-// otherwise wait on a black-holed connect for a minute or more).
-const WS_OPEN_TIMEOUT_MS = 10_000
-// Wake check (tab visible again, page restored, back online): ping, and if
-// nothing comes back within `WAKE_PONG_WAIT_MS`, ask `/api/health` (bounded by
-// `WAKE_HEALTH_TIMEOUT_MS`). A reachable server with a socket silent for at
-// least `WAKE_SILENCE_MS` means the socket is half-open: replace it at once
-// instead of waiting out the 15 s rule.
-const WAKE_PONG_WAIT_MS = 500
-const WAKE_HEALTH_TIMEOUT_MS = 3_000
-const WAKE_SILENCE_MS = 3_000
+const HEALTH_PROBE_LONGEST_MS = 20_000
+// The same for a socket, from being opened to its `__ready__`: the browser
+// sets no limit of its own that would notice a handshake lost on the way.
+const HANDSHAKE_WAIT_MS = 20_000
+const HANDSHAKE_LONGEST_MS = 60_000
 // The app's loopback proxy says why it could not pass a request on to the
 // computer (`codeg-mobile-core`'s `proxy/forward.rs`), on a 502 of its own.
 const NATIVE_ERROR_HEADER = "x-codeg-native-error"
@@ -115,6 +103,25 @@ const NATIVE_REFUSALS: ReadonlySet<string> = new Set([
   "revoked",
   "unauthorized",
 ])
+// A link that went quiet without closing (the phone left its Wi-Fi, the
+// computer went to sleep) is noticed by asking: the server answers a `ping`
+// frame at once. Asked this often while the page is visible, and right away
+// when something suggests it (back in the foreground, the network changed).
+const HEARTBEAT_INTERVAL_MS = 20_000
+const HEARTBEAT_WAIT_MS = 8_000
+const SUSPECT_WAIT_MS = 2_500
+// But never less than this many of the link's own round trips: a slow link is
+// not a dead one, and its first packet after a pause may be lost.
+const ALIVE_ROUND_TRIPS = 3
+// Nor longer than this: a round trip measured across a suspended page would
+// have a dead socket waited for all the longer.
+const ALIVE_LONGEST_MS = 20_000
+// How many round trips a socket takes to open (TCP, TLS, the upgrade): the
+// first estimate, until a `ping` was answered.
+const HANDSHAKE_ROUND_TRIPS = 3
+// A timer later than this ran while the page was suspended: what it waited
+// for may only now be coming in.
+const TIMER_SLACK_MS = 2_000
 // An attempt this young is left alone by what asks for a new one by itself
 // (several such signs come at once when an app is brought back).
 const FRESH_ATTEMPT_MS = 1_500
@@ -216,6 +223,50 @@ function isRetryableFailure(err: unknown): boolean {
 
 const getToken = getCodegToken
 
+/** The answer to a call. */
+interface Answer {
+  res: Response
+  /** The body, of one that succeeded. */
+  text: string
+  /** The error it carries as JSON, of one that did not. */
+  error: unknown
+}
+
+/** A call that ran out of time. The name tells it from a refusal: the server
+ *  may have done what it was asked. */
+function timedOut(): Error {
+  const error = new Error("Request timed out")
+  error.name = "TimeoutError"
+  return error
+}
+
+/** What a proxy, a tunnel or a gateway says when it got no answer itself. */
+const NO_ANSWER_STATUS = /^HTTP (?:50[234]|52\d|530)$/
+
+/** Whether a call failed without an answer from the server: the request or
+ *  its answer was lost, and nobody knows which. */
+function isUnanswered(error: unknown): boolean {
+  // What `fetch`, and reading a body, fail with when the network does.
+  if (error instanceof TypeError) return true
+  if (error instanceof Error) return error.name === "TimeoutError"
+  const { code, message } = (error ?? {}) as Partial<AppCommandError>
+  return code === "network_error" && NO_ANSWER_STATUS.test(message ?? "")
+}
+
+/** The whole body, telling of every piece that comes in. */
+async function readBody(res: Response, onPiece: () => void): Promise<string> {
+  const reader = res.body?.getReader()
+  if (!reader) return res.text()
+  const decoder = new TextDecoder()
+  let text = ""
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) return text + decoder.decode()
+    onPiece()
+    text += decoder.decode(value, { stream: true })
+  }
+}
+
 export class WebTransport implements Transport {
   private ws: TransportWebSocket | null = null
   private readonly createWebSocket: WebSocketFactory
@@ -260,6 +311,18 @@ export class WebTransport implements Transport {
   private startFailed = false
   // Those waiting for the first `__ready__` (see `call`).
   private firstReadyWaiters = new Set<() => void>()
+  // Frames received, and the timers asking whether the link is alive.
+  private framesSeen = 0
+  private heartbeat: ReturnType<typeof setInterval> | null = null
+  private aliveTimer: ReturnType<typeof setTimeout> | null = null
+  // How long the link takes to answer, and when the `ping` out was sent.
+  private roundTripMs = 0
+  private pingedAt: number | null = null
+  // The limit on a socket's handshake, and how many handshakes and probes in
+  // a row ran out of time (each gets longer).
+  private handshakeTimer: ReturnType<typeof setTimeout> | null = null
+  private slowHandshakes = 0
+  private slowProbes = 0
   // Invalidates an in-flight probe whose result must be ignored because the
   // machine moved on while it was awaiting (a definitive 401 → unauthorized,
   // or teardown). `probeEpoch` is captured when a probe starts and re-checked
@@ -275,15 +338,9 @@ export class WebTransport implements Transport {
   private proxyDiscoveryTimer: ReturnType<typeof setTimeout> | null = null
   private proxyDiscoveryAttempts = 0
   private proxyDiscoveryRefused = false
-  // Periodic application-level ping/pong timers for half-open WS detection.
-  private pingIntervalTimer: ReturnType<typeof setInterval> | null = null
-  private pongTimeoutTimer: ReturnType<typeof setTimeout> | null = null
   // Fork: socket liveness and reconnect ladder (see the constants above).
-  private lastInboundAt = 0
   private socketReadied = false
   private stableTimer: ReturnType<typeof setTimeout> | null = null
-  private openTimer: ReturnType<typeof setTimeout> | null = null
-  private wakeTimer: ReturnType<typeof setTimeout> | null = null
   // Whether the server selected protocol v2 for the current socket.
   private protocolV2 = false
   // Turns v2 binary messages back into frames, in arrival order.
@@ -309,6 +366,12 @@ export class WebTransport implements Transport {
   private shellTunnelOff: (() => void) | null = null
   // Inside the Codeg mobile app: how to stop listening to its events.
   private nativeEventsOff: (() => void) | null = null
+  // What a call asked until it is answered goes by.
+  private readonly askedLink: AskedLink = {
+    onReconnect: (callback) => this.onReconnect(callback),
+    isUnanswered,
+    isClosed: () => this.destroyed,
+  }
 
   constructor(
     baseUrl: string,
@@ -376,11 +439,18 @@ export class WebTransport implements Transport {
       // While the phone UI starts, what its list needs goes first.
       const hold = startUpHold(command)
       if (hold) await hold
-      // Fork: a quick read with no options of its own may share a request.
-      if (!options && this.batcher.accepts(command)) {
-        return (await this.batcher.call(command, args)) as T
+      if (!options?.untilAnswered) {
+        // Fork: a quick read with no options of its own may share a request.
+        if (!options && this.batcher.accepts(command)) {
+          return (await this.batcher.call(command, args)) as T
+        }
+        return await this.callDirect<T>(command, args, options)
       }
-      return await this.callDirect<T>(command, args, options)
+      return await askUntilAnswered(
+        (each) => this.exchange<T>(command, args, undefined, each),
+        this.askedLink,
+        { ...options, timeoutMs: options.timeoutMs ?? WEB_CALL_TIMEOUT_MS }
+      )
     } finally {
       startUpSettled(command)
     }
@@ -477,12 +547,13 @@ export class WebTransport implements Transport {
     // While the phone UI starts, what its list needs goes first.
     const hold = startUpHold(command)
     if (hold) await hold
-    let res: Response
+    let answer: Answer
     try {
-      res = await this.request(command, args, binary, options)
+      answer = await this.request(command, args, binary, options)
     } finally {
       startUpSettled(command)
     }
+    const { res } = answer
     const refusal =
       res.status === 502 ? res.headers.get(NATIVE_ERROR_HEADER) : null
     if (refusal !== null && NATIVE_REFUSALS.has(refusal)) {
@@ -511,20 +582,20 @@ export class WebTransport implements Transport {
       throw new Error("Unauthorized")
     }
     if (!res.ok) {
-      const error = await res.json().catch(() => ({
-        code: "network_error",
-        message: `HTTP ${res.status}`,
-      }))
-      throw error
+      throw (
+        answer.error ?? {
+          code: "network_error",
+          message: `HTTP ${res.status}`,
+        }
+      )
     }
-    // Read the body as text and parse it here rather than calling
+    // The body was read as text and is parsed here rather than by calling
     // `res.json()`. Identical on the happy path, but a truncated or malformed
     // body otherwise throws a bare engine message — `Unterminated string in
     // JSON at position 80865` — that names neither the endpoint nor anything
     // else a user could report. Exactly that error was reported against the
     // Agents settings page (#736) and could not be traced to a source.
-    const text = await res.text()
-    return parseJsonOrThrow<T>(text, `API ${command}`)
+    return parseJsonOrThrow<T>(answer.text, `API ${command}`)
   }
 
   /**
@@ -539,15 +610,16 @@ export class WebTransport implements Transport {
     args: Record<string, unknown> | undefined,
     binary: Uint8Array | undefined,
     options: CallOptions | undefined
-  ): Promise<Response> {
+  ): Promise<Answer> {
     for (;;) {
       const early = isNativeShell() && !this.link.everReady && !this.destroyed
-      const res = await this.send(command, args, binary, options)
+      const answer = await this.send(command, args, binary, options)
+      const { res } = answer
       const unsent =
         res.status === 502 && res.headers.get(NATIVE_UNSENT_HEADER) !== null
-      if (!early || !unsent) return res
+      if (!early || !unsent) return answer
       const reason = res.headers.get(NATIVE_ERROR_HEADER)
-      if (reason !== null && NATIVE_REFUSALS.has(reason)) return res
+      if (reason !== null && NATIVE_REFUSALS.has(reason)) return answer
       await this.firstReady(options?.signal)
     }
   }
@@ -579,7 +651,7 @@ export class WebTransport implements Transport {
     args: Record<string, unknown> | undefined,
     binary: Uint8Array | undefined,
     options: CallOptions | undefined
-  ): Promise<Response> {
+  ): Promise<Answer> {
     const cancel = options?.signal
     // Cancelled while it waited its turn.
     if (cancel?.aborted) {
@@ -593,10 +665,12 @@ export class WebTransport implements Transport {
     // "Request timed out" before the backend can return a structured
     // error. See `describeAgentOptions` in `lib/api.ts`.
     const effectiveTimeoutMs = options?.timeoutMs ?? WEB_CALL_TIMEOUT_MS
-    const timeout = window.setTimeout(
-      () => controller.abort(),
-      effectiveTimeoutMs
-    )
+    let timeout: number | undefined
+    const allowMore = () => {
+      window.clearTimeout(timeout)
+      timeout = window.setTimeout(() => controller.abort(), effectiveTimeoutMs)
+    }
+    allowMore()
     // The caller's cancel aborts the same request.
     const onCancel = () => controller.abort()
     cancel?.addEventListener("abort", onCancel, { once: true })
@@ -618,7 +692,7 @@ export class WebTransport implements Transport {
         !binary && wantsShellHttp(effectiveTimeoutMs)
           ? await shellHttpLink()
           : null
-      return shell
+      const res = shell
         ? await shellHttp(shell, {
             method: "POST",
             path: `/api/${command}`,
@@ -631,13 +705,26 @@ export class WebTransport implements Transport {
             headers,
             body: binary ? (binary as BodyInit) : json,
             signal: controller.signal,
+            priority: isBackgroundCall(command) ? "low" : undefined,
           })
+      if (!res.ok) {
+        // Without JSON it is not the server's own word (a proxy's page).
+        const error: unknown = await res.json().catch(() => null)
+        return { res, text: "", error }
+      }
+      // A body that keeps coming in has all the time it takes, on however
+      // slow a network. One that stopped is as lost as an answer that never
+      // began.
+      return { res, text: await readBody(res, allowMore), error: null }
     } catch (err) {
-      if (err instanceof DOMException && err.name === "AbortError") {
-        if (cancel?.aborted) {
-          throw cancel.reason ?? new DOMException("Aborted", "AbortError")
-        }
-        throw new Error("Request timed out")
+      if (cancel?.aborted) {
+        throw cancel.reason ?? new DOMException("Aborted", "AbortError")
+      }
+      if (
+        controller.signal.aborted ||
+        (err instanceof DOMException && err.name === "AbortError")
+      ) {
+        throw timedOut()
       }
       throw err
     } finally {
@@ -750,41 +837,97 @@ export class WebTransport implements Transport {
   }
 
   /**
-   * Something suggests the link may have gone, or may be back (called on
-   * `visibilitychange` back to visible, `pageshow`, `online`, `offline` and
-   * the mobile app's events):
+   * Something suggests the link may have gone, or may be back (the page is
+   * visible again, the network changed): an open one is asked whether it is
+   * alive, one waiting for its next attempt makes it now.
+   * - If `unauthorized` / `proxyUnauthorized`, does nothing.
+   * - If a socket is open, asks the server for a sign of life right away
+   *   (fork's wake check is this same adaptive rule).
    * - If `reconnecting`, or a socket is still being opened, makes an attempt
    *   now instead of waiting out the backoff; one younger than
    *   `FRESH_ATTEMPT_MS` is left alone.
-   * - If a socket is open, sends an immediate ping frame. If nothing comes
-   *   back within `WAKE_PONG_WAIT_MS`, asks `/api/health`; a reachable server
-   *   while the socket has been silent for `WAKE_SILENCE_MS` means a
-   *   half-open socket (sleep/wake, network change), replaced at once (fork).
-   *   Otherwise the `WS_PONG_TIMEOUT_MS` rule decides.
-   * - If `unauthorized` / `proxyUnauthorized`, does nothing.
+   * - Otherwise, with credentials and a consumer waiting, connects (fork).
    */
   nudge(): void {
     if (this.destroyed) return
-    const { state, trying } = this.link
+    const { state } = this.link
     if (state === "unauthorized" || state === "proxyUnauthorized") return
-    if (this.wsOpen && this.ws?.readyState === WS_OPEN) {
-      const askedAt = Date.now()
-      this.sendPing()
-      if (this.wakeTimer !== null) clearTimeout(this.wakeTimer)
-      this.wakeTimer = setTimeout(() => {
-        this.wakeTimer = null
-        if (this.lastInboundAt >= askedAt) return
-        void this.checkAfterWake(askedAt)
-      }, WAKE_PONG_WAIT_MS)
-    } else if (state === "reconnecting" || this.ws) {
-      if (trying && Date.now() - this.attemptAt < FRESH_ATTEMPT_MS) return
+    if (this.ws && this.ws.readyState === WS_OPEN) {
+      this.checkAlive(SUSPECT_WAIT_MS)
+      return
+    }
+    if (state === "reconnecting" || this.ws) {
+      if (this.link.trying && Date.now() - this.attemptAt < FRESH_ATTEMPT_MS) {
+        return
+      }
       this.reconnectNow()
-    } else if (
+      return
+    }
+    if (
       hasCodegCredentials() &&
       (this.handlers.size > 0 || this.eventStreamInstance !== null)
     ) {
       this.connectWs()
     }
+  }
+
+  /** Asks the server for a sign of life; without any frame for `waitMs`
+   *  (longer on a slow link) the socket is given up and a new one made. */
+  private checkAlive(waitMs: number): void {
+    if (this.aliveTimer) return
+    const ws = this.ws
+    if (!ws || !this.sendWsFrame({ action: "ping" })) return
+    const seen = this.framesSeen
+    const asked = Date.now()
+    this.pingedAt ??= asked
+    const wait = Math.min(
+      Math.max(waitMs, this.roundTripMs * ALIVE_ROUND_TRIPS),
+      ALIVE_LONGEST_MS
+    )
+    this.aliveTimer = setTimeout(() => {
+      this.aliveTimer = null
+      if (this.ws !== ws || this.framesSeen !== seen) return
+      if (Date.now() - asked > wait + TIMER_SLACK_MS) {
+        this.checkAlive(waitMs)
+        return
+      }
+      this.resetReady()
+      this.lookAgain = true
+      this.reconnectNow()
+    }, wait)
+  }
+
+  /** A `ping` was answered. A link that was slow a moment ago may be again:
+   *  the estimate falls slowly. */
+  private onPong(): void {
+    if (this.pingedAt === null) return
+    this.roundTripMs = Math.max(
+      Date.now() - this.pingedAt,
+      this.roundTripMs / 2
+    )
+    this.pingedAt = null
+  }
+
+  private startHeartbeat(): void {
+    if (this.heartbeat) return
+    this.heartbeat = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        this.checkAlive(HEARTBEAT_WAIT_MS)
+      }
+    }, HEARTBEAT_INTERVAL_MS)
+  }
+
+  private stopHeartbeat(): void {
+    if (this.heartbeat) clearInterval(this.heartbeat)
+    if (this.aliveTimer) clearTimeout(this.aliveTimer)
+    this.heartbeat = null
+    this.aliveTimer = null
+    this.pingedAt = null
+  }
+
+  private stopHandshakeTimer(): void {
+    if (this.handshakeTimer) clearTimeout(this.handshakeTimer)
+    this.handshakeTimer = null
   }
 
   /**
@@ -813,59 +956,6 @@ export class WebTransport implements Transport {
       trying: false,
       reason,
     })
-  }
-
-  // The second half of the wake check (`nudge`): the socket did not
-  // answer a ping quickly, so ask the server directly. Bounded, and silent on
-  // failure — an unreachable server is the 15 s rule's to handle, so a short
-  // outage needs no reconnect — except in the mobile app, whose way to the
-  // computer may have to be made again.
-  private async checkAfterWake(askedAt: number): Promise<void> {
-    const socket = this.ws
-    if (this.destroyed || !socket || !hasCodegCredentials()) return
-    const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), WAKE_HEALTH_TIMEOUT_MS)
-    let res: Response
-    try {
-      res = await fetch(`${this.baseUrl}/api/health`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...codegAuthHeaders(getToken()),
-        },
-        body: "{}",
-        signal: controller.signal,
-      })
-    } catch {
-      if (this.destroyed || this.ws !== socket) return
-      if (this.lastInboundAt >= askedAt) return
-      if (!isNativeShell()) return
-      this.resetReady()
-      this.lookAgain = true
-      this.reconnectNow()
-      return
-    } finally {
-      clearTimeout(timeout)
-    }
-    if (this.destroyed || this.ws !== socket) return
-    if (res.status === 401) {
-      this.markUnauthorized(
-        unauthorizedSource(res.headers.get("www-authenticate"))
-      )
-      return
-    }
-    if (!res.ok) {
-      // The mobile app could not reach the computer: the way there has to be
-      // made again, and `probeHealth` reads why.
-      if (!isNativeShell() || this.lastInboundAt >= askedAt) return
-      this.resetReady()
-      this.lookAgain = true
-      this.reconnectNow()
-      return
-    }
-    if (this.lastInboundAt >= askedAt) return
-    if (Date.now() - this.lastInboundAt < WAKE_SILENCE_MS) return
-    this.replaceSocket()
   }
 
   // The current socket is unusable while the server is reachable: open a new
@@ -1083,22 +1173,25 @@ export class WebTransport implements Transport {
     this.frameDecoder.reset()
     this.attemptAt = Date.now()
     this.updateLink({ opening: !this.link.everReady, trying: true })
-    this.openTimer = setTimeout(() => {
-      this.openTimer = null
-      if (this.destroyed || this.wsOpen) return
-      // Never opened: give it up and retry like any failed connect.
-      this.teardownWs()
-      if (!this.hasReadiedOnce) this.startFailed = true
-      this.setConnState("reconnecting")
-      this.scheduleReconnect()
-    }, WS_OPEN_TIMEOUT_MS)
+    const seen = this.framesSeen
+    this.handshakeTimer = setTimeout(
+      () => {
+        this.handshakeTimer = null
+        if (this.framesSeen !== seen) return
+        this.slowHandshakes++
+        this.lookAgain = true
+        this.teardownWs()
+        this.onSocketLost()
+      },
+      Math.min(
+        HANDSHAKE_WAIT_MS * 2 ** this.slowHandshakes,
+        HANDSHAKE_LONGEST_MS
+      )
+    )
 
     this.ws.onopen = () => {
-      this.clearOpenTimer()
       this.wsOpen = true
-      this.lastInboundAt = Date.now()
       this.protocolV2 = this.ws?.protocol === CODEG_WS_PROTOCOL_V2
-      this.startHeartbeat()
       // NB: connection health is NOT flipped to "connected" here. `onopen`
       // only means the socket is physically up; the application-level
       // "ready" signal is the server's `__ready__` frame (see onmessage),
@@ -1123,32 +1216,20 @@ export class WebTransport implements Transport {
     this.ws.onmessage = (msg) => {
       // Any incoming message — each part of a split frame included — proves
       // the server-to-client path is alive.
-      this.clearPongTimeout()
-      this.lastInboundAt = Date.now()
+      this.framesSeen++
       this.frameDecoder.push(msg.data)
     }
 
     this.ws.onclose = () => {
       const wasReady = this.socketReadied
       this.stopHeartbeat()
-      this.clearOpenTimer()
+      this.stopHandshakeTimer()
       this.clearStableTimer()
       this.frameDecoder.reset()
       this.ws = null
       this.wsOpen = false
       this.socketReadied = false
-      // New subscribers (and any concurrent subscribe() calls in flight)
-      // must wait for the next connection's `__ready__` before resolving.
-      this.resetReady()
-      // A close fired by destroy()/teardownWs() detaches handlers first, so
-      // this runs only for genuine drops. Surface "reconnecting" immediately
-      // (honest, instant) and let the backoff loop + health probe drive
-      // recovery. We never log out here — only a definitive 401 from the
-      // health probe can do that (see probeHealth).
-      if (this.destroyed) return
-      if (!this.hasReadiedOnce) this.startFailed = true
-      this.setConnState("reconnecting")
-      this.scheduleReconnect(wasReady)
+      this.onSocketLost(wasReady)
     }
 
     this.ws.onerror = () => {
@@ -1174,6 +1255,7 @@ export class WebTransport implements Transport {
         "type" in (parsed as object)
       ) {
         if ((parsed as { type?: unknown }).type === "pong") {
+          this.onPong()
           return
         }
         this.eventStreamInstance?.handleServerFrame(parsed)
@@ -1197,6 +1279,9 @@ export class WebTransport implements Transport {
           this.wsFailCount = 0
         }, WS_STABLE_RESET_MS)
         this.lookAgain = false
+        this.stopHandshakeTimer()
+        this.slowHandshakes = 0
+        this.roundTripMs = (Date.now() - this.attemptAt) / HANDSHAKE_ROUND_TRIPS
         this.updateLink({
           state: "connected",
           everReady: true,
@@ -1204,6 +1289,7 @@ export class WebTransport implements Transport {
           trying: false,
           reason: null,
         })
+        this.startHeartbeat()
         for (const waiter of [...this.firstReadyWaiters]) waiter()
         for (const cb of this.readyCallbacks) {
           try {
@@ -1240,6 +1326,24 @@ export class WebTransport implements Transport {
     } catch {
       // ignore malformed messages
     }
+  }
+
+  // The socket is gone: it closed, or never got ready. Fork: losing a socket
+  // that was up (`afterReadySocket`) is retried once straight away (see
+  // `scheduleReconnect`).
+  private onSocketLost(afterReadySocket = false) {
+    // New subscribers (and any concurrent subscribe() calls in flight)
+    // must wait for the next connection's `__ready__` before resolving.
+    this.resetReady()
+    // A close fired by destroy()/teardownWs() detaches handlers first, so
+    // this runs only for genuine drops. Surface "reconnecting" immediately
+    // (honest, instant) and let the backoff loop + health probe drive
+    // recovery. We never log out here — only a definitive 401 from the
+    // health probe can do that (see probeHealth).
+    if (this.destroyed) return
+    if (!this.hasReadiedOnce) this.startFailed = true
+    this.setConnState("reconnecting")
+    this.scheduleReconnect(afterReadySocket)
   }
 
   // Schedule the next reconnect attempt. Fork: losing a socket that was up
@@ -1296,8 +1400,14 @@ export class WebTransport implements Transport {
     this.attemptAt = Date.now()
     this.updateLink({ trying: true })
     const timeout = setTimeout(
-      () => controller.abort(),
-      HEALTH_PROBE_TIMEOUT_MS
+      () => {
+        this.slowProbes++
+        controller.abort()
+      },
+      Math.min(
+        HEALTH_PROBE_TIMEOUT_MS * 2 ** this.slowProbes,
+        HEALTH_PROBE_LONGEST_MS
+      )
     )
     try {
       if (this.lookAgain) {
@@ -1317,6 +1427,7 @@ export class WebTransport implements Transport {
       // Bail if the machine moved on while awaiting (unauthorized / teardown):
       // a stale completion must not reopen the socket or re-arm the backoff.
       if (this.destroyed || epoch !== this.probeEpoch) return
+      this.slowProbes = 0
       if (res.status === 401) {
         // Server (or the proxy in front of it) rejected the request → the
         // session genuinely expired.
@@ -1357,72 +1468,11 @@ export class WebTransport implements Transport {
     }
   }
 
-  private startHeartbeat() {
-    this.stopHeartbeat()
-    this.pingIntervalTimer = setInterval(() => {
-      this.sendPing()
-    }, WS_PING_INTERVAL_MS)
-  }
-
-  private clearPongTimeout() {
-    if (this.pongTimeoutTimer !== null) {
-      clearTimeout(this.pongTimeoutTimer)
-      this.pongTimeoutTimer = null
-    }
-  }
-
-  private clearOpenTimer() {
-    if (this.openTimer !== null) {
-      clearTimeout(this.openTimer)
-      this.openTimer = null
-    }
-  }
-
   private clearStableTimer() {
     if (this.stableTimer !== null) {
       clearTimeout(this.stableTimer)
       this.stableTimer = null
     }
-  }
-
-  private stopHeartbeat() {
-    if (this.pingIntervalTimer !== null) {
-      clearInterval(this.pingIntervalTimer)
-      this.pingIntervalTimer = null
-    }
-    this.clearPongTimeout()
-  }
-
-  private sendPing() {
-    if (
-      this.destroyed ||
-      !this.wsOpen ||
-      !this.ws ||
-      this.ws.readyState !== WS_OPEN
-    ) {
-      return
-    }
-    // Already waiting on a pong — keep the earlier deadline.
-    if (this.pongTimeoutTimer !== null) return
-    if (!this.sendWsFrame({ action: "ping" })) {
-      this.handleHeartbeatTimeout()
-      return
-    }
-    this.pongTimeoutTimer = setTimeout(() => {
-      this.pongTimeoutTimer = null
-      this.handleHeartbeatTimeout()
-    }, WS_PONG_TIMEOUT_MS)
-  }
-
-  private handleHeartbeatTimeout() {
-    if (this.destroyed) return
-    this.stopHeartbeat()
-    this.teardownWs()
-    this.resetReady()
-    // Fork: no ladder reset here — a link that keeps going silent backs off.
-    this.lookAgain = true
-    this.setConnState("reconnecting")
-    void this.probeHealth()
   }
 
   // Detach handlers BEFORE close() so the browser's async onclose can't see
@@ -1431,12 +1481,8 @@ export class WebTransport implements Transport {
   // destroy. Idempotent — a no-op when there's no live socket.
   private teardownWs() {
     this.stopHeartbeat()
-    this.clearOpenTimer()
+    this.stopHandshakeTimer()
     this.clearStableTimer()
-    if (this.wakeTimer !== null) {
-      clearTimeout(this.wakeTimer)
-      this.wakeTimer = null
-    }
     this.frameDecoder.reset()
     this.socketReadied = false
     if (this.ws) {

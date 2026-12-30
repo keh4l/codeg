@@ -46,7 +46,9 @@ import { usePlatform } from "@/hooks/use-platform"
 import { relaunchApp } from "@/lib/updater"
 import { toErrorMessage } from "@/lib/app-error"
 import { cn } from "@/lib/utils"
+import { AfterRestartSettingsSection } from "@/components/settings/after-restart-settings"
 import { CloseBehaviorSettingsSection } from "@/components/settings/close-behavior-settings"
+import { ConversationSearchSetting } from "@/components/settings/conversation-search-setting"
 import { DesktopNotificationSettingsSection } from "@/components/settings/desktop-notification-settings"
 import { MentionPanelSettingsSection } from "@/components/settings/mention-panel-settings"
 import { NotificationSoundSettingsSection } from "@/components/settings/notification-sound-settings"
@@ -531,7 +533,11 @@ export function GeneralSettings() {
         </SettingsGroup>
 
         <SettingsGroup label={t("groups.windowAndAlerts")}>
+          <ConversationSearchSetting />
+
           <CloseBehaviorSettingsSection />
+
+          <AfterRestartSettingsSection />
 
           {/* "How Codeg gets my attention", adjacent on purpose: a banner in
             the OS notification centre, the window's own taskbar entry or Dock

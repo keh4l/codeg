@@ -163,6 +163,38 @@ where
     Ok(axum::Json(projected).into_response())
 }
 
+/// A transcript handler's JSON response, with images as references and long
+/// tool bodies shortened (`web::body_caps::project_items`) when the client
+/// asked for them (and the store is available).
+pub async fn respond_transcript<T>(
+    value: T,
+    image_refs: bool,
+    tool_bodies: bool,
+) -> Result<axum::response::Response, crate::app_error::AppCommandError>
+where
+    T: serde::Serialize + Send + 'static,
+{
+    use axum::response::IntoResponse as _;
+    let store = match (image_refs || tool_bodies, super::blob_store::global()) {
+        (true, Some(store)) => store,
+        _ => return Ok(axum::Json(value).into_response()),
+    };
+    let projected = tokio::task::spawn_blocking(move || {
+        let mut json = serde_json::to_value(&value)?;
+        if image_refs {
+            project_images(&mut json, store);
+        }
+        if tool_bodies {
+            super::body_caps::project_items(&mut json, store);
+        }
+        Ok::<_, serde_json::Error>(json)
+    })
+    .await
+    .map_err(|e| crate::app_error::AppCommandError::io_error(e.to_string()))?
+    .map_err(|e| crate::app_error::AppCommandError::io_error(e.to_string()))?;
+    Ok(axum::Json(projected).into_response())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
