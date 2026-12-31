@@ -1304,8 +1304,18 @@ jobs:
         if: contains(matrix.target, 'apple-darwin')
         shell: bash
         env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
+          set -euo pipefail
+          # Fork builds without an Apple Developer ID: no certificate means the
+          # server's executables are not signed with a Developer ID (see the
+          # import below), so leave all three compile-time anchors unset for
+          # upstream's ad-hoc/development mode, as the desktop build does.
+          if [ -z "${APPLE_CERTIFICATE:-}" ]; then
+            echo "::notice::No APPLE_CERTIFICATE secret: ad-hoc server; Computer Use uses development trust mode without peer-signature checks."
+            exit 0
+          fi
           if [ -z "${APPLE_TEAM_ID}" ]; then
             echo "FATAL: APPLE_TEAM_ID is required to pin the computer-use trust anchors"
             exit 1

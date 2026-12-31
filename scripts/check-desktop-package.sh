@@ -96,13 +96,24 @@ install_dmg() {
   mkdir "$WORK/volume"
   hdiutil attach -nobrowse -readonly -mountpoint "$WORK/volume" "$PACKAGE" > /dev/null
   ditto "$WORK/volume/codeg.app" "$MAC_APP"
-  # What macOS asks before it opens an app that was downloaded.
-  local verdict
-  verdict="$(spctl --assess --type execute -vv "$MAC_APP" 2>&1)" || die "macOS refuses the app: $verdict"
-  case "$verdict" in
-    *"source=Notarized Developer ID"*) ;;
-    *) die "the app isn't notarized: $verdict" ;;
-  esac
+  # Fork builds without an Apple Developer ID are ad-hoc signed and not
+  # notarized (the README says how to open them): Gatekeeper refuses them, so
+  # check the ad-hoc signature instead. A Developer ID build must still pass
+  # what macOS asks before it opens an app that was downloaded.
+  local info verdict
+  info="$(codesign -dv "$MAC_APP" 2>&1)" || die "the app is not signed: $info"
+  if printf '%s\n' "$info" | grep -qx 'Signature=adhoc'; then
+    printf '%s\n' "$info" | grep -qx 'TeamIdentifier=not set' \
+      || die "the ad-hoc app carries a Team ID: $info"
+    codesign --verify --strict --deep "$MAC_APP" \
+      || die "the ad-hoc signature does not verify"
+  else
+    verdict="$(spctl --assess --type execute -vv "$MAC_APP" 2>&1)" || die "macOS refuses the app: $verdict"
+    case "$verdict" in
+      *"source=Notarized Developer ID"*) ;;
+      *) die "the app isn't notarized: $verdict" ;;
+    esac
+  fi
   CLI="$MAC_APP/Contents/MacOS/codeg-cli"
 }
 
