@@ -28,6 +28,7 @@ import {
   parseAgentInstanceId,
   type AgentInstanceId,
 } from "@/lib/agent-contract"
+import type { PickTaken } from "@/contexts/acp/actions-context"
 import type { PromptRewindTarget, PromptSendWatch } from "@/lib/api"
 import { DeliveryUnknownError, isAnswerLost } from "@/lib/prompt-delivery"
 import { useAppWorkspaceStore } from "@/stores/app-workspace-store"
@@ -55,6 +56,8 @@ interface UseConnectionLifecycleOptions {
    */
   agentInstance?: AgentInstanceId
   isActive: boolean
+  /** Continue a queued first send while hidden, without taking activeKey. */
+  autoConnect?: boolean
   workingDir?: string
   sessionId?: string
   /**
@@ -186,7 +189,7 @@ export interface UseConnectionLifecycleReturn {
     configId: string,
     valueId: string,
     opts?: { saveAsDefault?: boolean }
-  ) => Promise<boolean>
+  ) => Promise<PickTaken>
   /** keh4l build: resolves `false` when the stop could not be sent. */
   handleCancel: () => Promise<boolean>
   /**
@@ -277,6 +280,7 @@ export function useConnectionLifecycle({
   agentType,
   agentInstance,
   isActive,
+  autoConnect = isActive,
   workingDir,
   sessionId,
   conversationId,
@@ -380,7 +384,7 @@ export function useConnectionLifecycle({
   }, [isActive, contextKey, setActiveKey, touchActivity])
 
   // Auto-connect when tab becomes active and workingDir is available.
-  // Depends on isActive + workingDir + connectFor so that connections wait
+  // Depends on autoConnect + workingDir + connectFor so that connections wait
   // for folder info to load (workingDir transitions from undefined →
   // folder.path), and so that changing folders, or a draft's agent or source,
   // on an already-connected tab triggers a reconnect. The context's connect()
@@ -388,7 +392,7 @@ export function useConnectionLifecycle({
   // draft's agentType or source, differs. Status changes must NOT re-trigger
   // this to avoid infinite reconnect loops on transient errors.
   useEffect(() => {
-    if (!isActive) return
+    if (!autoConnect) return
     if (!workingDir) return
     const { agentType, agentInstance } = agentRef.current
     let cancelled = false
@@ -426,7 +430,7 @@ export function useConnectionLifecycle({
     return () => {
       cancelled = true
     }
-  }, [isActive, workingDir, connectFor])
+  }, [autoConnect, workingDir, connectFor])
 
   // Auto-reconnect on foreground wake when the active tab's connection was
   // reaped while the browser tab was backgrounded / device was locked.

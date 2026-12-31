@@ -834,7 +834,9 @@ export function AskQuestionCard({
                             {i + 1}
                           </span>
                         )}
-                        <span className="truncate">{shown(q.header)}</span>
+                        <span className="truncate">
+                          {shown(q.header || q.question)}
+                        </span>
                       </TabsTrigger>
                     )
                   })}

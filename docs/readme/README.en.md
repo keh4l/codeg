@@ -71,7 +71,7 @@
     <td colspan="2" valign="top">🔀 <strong>Fork to another agent</strong><br/>Right-click a conversation to fork its history into Claude Code, Codex, Google Antigravity, Kiro CLI, Cursor, or Grok. The new conversation opens with the previous messages in the same working directory.</td>
   </tr>
   <tr>
-    <td colspan="2" valign="top">🛠️ <strong>Maintained independently</strong><br/>Development and releases now use this repository’s <code>main</code>. Upstream changes are no longer merged on a schedule. Some changes from before the transition: The built-in Kiro CLI, the first thing this build added, has been part of the official build since 0.36.0. Claude Code thinking summaries use the official build's switch from 0.41.3-1 on: “Show Claude's thinking summaries” in Settings → Agents → Claude Code, off by default. From 0.46.0-1 the suggested next message is filled in the official way, now with Space or Tab. From 0.49.0 on, creating and editing assistants uses the official build's Personal Assistants (built-in natural-language creation and updates with confirmation cards and undo). The mobile open-tabs switcher and automatic mobile tab pinning have been part of the official build since 0.50.2 (the title bar's count button switches open conversations and files). Live streaming for Codex self-started turns joined the official build in 0.51.0; this build keeps Claude Code self-started turns and sidebar In Progress syncing. Long-press text selection on a phone joined the official build in 0.61.0 (the actions for a selection made with a finger sit in a bar below the message area, and a long press in the message box no longer opens the conversation menu).</td>
+    <td colspan="2" valign="top">🛠️ <strong>Maintained independently</strong><br/>Development and releases now use this repository’s <code>main</code>. Upstream changes are no longer merged on a schedule. Some changes from before the transition: The built-in Kiro CLI, the first thing this build added, has been part of the official build since 0.36.0. Claude Code thinking summaries use the official build's switch from 0.41.3-1 on: “Show Claude's thinking summaries” in Settings → Agents → Claude Code, off by default. From 0.46.0-1 the suggested next message is filled in the official way, now with Space or Tab. From 0.49.0 on, creating and editing assistants uses the official build's Personal Assistants (built-in natural-language creation and updates with confirmation cards and undo). The mobile open-tabs switcher and automatic mobile tab pinning have been part of the official build since 0.50.2 (the title bar's count button switches open conversations and files). Live streaming for Codex self-started turns joined the official build in 0.51.0; this build keeps Claude Code self-started turns and sidebar In Progress syncing. Long-press text selection on a phone joined the official build in 0.61.0 (the actions for a selection made with a finger sit in a bar below the message area, and a long press in the message box no longer opens the conversation menu). Agents that are neither installed nor used are off by default, which joined the official build in 0.62.0; this build still lists only “My agents” and keeps the rest in “Add agents”.</td>
   </tr>
 </table>
 
@@ -155,7 +155,7 @@
 <summary><strong>Only the agents you use</strong>: details</summary>
 <br/>
 
-- There are 20 built-in agents, and the official build enables all of them, installed or not: a long settings list, a new-conversation picker crowded with agents that aren't installed (the conversation page never installs one, so picking one gets you nowhere), and an install check for every one each time the settings page opens.
+- There are 20 built-in agents, and the official build's settings page lists every one (those neither installed nor used are off by default): a long list, a new-conversation picker that also shows enabled agents not installed here (the conversation page never installs one, so picking one gets you nowhere), and an install check for every one each time the settings page opens.
 - In this build, Settings → Agents lists only “My agents”, which you can still drag to reorder. “Add” in its title bar and the row below the list open “Add agents”: search by name or description, filter by installed / not installed, find the agents already installed here first, and add several at a time. One that isn't installed is installed from its details once added.
 - The switch in an agent's details is “My agents”: turn it off to take the agent off the list, with undo. It is the official build's “enabled” setting, so the new-conversation picker, delegation and everything else follow it.
 - Opening the settings page checks only “My agents”; any other agent is checked when you open it.
@@ -361,6 +361,17 @@
     <td width="50%" valign="top">💾 <strong>Carry on after closing or a crash</strong><br/>A reply that was cut off offers Continue; you can also have Codeg carry on by itself after a restart under Settings → General.</td>
     <td width="50%" valign="top">🎨 <strong>Extension themes</strong><br/>Extension themes can dress the whole interface, from the background to buttons and cards; the first, Winter Fairytale, is installed from Harness → Extensions and chosen under Settings → Appearance.</td>
   </tr>
+  <tr>
+    <td width="50%" valign="top">🪟 <strong>Questions and sub-agents open beside the conversation</strong><br/>Asking about a conversation or opening a sub-agent no longer covers what you are reading: it opens in a resizable panel next to the conversation, so you can read them side by side and keep typing in the main one.</td>
+    <td width="50%" valign="top">⚙️ <strong>Change Codex settings while it works</strong><br/>Pick a model, reasoning effort or mode at any time; it applies once the turn ends, before your next message goes out.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">↔️ <strong>Full file diffs switch inline or side by side</strong><br/>A full file diff switches between inline and side-by-side views, and Codeg remembers your choice.</td>
+    <td width="50%" valign="top">🔕 <strong>Suggested next messages can be turned off</strong><br/>Turn it off under Defaults in Codex and Claude Code settings to save one model request every turn.</td>
+  </tr>
+  <tr>
+    <td colspan="2" valign="top">🧩 <strong>Client features for custom agents</strong><br/>Choose which features Codeg tells a custom agent it has, such as form questions and token usage; Automatic, the default, suits most agents.</td>
+  </tr>
 </table>
 
 <details>
@@ -406,7 +417,7 @@ Give an assistant its own settings and memory so it can delegate work, follow pu
 <details>
 <summary><strong>Agent updates and fixes</strong></summary>
 
-Claude Code, Codex and Pi no longer need an adapter: Codeg runs your own copy with its sign-in and settings (installing and keeping it up to date when it isn't there); GitHub Copilot is built in; from OpenCode 2.6.6 you can write to it while it works, fork from any reply, and edit a message and put the files back; ZCode 4.2.1 and later does the same, and imports conversations from the app; Grok takes messages while it works, and you can fork any reply and edit your messages; Kimi Code 2.12.0 or later can edit messages, and Pi can fork from any reply. Codex can use a 1M context and set when it compacts a conversation; `/status` in Claude Code shows the version, model, account, usage and limits. DeepSeek ACP moves to 0.15.0; Antigravity 1.6.5, CodeBuddy 2.192.0, Cursor 2026.12.23, Grok 1.0.122, Hermes Agent 1.1.2, Kimi Code 2.11.1 and Qoder 1.2.7.
+Claude Code, Codex and Pi no longer need an adapter: Codeg runs your own copy with its sign-in and settings (installing and keeping it up to date when it isn't there); GitHub Copilot is built in; from OpenCode 2.6.6 you can write to it while it works, fork from any reply, and edit a message and put the files back; ZCode 4.2.1 and later does the same, and imports conversations from the app; Grok takes messages while it works, and you can fork any reply and edit your messages; Kimi Code 2.12.0 or later can edit messages, and Pi can fork from any reply. Codex can use a 1M context and set when it compacts a conversation; `/status` in Claude Code shows the version, model, account, usage and limits. DeepSeek ACP moves to 0.15.0; Antigravity 1.6.6, CodeBuddy 2.192.0, Cursor 2026.12.23, Grok 1.0.122, Hermes Agent 1.1.2, Kimi Code 2.12.0 and Qoder 1.2.7.
 
 </details>
 

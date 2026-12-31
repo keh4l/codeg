@@ -75,7 +75,9 @@ export function AskQuestionResultCard({
   )
   const { shown } = useQuestionTranslation(pickTexts, { request: false })
 
-  const isError = !!errorText?.trim()
+  // A question nobody answered is a failed call to some agents (Factory Droid).
+  // It is the declined record here, not an error.
+  const isError = !!errorText?.trim() && !outcome?.declined
   const isRunning = state === "input-available" || state === "input-streaming"
   // keh4l build: the ask returned before the user answered (the agent's
   // tool-call deadline); its answer, once collected, is folded in here.

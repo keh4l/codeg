@@ -12,7 +12,7 @@ use std::time::Duration;
 use axum_test::TestServer;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use codeg_lib::acp::emit::emit_with_state;
-use codeg_lib::acp::types::AcpEvent;
+use codeg_lib::acp::types::{AcpEvent, AvailableCommandInfo};
 use codeg_lib::app_state::AppState;
 use codeg_lib::db::test_helpers::fresh_in_memory_db;
 use codeg_lib::driver::shell::AGENT_EVENT_CHANNEL;
@@ -603,8 +603,8 @@ fn content_delta_envelope_serializes_to_expected_shape() {
 //    still gets one text frame.
 // ───────────────────────────────────────────────────────────────────────────
 
-/// A live connection whose snapshot is large: 30 commands with 40 KB of
-/// output each.
+/// A live connection whose snapshot is large: a long command list, which the
+/// snapshot carries (the turn's tool calls come from the transcript now).
 async fn connection_with_a_big_snapshot(state: &Arc<AppState>, conn_id: &str) {
     state
         .connection_manager
@@ -615,46 +615,26 @@ async fn connection_with_a_big_snapshot(state: &Arc<AppState>, conn_id: &str) {
         .get_state(conn_id)
         .await
         .expect("conn");
-    for i in 0..30 {
-        let id = format!("bash-{i}");
-        emit_with_state(
-            &state_arc,
-            &state.emitter,
-            AcpEvent::ToolCall {
-                tool_call_id: id.clone(),
-                title: "pnpm test".into(),
-                kind: "execute".into(),
-                status: "in_progress".into(),
-                content: None,
-                raw_input: Some("{\"command\":\"pnpm test\"}".into()),
-                raw_output: None,
-                locations: None,
-                meta: None,
-                images: None,
-            },
-        )
-        .await;
-        let output: String = (0..800)
-            .map(|l| format!("  test {i}.{l} passes ({l} ms)\n"))
-            .collect();
-        emit_with_state(
-            &state_arc,
-            &state.emitter,
-            AcpEvent::ToolCallUpdate {
-                tool_call_id: id,
-                title: None,
-                status: Some("completed".into()),
-                content: None,
-                raw_input: None,
-                raw_output: Some(output),
-                raw_output_append: None,
-                locations: None,
-                meta: None,
-                images: None,
-            },
-        )
-        .await;
-    }
+    let commands: Vec<AvailableCommandInfo> = (0..30)
+        .map(|i| {
+            let description: String = (0..800)
+                .map(|l| format!("  test {i}.{l} passes ({l} ms)\n"))
+                .collect();
+            AvailableCommandInfo {
+                name: format!("command-{i}"),
+                description,
+                input_hint: None,
+                skill: false,
+                skill_path: None,
+            }
+        })
+        .collect();
+    emit_with_state(
+        &state_arc,
+        &state.emitter,
+        AcpEvent::AvailableCommands { commands },
+    )
+    .await;
 }
 
 #[tokio::test]
